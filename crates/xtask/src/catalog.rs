@@ -45,10 +45,9 @@ pub struct Catalog {
 impl Catalog {
     /// The IDs that `repo` defines. Module prefixes come from the specs and from the module
     /// table in `docs/architecture.md`, so an ID of a module without a spec is still read as an
-    /// ID, and `ADR` is a prefix in a repository without an ADR too.
+    /// ID.
     pub fn read(repo: &Repo) -> Self {
         let mut catalog = Self::default();
-        catalog.prefixes.insert(ADR.to_owned());
         for file in repo.files() {
             if document_in(&file.path, "docs/standards/").is_some() {
                 catalog.read_rules(file);
@@ -57,7 +56,7 @@ impl Catalog {
             } else if document_in(&file.path, ADRS).is_some()
                 && let Some(token) = file.text.lines().next().and_then(adr_heading)
             {
-                catalog.define(token.prefix, &token.id(), &file.path, 1);
+                catalog.define_id(&token.id(), &file.path, 1);
             }
         }
         if let Some(architecture) = repo.file("docs/architecture.md") {
@@ -69,6 +68,12 @@ impl Catalog {
     /// Whether `prefix` starts the IDs of rules, or of a module's behaviors.
     pub fn knows_prefix(&self, prefix: &str) -> bool {
         self.prefixes.contains(prefix)
+    }
+
+    /// Whether a token of `prefix`, such as `ADR-0001`, is an ID that a document may cite: an
+    /// ADR's, in a repository without an ADR too, or a rule's or a behavior's.
+    pub fn cites(&self, prefix: &str) -> bool {
+        prefix == ADR || self.knows_prefix(prefix)
     }
 
     /// Whether the documentation defines `id`.
@@ -203,9 +208,14 @@ impl Catalog {
         }
     }
 
-    /// Records `id` as defined at `line` of `path`, and reports whether it was new.
+    /// Records `id`, of `prefix`, as defined at `line` of `path`, and reports whether it was new.
     fn define(&mut self, prefix: &str, id: &str, path: &str, line: usize) -> bool {
         self.prefixes.insert(prefix.to_owned());
+        self.define_id(id, path, line)
+    }
+
+    /// Records `id` as defined at `line` of `path`, and reports whether it was new.
+    fn define_id(&mut self, id: &str, path: &str, line: usize) -> bool {
         let new = self.defined.insert(id.to_owned());
         if !new {
             self.findings.push(Finding::new(
@@ -222,7 +232,7 @@ impl Catalog {
 pub const ADRS: &str = "docs/adr/";
 
 /// The prefix of an ADR's ID.
-const ADR: &str = "ADR";
+pub const ADR: &str = "ADR";
 
 /// The ID of the ADR whose heading `line`, the first line of a file of `docs/adr/`, is: `# `,
 /// then the ID, `ADR-` and a number of four digits, then `:`.
@@ -389,7 +399,8 @@ pub mod tests {
         for id in ["ADR-0008", "ADR-0009", "ADR-010", "ADR-0011"] {
             assert!(!catalog.defines(id), "{id}");
         }
-        assert!(Catalog::read(&Repo::of(&fixture())).knows_prefix("ADR"));
+        let without = Catalog::read(&Repo::of(&fixture()));
+        assert!(without.cites("ADR") && !without.knows_prefix("ADR"));
     }
 
     /// The catalog's findings with `spec` as the `gadgets` module's spec.

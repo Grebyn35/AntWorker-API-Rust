@@ -90,7 +90,7 @@ pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&adrs::Released>) 
     findings.extend(formats::check(repo));
     findings.extend(routes::check(repo));
     findings.extend(acronyms::check(repo, catalog));
-    findings.extend(acronyms::unused(repo));
+    findings.extend(acronyms::unused(all));
     findings.extend(references::check(repo, catalog));
     findings.extend(contracts::check(repo));
     findings.extend(words::check(repo));
@@ -257,7 +257,8 @@ fn join(directory: &str, relative: &str) -> Option<String> {
 /// Every rule, behavior or ADR ID cited outside the inventory, the query cache in `.sqlx/`, which
 /// sqlx-cli writes from the queries of the code, where the check reads them, and `Cargo.lock`,
 /// which Cargo writes, and outside a check's own tests (`text::citing_lines`), exists (DOC-12).
-/// A token whose prefix no rule or module uses, such as `SHA-256`, isn't an ID. On those lines, no
+/// A token whose prefix is `ADR`, or one that a rule or a module uses, is an ID; another, such as
+/// `SHA-256`, isn't. On those lines, no
 /// document's line and no comment, as `text::comment` finds one, cites a decision in the
 /// inventory's form, as `text::decision_citations` reads it (DOC-13).
 fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
@@ -272,7 +273,7 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
         for (index, line) in file.text.lines().take(citing).enumerate() {
             for token in text::id_tokens(line) {
                 let id = token.id();
-                if catalog.knows_prefix(token.prefix) && !catalog.defines(&id) {
+                if catalog.cites(token.prefix) && !catalog.defines(&id) {
                     findings.push(Finding::new(
                         &file.path,
                         index + 1,

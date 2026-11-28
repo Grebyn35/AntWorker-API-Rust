@@ -14,7 +14,7 @@ The alternatives were:
 
 A fork chooses its parts once, with `just keep <part>...`, which names every part that the fork keeps, one that creates workspaces among them (ARCH-07):
 
-- it removes every other part as `just remove` does, and `removal`, a part of its own that holds what makes a part removable: `parts.yaml`, the tooling and the checks that read it, the ADRs of the decisions that only it needs, and the lines that carry its marker;
+- it removes every other part as `just remove` does, and `removal`, a part of its own that holds what makes a part removable: `parts.yaml`, the tooling and the checks that read it, the architecture decision records (ADRs) of the decisions that only it needs, and the lines that carry its marker;
 - it then takes every marker out of the files it kept;
 - until then, `just remove` removes parts, and never `removal`;
 - each run of `check-removable` runs `just keep` on its copy, a run that keeps every part among them, but one, which runs `just remove`, so that what each task leaves passes the checks.

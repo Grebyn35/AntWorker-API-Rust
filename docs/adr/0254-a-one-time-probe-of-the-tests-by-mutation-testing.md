@@ -10,7 +10,7 @@ Three alternatives lost: another reading of the tests, for the reason above; lea
 
 ## Decision
 
-Before the ADRs were written, the tests were probed once by mutation testing.
+Before the architecture decision records (ADRs) were written, the tests were probed once by mutation testing.
 - A tool changed the code of every module, of the composition root and of `platform` one edit at a time, in CI, and ran the unit and the integration tests against each change. The end-to-end tests, which need a built image, it didn't run, and the checks' own code stayed out.
 - The code of `accounts` ran first, to show what a change costs on a runner, and how much of a list changes no behavior, before the larger runs were sized.
 - Each change that no test noticed got a test named by the behavior that it breaks (TEST-01); a run by hand against the end-to-end test of its behavior, where only such a test shows it; a record, in the message of the commit that worked its list, that it changes no behavior; or, where it showed code that no behavior asks for, the code went or its spec gained the behavior.

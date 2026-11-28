@@ -18,11 +18,16 @@
 //!   release doesn't hold. The release comes from git's tags, so a checkout needs them: CI's
 //!   fetches them.
 //!
-//! An ADR that the release holds, whose text before its status is as the release holds it, is
-//! one that [`frozen`] returns: no other check of `check-docs` finds anything in it, since it
-//! records what held when it was accepted, and the IDs and links that it cites may have gone
-//! since (DOC-10). The catalog still reads its first line for its ID, and a link of another
-//! document into it still resolves against its headings.
+//! An ADR at a path that the release holds is one that [`frozen`] returns: no other check of
+//! `check-docs` finds anything in it, since it records what held when it was accepted, and the
+//! IDs and links that it cites may have gone since (DOC-10). The catalog still reads its first
+//! line for its ID, and a link of another document into it still resolves against its headings.
+//!
+//! A copy of the repository that a check makes, such as `check-rename`'s, holds no tag, as a
+//! fork made from the template holds none. Its `check-docs` reads the release of the repository
+//! it copies, whose root `XTASK_RELEASES_FROM` names, for which ADRs are frozen, and compares no
+//! text with it: the copy's removal of parts and its renaming change and delete ADRs as a fork's
+//! do before its first release, which DOC-10 allows.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -44,18 +49,31 @@ const SECTIONS: [&str; 4] = ["Context", "Decision", "Consequences", "Status"];
 /// The heading that starts an ADR's status.
 const STATUS: &str = "## Status";
 
+/// The variable that names the root of the repository whose release a copy of it reads.
+const RELEASES_FROM: &str = "XTASK_RELEASES_FROM";
+
 /// The ADRs that the newest final release holds.
 pub struct Released {
     /// The release's tag, such as `v1.2.0`.
     pub tag: String,
     /// The text of each ADR that it holds, by its path.
     pub files: BTreeMap<String, String>,
+    /// Whether each ADR is read against the release's text, as the repository that holds the tag
+    /// is, rather than only kept from the other checks, as a copy of it is.
+    pub compared: bool,
 }
 
-/// Runs `check-docs`, with the ADRs that the newest final release holds.
+/// Runs `check-docs`, with the ADRs that the newest final release holds: the release of the
+/// repository that `XTASK_RELEASES_FROM` names, where a check's copy of a repository sets it, as
+/// `copy::Copy::just` does, and otherwise the repository's own.
 pub fn check_against_release(repo: &Repo, catalog: &Catalog) -> Outcome {
-    match released(&copy::root()) {
-        Ok(released) => {
+    let copied = std::env::var_os(RELEASES_FROM).map(std::path::PathBuf::from);
+    let root = copied.clone().unwrap_or_else(copy::root);
+    match released(&root) {
+        Ok(mut released) => {
+            if let Some(released) = released.as_mut() {
+                released.compared = copied.is_none();
+            }
             let mut outcome = super::check(repo, catalog, released.as_ref());
             if let Some(released) = released {
                 outcome.report.push(format!(
@@ -114,22 +132,23 @@ pub fn released(root: &Path) -> Result<Option<Released>, String> {
         objects.next();
         files.insert(path, String::from_utf8_lossy(&bytes).into_owned());
     }
-    Ok(Some(Released { tag, files }))
+    Ok(Some(Released {
+        tag,
+        files,
+        compared: true,
+    }))
 }
 
-/// The paths of the ADRs of `repo` whose text before their status is as `released` holds it.
+/// The paths of the ADRs of `repo` that `released` holds.
 pub fn frozen(repo: &Repo, released: Option<&Released>) -> BTreeSet<String> {
     let Some(released) = released else {
         return BTreeSet::new();
     };
-    repo.files()
-        .filter(|file| {
-            released
-                .files
-                .get(&file.path)
-                .is_some_and(|text| body(text) == body(&file.text))
-        })
-        .map(|file| file.path.clone())
+    released
+        .files
+        .keys()
+        .filter(|path| repo.has(path))
+        .cloned()
         .collect()
 }
 
@@ -137,7 +156,8 @@ pub fn frozen(repo: &Repo, released: Option<&Released>) -> BTreeSet<String> {
 /// what `released` holds of it but a status of `Accepted.` (DOC-10).
 pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&Released>) -> Vec<Finding> {
     let mut findings = Vec::new();
-    if let Some(released) = released {
+    let compared = released.filter(|released| released.compared);
+    if let Some(released) = compared {
         for path in released.files.keys().filter(|path| !repo.has(path)) {
             findings.push(Finding::new(
                 path,
@@ -184,10 +204,10 @@ pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&Released>) -> Vec
             continue;
         };
         findings.extend(format(path, number, &file.text, catalog));
-        let Some(release) = released.and_then(|released| released.files.get(path)) else {
+        let Some(release) = compared.and_then(|released| released.files.get(path)) else {
             continue;
         };
-        let tag = released.map_or("", |released| released.tag.as_str());
+        let tag = compared.map_or("", |released| released.tag.as_str());
         if let Some(line) = first_difference(body(release), body(&file.text)) {
             findings.push(Finding::new(
                 path,
@@ -403,6 +423,7 @@ mod tests {
                 .iter()
                 .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
                 .collect(),
+            compared: true,
         }
     }
 
@@ -557,7 +578,9 @@ mod tests {
         let fenced = accepted.replace("Why.", "Why.\n\n```\n## Status\n```");
         let fenced_then = release(&[(path, &fenced)]);
         let changed_after = fenced.replace("What.", "Something else.");
-        assert_eq!(checked(&changed_after, &fenced_then).len(), 1);
+        let found = checked(&changed_after, &fenced_then);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains(":13: the ADR differs here"), "{found:?}");
         assert!(checked(&accepted.replace("## Status", "## Status  "), &released).is_empty());
         // An ADR that the release doesn't hold is no finding, and one that it holds is one
         // that the repository keeps at its path.
@@ -646,8 +669,51 @@ mod tests {
         let held = release(&[(path, citing)]);
         assert!(found(Some(&held)).is_empty());
         assert_eq!(frozen(&repo, Some(&held)).len(), 1);
+        // An ADR that the release holds is frozen by its path, also once its text differs, which
+        // the check of the ADRs reports alone.
         let other = release(&[(path, "# ADR-0001: Another\n")]);
-        assert!(frozen(&repo, Some(&other)).is_empty());
+        assert_eq!(frozen(&repo, Some(&other)).len(), 1);
+        let differs = found(Some(&other));
+        assert_eq!(differs.len(), 1, "{differs:?}");
+        assert!(
+            differs[0].starts_with("the ADR differs here"),
+            "{differs:?}"
+        );
+        assert!(frozen(&repo, Some(&release(&[("docs/adr/0002-gone.md", "")]))).is_empty());
+    }
+
+    #[test]
+    fn doc_06_a_glossary_word_that_only_a_frozen_adr_uses_is_used() {
+        let path = "docs/adr/0001-one.md";
+        let text: &'static str = adr("0001", "Accepted.").replace("Why.", "Why: CI.").leak();
+        let repo = Repo::of(&catalog::tests::fixture_with(&[(path, text)]));
+        let catalog = Catalog::read(&repo);
+        let unused = |released: Option<&Released>| {
+            super::super::check(&repo, &catalog, released)
+                .findings
+                .iter()
+                .any(|finding| finding.message.starts_with("the glossary lists CI"))
+        };
+
+        assert!(!unused(None));
+        assert!(!unused(Some(&release(&[(path, text)]))));
+    }
+
+    #[test]
+    fn doc_10_a_copy_reads_which_adrs_the_release_holds_and_compares_none() {
+        let path = "docs/adr/0001-one.md";
+        let accepted = adr("0001", "Accepted.");
+        let changed = accepted.replace("What.", "Something else.");
+        let mut copied = release(&[(path, &accepted), ("docs/adr/0002-removed.md", "")]);
+        copied.compared = false;
+
+        assert!(messages(&[(path, &changed)], Some(&copied)).is_empty());
+        assert_eq!(
+            frozen(&Repo::of(&[(path, &changed)]), Some(&copied)),
+            BTreeSet::from([path.to_owned()])
+        );
+        copied.compared = true;
+        assert_eq!(messages(&[(path, &changed)], Some(&copied)).len(), 2);
     }
 
     #[test]

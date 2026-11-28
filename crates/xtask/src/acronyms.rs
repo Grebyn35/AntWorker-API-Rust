@@ -15,7 +15,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::{Finding, catalog::Catalog, docs, markdown, repo::Repo, text};
+use crate::{
+    Finding,
+    catalog::{self, Catalog},
+    docs, markdown,
+    repo::Repo,
+    text,
+};
 
 /// The document that holds the glossary.
 const GLOSSARY: &str = "docs/architecture.md";
@@ -134,6 +140,7 @@ fn first_uses(path: &str, text: &str, known: &BTreeSet<String>, catalog: &Catalo
             if !is_capitals(acronym)
                 || known.contains(acronym)
                 || catalog.knows_prefix(acronym)
+                || (acronym == catalog::ADR && is_id(&prose[end..]))
                 || is_numbered(acronym)
                 || is_roman(acronym)
                 || docs::UNFINISHED.contains(&acronym)
@@ -207,6 +214,12 @@ fn is_capitals(word: &str) -> bool {
         && word
             .chars()
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// Whether `rest`, what follows a prefix of IDs, makes it an ID: a `-` and a digit.
+fn is_id(rest: &str) -> bool {
+    rest.strip_prefix('-')
+        .is_some_and(|number| number.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 /// An ID such as Q1: one capital letter and a number.

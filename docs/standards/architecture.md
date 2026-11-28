@@ -53,7 +53,7 @@ These parts are optional:
   - the `superadmins` module, with its subcommand, and a superadmin's routes <!-- part: superadmins -->
   - the `invitations` module <!-- part: invitations -->
 
-One more part, `removal`, holds what makes the others removable: `crates/xtask/parts.yaml`, the tooling that reads it, its checks, the ADRs of the decisions that only it needs, and the lines that carry its marker. That file lists its words as it lists each part's, and step 4 below holds a line that names it to its marker as it does for each part. `just remove` never removes it.
+One more part, `removal`, holds what makes the others removable: `crates/xtask/parts.yaml`, the tooling that reads it, its checks, the architecture decision records (ADRs) of the decisions that only it needs, and the lines that carry its marker. That file lists its words as it lists each part's, and step 4 below holds a line that names it to its marker as it does for each part. `just remove` never removes it.
 
 An optional part consists of everything that exists only for it:
 - its code and its registration
