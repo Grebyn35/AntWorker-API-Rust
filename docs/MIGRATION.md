@@ -300,7 +300,8 @@ Each pass of each review, run with the `conformance-review` skill in `.claude/sk
 | The triage of what was found beside the probe's lists (step 6.3) at 674ac865: the scope of the fourth pass, and 674ac865, which acted on it | 5 | 2 (2, 0, 0 shared) | 2 | 0 | `next pass`: 9b9dcc41 |
 | The triage of what was found beside the probe's lists (step 6.3) at 9b9dcc41: the scope of the fifth pass, and 9b9dcc41, which acted on it; its sixth pass and its last | 6 | 3 (2, 1, 0 shared) | 3 | 1 | `stopped: six passes`: d8d781d8, and a known gap for its third |
 | Step 6.4, the ADRs, at 230007b6: commits 99108b7c, 93ffa35e and 230007b6, read in the areas of the review of the ADRs | 1 | 60 (36, 38, 14 shared) | 10 | 0 | `next pass`: 3fd0e578 |
-| Step 6.4, the ADRs, at 3fd0e578: the areas that the first pass left, and 3fd0e578, which acted on it | 2 | 19 (14, 8, 3 shared) | 4 | 0 | `next pass` |
+| Step 6.4, the ADRs, at 3fd0e578: the areas that the first pass left, and 3fd0e578, which acted on it | 2 | 19 (14, 8, 3 shared) | 4 | 0 | `next pass`: dad9cc6c |
+| Step 6.4, the ADRs, at dad9cc6c: the area that the second pass left, and dad9cc6c, which acted on it | 3 | 8 (7, 3, 2 shared) | 4 | 0 | `next pass` |
 
 ### The areas of the review of the whole codebase
 
@@ -352,14 +353,14 @@ The review of step 6.4 reads its scope in areas (ADR-0223): the ADRs in ten rang
 
 | Area | Files | `must-fix`, pass 1 | `must-fix`, pass 2 | `must-fix`, pass 3 | `must-fix`, pass 4 | `must-fix`, pass 5 | `must-fix`, pass 6 | State |
 |---|---|---|---|---|---|---|---|---|
-| R01-adr-0001-0018 | the files of `docs/adr/` from `0001-` to `0018-` | 0 | n/a | | | | | `clean` |
-| R02-adr-0019-0036 | the files of `docs/adr/` from `0019-` to `0036-` | 0 | n/a | | | | | `clean` |
-| R03-adr-0037-0064 | the files of `docs/adr/` from `0037-` to `0064-` | 0 | n/a | | | | | `clean` |
-| R04-adr-0065-0092 | the files of `docs/adr/` from `0065-` to `0092-` | 0 | n/a | | | | | `clean` |
-| R05-adr-0093-0121 | the files of `docs/adr/` from `0093-` to `0121-` | 0 | n/a | | | | | `clean` |
-| R06-adr-0122-0150 | the files of `docs/adr/` from `0122-` to `0150-` | 2 | 0 | | | | | `clean` |
-| R07-adr-0151-0180 | the files of `docs/adr/` from `0151-` to `0180-` | 0 | n/a | | | | | `clean` |
-| R08-adr-0181-0209 | the files of `docs/adr/` from `0181-` to `0209-` | 0 | n/a | | | | | `clean` |
-| R09-adr-0210-0235 | the files of `docs/adr/` from `0210-` to `0235-` | 1 | 0 | | | | | `clean` |
-| R10-adr-0236-0262 | the files of `docs/adr/` from `0236-` to `0262-` | 0 | n/a | | | | | `clean` |
-| R11-the-change | what the step changed but the ADRs and the script's replacements: `crates/xtask/src/docs/adrs.rs`, and the step's hunks of `crates/xtask/src/catalog.rs`, `crates/xtask/src/docs/mod.rs`, `crates/xtask/src/text.rs`, `crates/xtask/src/repo.rs`, `crates/xtask/src/main.rs`, `crates/xtask/src/acronyms.rs`, `crates/xtask/src/tenancy/mod.rs`, `crates/xtask/src/parts/`, `crates/xtask/parts.yaml`, `docs/standards/docs.md`, `docs/standards/architecture.md`, `docs/standards/security.md`, `docs/architecture.md`, `docs/coverage.md`, `docs/spec/README.md`, `docs/guides/starting-a-product.md`, `README.md`, `docs/operations/ci.md`, `docs/inventory/decision-trace.md` and `.claude/skills/handoff/SKILL.md`, and, from the second pass on, each hunk of a fix of the review in a file that no area lists | 7 | 4 | | | | | `next pass` |
+| R01-adr-0001-0018 | the files of `docs/adr/` from `0001-` to `0018-` | 0 | n/a | n/a | | | | `clean` |
+| R02-adr-0019-0036 | the files of `docs/adr/` from `0019-` to `0036-` | 0 | n/a | n/a | | | | `clean` |
+| R03-adr-0037-0064 | the files of `docs/adr/` from `0037-` to `0064-` | 0 | n/a | n/a | | | | `clean` |
+| R04-adr-0065-0092 | the files of `docs/adr/` from `0065-` to `0092-` | 0 | n/a | n/a | | | | `clean` |
+| R05-adr-0093-0121 | the files of `docs/adr/` from `0093-` to `0121-` | 0 | n/a | n/a | | | | `clean` |
+| R06-adr-0122-0150 | the files of `docs/adr/` from `0122-` to `0150-` | 2 | 0 | n/a | | | | `clean` |
+| R07-adr-0151-0180 | the files of `docs/adr/` from `0151-` to `0180-` | 0 | n/a | n/a | | | | `clean` |
+| R08-adr-0181-0209 | the files of `docs/adr/` from `0181-` to `0209-` | 0 | n/a | n/a | | | | `clean` |
+| R09-adr-0210-0235 | the files of `docs/adr/` from `0210-` to `0235-` | 1 | 0 | n/a | | | | `clean` |
+| R10-adr-0236-0262 | the files of `docs/adr/` from `0236-` to `0262-` | 0 | n/a | n/a | | | | `clean` |
+| R11-the-change | what the step changed but the ADRs and the script's replacements: `crates/xtask/src/docs/adrs.rs`, and the step's hunks of `crates/xtask/src/catalog.rs`, `crates/xtask/src/docs/mod.rs`, `crates/xtask/src/text.rs`, `crates/xtask/src/repo.rs`, `crates/xtask/src/main.rs`, `crates/xtask/src/acronyms.rs`, `crates/xtask/src/tenancy/mod.rs`, `crates/xtask/src/parts/`, `crates/xtask/parts.yaml`, `docs/standards/docs.md`, `docs/standards/architecture.md`, `docs/standards/security.md`, `docs/architecture.md`, `docs/coverage.md`, `docs/spec/README.md`, `docs/guides/starting-a-product.md`, `README.md`, `docs/operations/ci.md`, `docs/inventory/decision-trace.md` and `.claude/skills/handoff/SKILL.md`, and, from the second pass on, each hunk of a fix of the review in a file that no area lists | 7 | 4 | 4 | | | | `next pass` |
