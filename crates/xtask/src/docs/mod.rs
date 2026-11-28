@@ -278,9 +278,7 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
 fn named_checks(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
     let mut listed = BTreeSet::new();
     if let Some(ci) = repo.file("docs/operations/ci.md") {
-        listed.extend(column(&ci.text, "Checks that exist", |header| {
-            header.contains("task")
-        }));
+        listed.extend(listed_tasks(&ci.text));
     }
     catalog
         .named_checks()
@@ -299,15 +297,16 @@ fn named_checks(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
         .collect()
 }
 
-/// The contents of the code spans in one column of the tables in `section` of `text`: the
-/// column whose header `chooses`.
-fn column(text: &str, section: &str, chooses: impl Fn(&str) -> bool) -> Vec<String> {
+/// The contents of the code spans in the task column of the tables in the section "Checks that
+/// exist" of `text`: the column whose header holds "task".
+fn listed_tasks(text: &str) -> Vec<String> {
     let mut spans = Vec::new();
     for table in markdown::tables(text) {
-        if table.section.as_deref() != Some(section) {
+        if table.section.as_deref() != Some("Checks that exist") {
             continue;
         }
-        let Some(index) = table.header.iter().position(|header| chooses(header)) else {
+        let task = |header: &String| header.contains("task");
+        let Some(index) = table.header.iter().position(task) else {
             continue;
         };
         for (_, cells) in &table.rows {

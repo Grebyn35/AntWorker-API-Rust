@@ -2,7 +2,7 @@
 
 One file per module. A spec states what the module guarantees, and how it is built where that isn't obvious from the code. The [standards](../standards/README.md) state the rules every module follows. A spec never restates a rule; it cites the rule's ID.
 
-A spec is written just before its module is built, and kept current with the code from then on (DOC-01).
+A spec is written just before its module is built, and kept current with the code from then on (DOC-01). A behavior enters it in the change that brings its test (DOC-09).
 
 ## Sections
 
@@ -27,7 +27,7 @@ A behavior that says a request writes nothing, or answers before anything is wri
 
 ## IDs
 
-A behavior's ID is the module name in capitals plus a three-digit number, such as `AUTH-004` or `WORKSPACES-002`, the next number after the highest the spec names. IDs are never reused: a deleted behavior's number is retired, in a line at the top of its spec's Behaviors, such as "IDs 014 and 015 are retired.", so no later behavior takes it. A spec covers the behaviors that have been built or are about to be built, and grows as its module does.
+A behavior's ID is the module name in capitals plus a three-digit number, such as `AUTH-004` or `WORKSPACES-002`, the next number after the highest the spec names. IDs are never reused: a deleted behavior's number is retired, in a line at the top of its spec's Behaviors, such as "IDs 014 and 015 are retired.", so no later behavior takes it. A spec covers the behaviors that are built, and grows as its module does.
 
 ## Specs
 

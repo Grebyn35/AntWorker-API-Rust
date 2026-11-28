@@ -4,7 +4,8 @@
 //! - a path to a Rust file, such as `events/hub.rs`, names a file that exists (DOC-01).
 //!
 //! It reads every line of a Markdown document, and every comment of another file whose comments
-//! `text` can find.
+//! `text` can find: a path to a Rust file on each of them, and a test prefix on those among them
+//! that `text::citing_lines` counts, which leaves out a check's own tests.
 
 use crate::{Finding, catalog::Catalog, repo::Repo, text};
 

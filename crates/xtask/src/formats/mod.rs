@@ -207,7 +207,7 @@ fn specs(repo: &Repo) -> Vec<Finding> {
         return Vec::new();
     };
     let outline = Outline {
-        sections: markdown::named_items(&readme.text, "## Sections")
+        sections: markdown::listed_sections(&readme.text)
             .into_iter()
             .map(|(name, rest)| (name, rest.starts_with("Only")))
             .collect(),

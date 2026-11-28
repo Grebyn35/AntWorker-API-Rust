@@ -190,10 +190,10 @@ pub fn under<'a>(text: &'a str, heading: &str) -> Option<(usize, Vec<(usize, &'a
     ))
 }
 
-/// The items of the numbered list under `heading` whose text starts with a bold name, such as
-/// `1. **Purpose.** Why the module exists.`: each name, with the rest of its item.
-pub fn named_items<'a>(text: &'a str, heading: &str) -> Vec<(&'a str, &'a str)> {
-    let Some((_, lines)) = under(text, heading) else {
+/// The items of the numbered list under `## Sections` whose text starts with a bold name, such
+/// as `1. **Purpose.** Why the module exists.`: each name, with the rest of its item.
+pub fn listed_sections(text: &str) -> Vec<(&str, &str)> {
+    let Some((_, lines)) = under(text, "## Sections") else {
         return Vec::new();
     };
     lines
@@ -353,7 +353,7 @@ mod tests {
 
         assert_eq!(sections(text), [(3, "Sections"), (14, "Rows")]);
         assert_eq!(
-            named_items(text, "## Sections"),
+            listed_sections(text),
             [("Purpose", "Why."), ("Notes", "Only some.")]
         );
         assert_eq!(

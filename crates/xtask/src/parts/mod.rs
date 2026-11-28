@@ -193,10 +193,11 @@ fn owned(repo: &Repo, part: &Part) -> Vec<String> {
 type Kept<'a> = (&'a str, Vec<(usize, &'a str)>);
 
 /// Each of `files`' lines that a removal kept that holds a word of a removed part, or ends one
-/// that the line before began, and each of the kept `paths` that holds one, text or not. A line break divides a word between two kept lines, as a sentence
-/// that the break divides reads, where it stands for one of the word's spaces: the word's text
-/// before that space ends the first line, without the white space that ends it, and its text
-/// after the space begins the next, as [`continued`] gives it.
+/// that the line before began, and each of the kept `paths` that holds one, text or not. A line
+/// break divides a word between two kept lines, as a sentence that the break divides reads, where
+/// it stands for one of the word's spaces: the word's text before that space ends the first line,
+/// without the white space that ends it, and its text after the space begins the next, as
+/// [`continued`] gives it.
 fn leftovers<'a>(
     paths: impl Iterator<Item = &'a str>,
     files: impl Iterator<Item = Kept<'a>>,

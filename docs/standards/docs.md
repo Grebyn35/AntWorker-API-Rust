@@ -72,7 +72,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | A setting, with its type, default and meaning | `.env.example` for the API's, and `deploy/settings.env.example` for the reference deployment's (OPS-02) |
 | What a public item does | its doc comment (DOC-02) |
 | What the code can't show | an inline comment (DOC-03) |
-| Known work, and built code that doesn't follow a rule yet | an issue (DOC-04) |
+| Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue (DOC-04) |
 | A review while it runs: its scope, and each pass's counts and outcome | the review's issue ([Reviews](README.md#reviews)) |
 | A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it |
 

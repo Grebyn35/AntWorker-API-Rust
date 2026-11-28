@@ -385,8 +385,8 @@ fn test_08(text: &str, fixtures: &str) -> Option<String> {
 
 /// architecture.md with the module's row of what each module owns, before `platform`'s, which
 /// isn't a module of `app`, and its edges at the end of the graph of dependencies. A module that
-/// the document plans already, such as one a later step builds, keeps its planned row and edges,
-/// and gains a line with the edges its code needs that the plan lacks.
+/// the document plans already keeps its planned row and edges, and gains a line with the edges
+/// its code needs that the plan lacks.
 fn architecture(text: &str, owns: &str, graph: &str) -> Option<String> {
     let lines: Vec<&str> = text.lines().collect();
     let heading = find(&lines, 0, |line| line == "### What each module owns")?;

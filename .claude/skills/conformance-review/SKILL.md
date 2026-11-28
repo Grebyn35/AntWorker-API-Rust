@@ -25,7 +25,7 @@ The caller states the scope. Without one, ask the owner.
    - Reviewer A: model `opus`, reading rule by rule.
    - Reviewer B: model `sonnet`, reading file by file.
 
-   Each gets the scope, the pass number, its reading order, the list from step 4 above, and, from the second pass on, the commits that fixed the previous pass. Tell each: "Make no web requests, and put no email address, name or other personal information in any request, header or URL." Neither sees the other's report.
+   Each gets the scope, the pass number, its reading order, the list from step 4 of "Before the first pass", and, from the second pass on, the commits that fixed the previous pass. Tell each: "Make no web requests, and put no email address, name or other personal information in any request, header or URL." Neither sees the other's report.
 2. **Wait for both reports,** then verify every finding before accepting it: read the statement it cites, and the code at the line it points to. Drop a finding only for a reason you write down, such as the statement not saying that, the code not doing that, or a listed item resolving it. Try each proposal that says how code in scope could break a statement, with a test where one can show it: one that fails is a defect, fixed with the pass's findings, and named in the fixing commit's message.
 3. **Merge.** Findings that cite the same statement about the same code are one finding. Count A's findings, B's, and the ones both made. A finding is `must-fix` when either reviewer marked it so and it survived verification.
 4. **Record the pass** as a comment on the review's issue, before changing any code: its number, A's count, B's and the count that both made, how many findings are `must-fix`, and how many of those are regressions. Its result is the outcome under "When the review stops": `next pass`, `clean`, `stopped: regressions` or `stopped: six passes`. Once the pass is acted on, the commits that acted on it are added to the comment, and their messages hold the details: each finding, its verification and its resolution.
@@ -38,12 +38,12 @@ The caller states the scope. Without one, ask the owner.
 
 ## A review in areas
 
-Where step 5 above set areas, each pass goes as above, with these differences:
+Where step 5 of "Before the first pass" set areas, each pass goes as above, with these differences:
 
 - Reviewer B reads each area with an agent of its own, and reviewer A reads rule by rule, in slices of its own, across the areas. From the second pass on, both read only the areas that haven't ended.
 - Each finding is recorded with its area, as the README says which area a finding counts in.
 - The pass's comment holds the counts of the pass as a whole, and reads `next pass` while an area is left. It holds each area's state after the pass too: its `must-fix` findings, and `next pass`, `clean`, `stopped: regressions` or `stopped: six passes`.
-- Act on each area by its own outcome, as step 5 above says for a review.
+- Act on each area by its own outcome, as step 5 of "Each pass" says for a review.
 - A fix that changes a file of an area that has ended is checked by itself before its commit, against the statements that the change touches.
 
 The review is complete once every area has ended. Its last comment then reads `clean` when every area ended `clean`, and otherwise `stopped`, with the number of areas that ended each way.
