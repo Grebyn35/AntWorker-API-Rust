@@ -11,14 +11,20 @@
 //! into the inventory are named only where they resolve or DOC-13 allows (`references`); and two
 //! lists that documents keep of the code hold what the code holds (DOC-01, in `listings`).
 
+mod adrs;
 mod enforced;
 mod listings;
+
+pub use adrs::check_against_release;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    Finding, Outcome, acronyms, catalog::Catalog, contracts, formats, markdown, references,
-    repo::Repo, routes, text, words,
+    Finding, Outcome, acronyms,
+    catalog::{ADRS, Catalog},
+    contracts, formats, markdown, references,
+    repo::Repo,
+    routes, text, words,
 };
 use listings::{composition, subcommands};
 
@@ -38,30 +44,38 @@ const TRACKER: &str = "docs/MIGRATION.md";
 /// The release notes for forks, one of history's homes (DOC-01, DOC-11).
 const CHANGELOG: &str = "CHANGELOG.md";
 
-/// The architecture decision records, another of history's homes (DOC-01, DOC-10).
-const ADRS: &str = "docs/adr/";
-
 /// The API's document, which holds the strings of each route's `#[utoipa::path]`, which no
 /// comment holds (DOC-01).
 const DOCUMENT: &str = "openapi.json";
 
-/// Runs the check.
-pub fn check(repo: &Repo, catalog: &Catalog) -> Outcome {
-    let documents: BTreeMap<&str, markdown::Document> = repo
+/// Runs the check, with `released` as the ADRs that the newest final release holds: the files
+/// that `adrs::frozen` returns are read by the check of the ADRs alone.
+pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&adrs::Released>) -> Outcome {
+    let mut findings = catalog.findings().to_vec();
+    findings.extend(adrs::check(repo, catalog, released));
+    let frozen = adrs::frozen(repo, released);
+    let all = repo;
+    let unfrozen = (!frozen.is_empty()).then(|| repo.without(&frozen));
+    let repo = unfrozen.as_ref().unwrap_or(repo);
+    let documents: BTreeMap<&str, markdown::Document> = all
         .files()
         .filter(|file| file.path.ends_with(".md"))
         .map(|file| (file.path.as_str(), markdown::read(&file.text)))
         .collect();
-    let mut findings = catalog.findings().to_vec();
-    findings.extend(links(repo, &documents));
+    let sources: BTreeMap<&str, &markdown::Document> = documents
+        .iter()
+        .filter(|(path, _)| !frozen.contains(**path))
+        .map(|(path, document)| (*path, document))
+        .collect();
+    findings.extend(links(repo, &sources, &documents));
     findings.extend(comment_links(repo, &documents));
-    findings.extend(headings(&documents));
+    findings.extend(headings(&sources));
     findings.extend(ids(repo, catalog));
     findings.extend(named_checks(repo, catalog));
     findings.extend(enforced::unlisted(repo));
     findings.extend(subcommands(repo));
     findings.extend(composition(repo));
-    findings.extend(prose_markers(&documents));
+    findings.extend(prose_markers(&sources));
     findings.extend(comment_markers(repo));
     findings.extend(document_markers(repo));
     findings.extend(locations(repo));
@@ -75,7 +89,7 @@ pub fn check(repo: &Repo, catalog: &Catalog) -> Outcome {
     Outcome {
         report: vec![format!(
             "check-docs: {} files checked, {} of them documents.",
-            repo.files().count(),
+            all.files().count(),
             documents.len()
         )],
         findings,
@@ -85,7 +99,7 @@ pub fn check(repo: &Repo, catalog: &Catalog) -> Outcome {
 /// No two headings of a document share their text, so each anchor names one heading (DOC-12),
 /// but in the inventory and in the changelog, whose sections each repeat the headings of Keep a
 /// Changelog (DOC-11): a link to one of those that [`unresolved`] reads fails instead.
-fn headings(documents: &BTreeMap<&str, markdown::Document>) -> Vec<Finding> {
+fn headings(documents: &BTreeMap<&str, &markdown::Document>) -> Vec<Finding> {
     documents
         .iter()
         .filter(|(path, _)| !path.starts_with(INVENTORY) && **path != CHANGELOG)
@@ -104,10 +118,15 @@ fn headings(documents: &BTreeMap<&str, markdown::Document>) -> Vec<Finding> {
         .collect()
 }
 
-/// Every link to a file of the repository resolves, and so does its anchor (DOC-12).
-fn links(repo: &Repo, documents: &BTreeMap<&str, markdown::Document>) -> Vec<Finding> {
+/// Every link of `sources` to a file of the repository resolves, and so does its anchor among
+/// the headings of `documents` (DOC-12).
+fn links(
+    repo: &Repo,
+    sources: &BTreeMap<&str, &markdown::Document>,
+    documents: &BTreeMap<&str, markdown::Document>,
+) -> Vec<Finding> {
     let mut findings = Vec::new();
-    for (path, document) in documents {
+    for (path, document) in sources {
         for link in &document.links {
             if let Some(problem) = unresolved(repo, documents, path, &link.destination) {
                 findings.push(Finding::new(
@@ -227,7 +246,7 @@ fn join(directory: &str, relative: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// Every rule or behavior ID cited outside the inventory, the query cache in `.sqlx/`, which
+/// Every rule, behavior or ADR ID cited outside the inventory, the query cache in `.sqlx/`, which
 /// sqlx-cli writes from the queries of the code, where the check reads them, and `Cargo.lock`,
 /// which Cargo writes, and outside a check's own tests (`text::citing_lines`), exists (DOC-12).
 /// A token whose prefix no rule or module uses, such as `SHA-256`, isn't an ID.
@@ -247,7 +266,7 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                     findings.push(Finding::new(
                         &file.path,
                         index + 1,
-                        format!("{id} isn't a rule or behavior ID that exists (DOC-12)"),
+                        format!("{id} isn't a rule, behavior or ADR ID that exists (DOC-12)"),
                     ));
                 }
             }
@@ -311,7 +330,7 @@ fn column(text: &str, section: &str, chooses: impl Fn(&str) -> bool) -> Vec<Stri
 /// Prose outside the inventory holds no unfinished-work markers (DOC-04), and no history markers
 /// (DOC-01) outside the documents that are history's homes, the changelog and the ADRs. Code
 /// spans and code blocks aren't prose, so a document can name a marker in one.
-fn prose_markers(documents: &BTreeMap<&str, markdown::Document>) -> Vec<Finding> {
+fn prose_markers(documents: &BTreeMap<&str, &markdown::Document>) -> Vec<Finding> {
     let mut findings = Vec::new();
     for (path, document) in documents {
         if path.starts_with(INVENTORY) {
@@ -498,7 +517,7 @@ mod tests {
         let mut all = vec![("docs/operations/ci.md", CI)];
         all.extend_from_slice(changes);
         let repo = Repo::of(&fixture_with(&all));
-        check(&repo, &Catalog::read(&repo))
+        check(&repo, &Catalog::read(&repo), None)
             .findings
             .iter()
             .map(ToString::to_string)
@@ -570,9 +589,9 @@ mod tests {
         assert_eq!(
             findings(&[("crates/widgets/src/lib.rs", source)]),
             [
-                "crates/widgets/src/lib.rs:1: WIDGETS-007 isn't a rule or behavior ID that exists (DOC-12)",
-                "crates/widgets/src/lib.rs:1: GADGETS-001 isn't a rule or behavior ID that exists (DOC-12)",
-                "crates/widgets/src/lib.rs:1: STYLE-99 isn't a rule or behavior ID that exists (DOC-12)"
+                "crates/widgets/src/lib.rs:1: WIDGETS-007 isn't a rule, behavior or ADR ID that exists (DOC-12)",
+                "crates/widgets/src/lib.rs:1: GADGETS-001 isn't a rule, behavior or ADR ID that exists (DOC-12)",
+                "crates/widgets/src/lib.rs:1: STYLE-99 isn't a rule, behavior or ADR ID that exists (DOC-12)"
             ]
         );
     }
@@ -600,7 +619,7 @@ mod tests {
         assert_eq!(
             findings(&[("crates/xtask/src/widgets.rs", source)]),
             [
-                "crates/xtask/src/widgets.rs:1: WIDGETS-007 isn't a rule or behavior ID that exists (DOC-12)"
+                "crates/xtask/src/widgets.rs:1: WIDGETS-007 isn't a rule, behavior or ADR ID that exists (DOC-12)"
             ]
         );
     }

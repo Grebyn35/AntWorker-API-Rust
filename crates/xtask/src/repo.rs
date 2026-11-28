@@ -1,6 +1,6 @@
 //! The files of the repository.
 
-use std::{io, path::Path, process::Command};
+use std::{collections::BTreeSet, io, path::Path, process::Command};
 
 /// A text file of the repository.
 pub struct File {
@@ -63,6 +63,22 @@ impl Repo {
             }
         }
         Ok(Self { files, paths })
+    }
+
+    /// The repository without the text of the files at `paths`, whose paths it keeps.
+    pub fn without(&self, paths: &BTreeSet<String>) -> Self {
+        Self {
+            files: self
+                .files
+                .iter()
+                .filter(|file| !paths.contains(&file.path))
+                .map(|file| File {
+                    path: file.path.clone(),
+                    text: file.text.clone(),
+                })
+                .collect(),
+            paths: self.paths.clone(),
+        }
     }
 
     /// The path of every file, text or not.

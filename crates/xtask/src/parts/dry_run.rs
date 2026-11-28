@@ -483,6 +483,32 @@ mod tests {
         assert_eq!(places, [("docs/a.md", 1)], "{:?}", outcome.findings);
     }
 
+    #[test]
+    fn arch_07_a_kept_line_that_cites_an_adr_the_removal_deletes_fails() {
+        let marker = format!("<!-- {} offers -->", "part:");
+        let doc = format!(
+            "As ADR-0002 says.\nAs ADR-0001 says.\nADR-0002 again. {marker}\n\
+             ADR-00020 is another.\n"
+        );
+        let list = list().replace("src/offers_more.rs", "docs/adr/0002-the-shop.md");
+        let repo = Repo::of(&[
+            (LIST, &list),
+            ("docs/adr/0001-kept.md", "# ADR-0001: Kept\n"),
+            ("docs/adr/0002-the-shop.md", "# ADR-0002: The shop\n"),
+            ("docs/a.md", &doc),
+            ("src/offers.rs", ""),
+        ]);
+
+        let found = found(&repo);
+
+        assert_eq!(places(&found), [("docs/a.md", 1)], "{found:?}");
+        assert_eq!(
+            found[0].2,
+            "removing offers: cites ADR-0002, whose file docs/adr/0002-the-shop.md the removal \
+             deletes (ARCH-07)"
+        );
+    }
+
     /// The list of one part, `offers`, which owns the directory `src/shop/` and the spec of
     /// `shop`, whose paths hold no word of the part, and of the run that removes it.
     fn shop_list() -> String {

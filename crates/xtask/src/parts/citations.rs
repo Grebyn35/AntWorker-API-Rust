@@ -24,6 +24,8 @@ enum Definition {
     Behavior,
     /// A rule's heading in the standards.
     Rule,
+    /// An ADR's first line, in its file.
+    Adr,
 }
 
 /// A link to what a file of the repository holds, with the line that holds it.
@@ -52,8 +54,9 @@ pub(super) struct Index<'a> {
 
 impl<'a> Index<'a> {
     /// Reads `repo`: the decisions that the tracker's rows define, the behaviors that the specs'
-    /// rows define, and the rules that the headings of the standards define, as `check-docs`
-    /// reads the last two (DOC-12); the decisions that each line cites, `D` and its number, with no
+    /// rows define, the rules that the headings of the standards define, and the ADRs that the
+    /// first lines of their files define, as `check-docs` reads the last three (DOC-12); the
+    /// decisions that each line cites, `D` and its number, with no
     /// ASCII letter or digit right before or after, so `D12` cites no `D1`; the behaviors and the
     /// rules that each line cites, outside the inventory and the tests of the checks, as
     /// `check-docs` reads them: an ID-shaped token that stands as a word of its own, and the test
@@ -73,6 +76,7 @@ impl<'a> Index<'a> {
             let path = file.path.as_str();
             let rules = catalog::document_in(path, "docs/standards/").is_some();
             let spec = catalog::document_in(path, "docs/spec/").is_some();
+            let adr = catalog::document_in(path, catalog::ADRS).is_some();
             let citing = if path.starts_with(INVENTORY) {
                 0
             } else {
@@ -86,6 +90,8 @@ impl<'a> Index<'a> {
                     catalog::rule_heading(line).map(|token| (token.id(), Definition::Rule))
                 } else if spec {
                     catalog::behavior_row(line).map(|token| (token.id(), Definition::Behavior))
+                } else if adr && at == 0 {
+                    catalog::adr_heading(line).map(|token| (token.id(), Definition::Adr))
                 } else {
                     None
                 };
@@ -180,6 +186,7 @@ impl<'a> Index<'a> {
                 Definition::Rule => {
                     format!("cites {id}, whose heading the removal deletes from {from}")
                 }
+                Definition::Adr => format!("cites {id}, whose file {from} the removal deletes"),
             };
             findings.push(Finding::new(path, *number, format!("{message} (ARCH-07)")));
         }

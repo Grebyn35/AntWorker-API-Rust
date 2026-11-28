@@ -100,7 +100,6 @@ Every check a rule names, and the step that builds it. [operations/ci.md](operat
 |---|---|
 | `fmt-check`, `test`, `deny`, `check-doc-links` | built |
 | `check-test-map`, `check-docs` | built |
-| `check-docs`, for accepted ADRs (DOC-10) | 6, with the first ADR |
 | `check-openapi`, with list shapes, `check-instrument`, `check-layers`, `check-deps`, `check-schema`, `check-sql-bans`, `check-tenancy` | built |
 | `check-metrics`, `check-telemetry-config`, `alert-rules` | built |
 | `check-pins`, `image-scan`, `image-rescan`, `third-party-scan`, `verify-release`, `check-shell`, `setup-smoke` | built |

@@ -30,8 +30,9 @@ pub struct NamedCheck {
     pub line: usize,
 }
 
-/// The IDs the documentation defines: rule IDs in the headings of `docs/standards/`, and
-/// behavior IDs in the first column of the tables in `docs/spec/`.
+/// The IDs the documentation defines: rule IDs in the headings of `docs/standards/`, behavior IDs
+/// in the first column of the tables in `docs/spec/`, and the ID of each architecture decision
+/// record (ADR) in the first line of its file in `docs/adr/`.
 #[derive(Debug, Default)]
 pub struct Catalog {
     defined: BTreeSet<String>,
@@ -44,14 +45,19 @@ pub struct Catalog {
 impl Catalog {
     /// The IDs that `repo` defines. Module prefixes come from the specs and from the module
     /// table in `docs/architecture.md`, so an ID of a module without a spec is still read as an
-    /// ID.
+    /// ID, and `ADR` is a prefix in a repository without an ADR too.
     pub fn read(repo: &Repo) -> Self {
         let mut catalog = Self::default();
+        catalog.prefixes.insert(ADR.to_owned());
         for file in repo.files() {
             if document_in(&file.path, "docs/standards/").is_some() {
                 catalog.read_rules(file);
             } else if let Some(module) = document_in(&file.path, "docs/spec/") {
                 catalog.read_behaviors(file, module);
+            } else if document_in(&file.path, ADRS).is_some()
+                && let Some(token) = file.text.lines().next().and_then(adr_heading)
+            {
+                catalog.define(token.prefix, &token.id(), &file.path, 1);
             }
         }
         if let Some(architecture) = repo.file("docs/architecture.md") {
@@ -212,6 +218,25 @@ impl Catalog {
     }
 }
 
+/// The directory of the ADRs.
+pub const ADRS: &str = "docs/adr/";
+
+/// The prefix of an ADR's ID.
+const ADR: &str = "ADR";
+
+/// The ID of the ADR whose heading `line`, the first line of a file of `docs/adr/`, is: `# `,
+/// then the ID, `ADR-` and a number of four digits, then `:`.
+pub fn adr_heading(line: &str) -> Option<text::Token<'_>> {
+    let token = text::id_tokens(line.strip_prefix("# ")?)
+        .into_iter()
+        .next()?;
+    (token.column == 0
+        && token.prefix == ADR
+        && token.number.len() == 4
+        && line[2 + ADR.len() + 5..].starts_with(':'))
+    .then_some(token)
+}
+
 /// The ID of the rule whose heading `line`, a line of a file of `docs/standards/`, is: `### `,
 /// then the ID, with a number of two digits.
 pub fn rule_heading(line: &str) -> Option<text::Token<'_>> {
@@ -348,6 +373,23 @@ pub mod tests {
         assert_eq!(ids, ["WIDGETS-001", "WIDGETS-002"]);
         assert_eq!(catalog.named_checks()[0].name, "check-style");
         assert!(catalog.findings().is_empty());
+    }
+
+    #[test]
+    fn doc_12_an_adr_s_id_comes_from_the_first_line_of_its_file() {
+        let catalog = Catalog::read(&Repo::of(&fixture_with(&[
+            ("docs/adr/0007-seven.md", "# ADR-0007: Seven\n"),
+            ("docs/adr/0008-eight.md", "Text.\n# ADR-0008: Eight\n"),
+            ("docs/adr/0009-nine.md", "# ADR-0009 Nine\n"),
+            ("docs/adr/0010-ten.md", "# ADR-010: Ten\n"),
+            ("docs/guides/0011-eleven.md", "# ADR-0011: Eleven\n"),
+        ])));
+
+        assert!(catalog.defines("ADR-0007"));
+        for id in ["ADR-0008", "ADR-0009", "ADR-010", "ADR-0011"] {
+            assert!(!catalog.defines(id), "{id}");
+        }
+        assert!(Catalog::read(&Repo::of(&fixture())).knows_prefix("ADR"));
     }
 
     /// The catalog's findings with `spec` as the `gadgets` module's spec.

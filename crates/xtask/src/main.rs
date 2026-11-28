@@ -409,7 +409,7 @@ fn main() -> ExitCode {
     let outcome = match command {
         Command::TestMap => test_map::check(&repo, &catalog),
         Command::SentRoutes { file } => test_map::sent::check_file(&repo, &file),
-        Command::Docs => docs::check(&repo, &catalog),
+        Command::Docs => docs::check_against_release(&repo, &catalog),
         Command::Openapi => openapi::check_against_release(&repo),
         Command::Instrument => instrument::check(&repo),
         Command::Metrics => metrics::check(&repo),
