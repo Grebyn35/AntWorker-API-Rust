@@ -51,10 +51,10 @@ const CHANGELOG: &str = "CHANGELOG.md";
 const DOCUMENT: &str = "openapi.json";
 
 /// Runs the check, with `released` as the ADRs that the newest final release holds: in the files
-/// that `adrs::frozen` returns, only the check of the ADRs finds anything, while the catalog
+/// that `adrs::exempt` returns, only the check of the ADRs finds anything, while the catalog
 /// reads each one's first line for its ID, and a link into one resolves against its headings.
 pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&adrs::Released>) -> Outcome {
-    let frozen = adrs::frozen(repo, released);
+    let frozen = adrs::exempt(repo);
     let mut findings: Vec<Finding> = catalog
         .findings()
         .iter()

@@ -56,8 +56,6 @@ pub struct Copy {
     target: String,
     /// The repository's Compose project.
     project: String,
-    /// The root of the repository it copies, whose release its `check-docs` reads.
-    copied: String,
 }
 
 impl Copy {
@@ -87,13 +85,10 @@ impl Copy {
             root: copy,
             target: directory.join("target").to_string_lossy().into_owned(),
             project: project(),
-            copied: root.to_string_lossy().into_owned(),
         })
     }
 
-    /// Runs `just` with `args` on the copy, and fails unless it succeeds, with
-    /// `XTASK_RELEASES_FROM` naming the repository, whose tags the copy lacks, so its
-    /// `check-docs` reads which ADRs the repository's newest final release holds. The copy builds
+    /// Runs `just` with `args` on the copy, and fails unless it succeeds. The copy builds
     /// without incremental compilation, whose caches would roughly double what its build
     /// directory holds: a copy's files are new each time, so every run compiles the workspace's
     /// crates again.
@@ -106,7 +101,6 @@ impl Copy {
                 ("CARGO_TARGET_DIR", self.target.as_str()),
                 ("CARGO_INCREMENTAL", "0"),
                 ("COMPOSE_PROJECT_NAME", self.project.as_str()),
-                ("XTASK_RELEASES_FROM", self.copied.as_str()),
             ],
         )
     }

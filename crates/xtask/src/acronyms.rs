@@ -262,6 +262,17 @@ mod tests {
     }
 
     #[test]
+    fn doc_06_an_adr_s_id_is_no_use_of_its_acronym() {
+        assert!(findings("As ADR-0001 says, and ADR-0002.\n").is_empty());
+        assert_eq!(
+            findings("As ADR-0001 says, the ADRs hold the decisions.\n"),
+            [
+                "ADR isn't spelled out where the document first uses it, and the glossary doesn't list it (DOC-06)"
+            ]
+        );
+    }
+
+    #[test]
     fn doc_06_the_prefix_of_a_module_named_in_two_words_is_no_acronym() {
         let glossary = format!(
             "### What each module owns\n\n| Module | Owns |\n|---|---|\n\

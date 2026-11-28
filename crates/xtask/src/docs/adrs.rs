@@ -1,33 +1,29 @@
 //! The architecture decision records (ADRs) keep their format, and one that the newest final
 //! release holds keeps its text but its status (DOC-10).
 //! - `docs/adr/` holds only ADRs, each in a file named `NNNN-<slug>.md`: four digits, then
-//!   lowercase ASCII letters and digits in words joined by `-`, and no two of whose files have
-//!   one number, which a file that the release holds, as below, keeps.
+//!   lowercase ASCII letters and digits in words joined by `-`. Of two files with one number,
+//!   each one that is proposed, as below, is refused, or each of them where neither is.
 //! - An ADR's first line is `# ADR-NNNN: `, with the file's number and one space, then its title,
 //!   which starts with a character other than whitespace. Outside the blocks that three backticks
-//!   fence, the other lines that start with `#`, without the blanks at their end, are `## Context`, `## Decision`,
-//!   `## Consequences` and `## Status`, in that order, and no others.
+//!   fence, the other lines that start with `#`, without the blanks at their end, are
+//!   `## Context`, `## Decision`, `## Consequences` and `## Status`, in that order, and no others.
 //! - Its status, the lines after its first `## Status` outside those blocks that aren't blank, is
-//!   one line: `Accepted.`, or `Superseded by ADR-NNNN.`, which names an ADR that exists with a
-//!   higher number.
+//!   one line: `Proposed.`, `Accepted.`, or `Superseded by ADR-NNNN.`, which names an ADR that
+//!   exists with a higher number.
 //! - The newest final release is the tag `v*` of the highest version without a prerelease, by
 //!   semantic versioning. Each ADR that it holds, as a file at a path under `docs/adr/`, the
-//!   repository holds at the same path, with the same text before that `## Status`, and with
-//!   the same status where the release's is `Superseded by`. A repository without a final
-//!   release, such as a fork before its first, has nothing to keep, nor does an ADR that the
-//!   release doesn't hold. The release comes from git's tags, so a checkout needs them: CI's
-//!   fetches them.
+//!   repository holds at the same path, with the same text before that `## Status`, and with the
+//!   same status, or, where the release's is `Accepted.`, a status of `Superseded by`. A
+//!   repository without a final release, such as one made from the template before its first,
+//!   has nothing to keep, nor does an ADR that the release doesn't hold. The release comes from
+//!   git's tags, so a checkout needs them: CI's fetches them.
 //!
-//! An ADR at a path that the release holds is one that [`frozen`] returns: no other check of
-//! `check-docs` finds anything in it, since it records what held when it was accepted, and the
-//! IDs and links that it cites may have gone since (DOC-10). The catalog still reads its first
-//! line for its ID, and a link of another document into it still resolves against its headings.
-//!
-//! A copy of the repository that a check makes, such as `check-rename`'s, holds no tag, as a
-//! fork made from the template holds none. Its `check-docs` reads the release of the repository
-//! it copies, whose root `XTASK_RELEASES_FROM` names, for which ADRs are frozen, and compares no
-//! text with it: the copy's removal of parts and its renaming change and delete ADRs as a fork's
-//! do before its first release, which DOC-10 allows.
+//! An ADR whose status is `Accepted.` or `Superseded by` is one that [`exempt`] returns: no other
+//! check of `check-docs` finds anything in it, since it records what held when it was accepted,
+//! and the IDs and links that it cites may have gone since (DOC-10). The catalog still reads its
+//! first line for its ID, and a link of another document into it still resolves against its
+//! headings. Its status is in its file, so a repository made from the template, which holds none
+//! of its history, and a copy that a check makes, exempt the same ADRs as the template does.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -49,8 +45,14 @@ const SECTIONS: [&str; 4] = ["Context", "Decision", "Consequences", "Status"];
 /// The heading that starts an ADR's status.
 const STATUS: &str = "## Status";
 
-/// The variable that names the root of the repository whose release a copy of it reads.
-const RELEASES_FROM: &str = "XTASK_RELEASES_FROM";
+/// The status of an ADR whose text is still reviewed.
+const PROPOSED: &str = "Proposed.";
+
+/// The status of an accepted ADR that no later one replaces.
+const ACCEPTED: &str = "Accepted.";
+
+/// The start of the status of an ADR that a later one replaces.
+const SUPERSEDED: &str = "Superseded by ADR-";
 
 /// The ADRs that the newest final release holds.
 pub struct Released {
@@ -58,22 +60,12 @@ pub struct Released {
     pub tag: String,
     /// The text of each ADR that it holds, by its path.
     pub files: BTreeMap<String, String>,
-    /// Whether each ADR is read against the release's text, as the repository that holds the tag
-    /// is, rather than only kept from the other checks, as a copy of it is.
-    pub compared: bool,
 }
 
-/// Runs `check-docs`, with the ADRs that the newest final release holds: the release of the
-/// repository that `XTASK_RELEASES_FROM` names, where a check's copy of a repository sets it, as
-/// `copy::Copy::just` does, and otherwise the repository's own.
+/// Runs `check-docs`, with the ADRs that the newest final release of the repository holds.
 pub fn check_against_release(repo: &Repo, catalog: &Catalog) -> Outcome {
-    let copied = std::env::var_os(RELEASES_FROM).map(std::path::PathBuf::from);
-    let root = copied.clone().unwrap_or_else(copy::root);
-    match released(&root) {
-        Ok(mut released) => {
-            if let Some(released) = released.as_mut() {
-                released.compared = copied.is_none();
-            }
+    match released(&copy::root()) {
+        Ok(released) => {
             let mut outcome = super::check(repo, catalog, released.as_ref());
             if let Some(released) = released {
                 outcome.report.push(format!(
@@ -132,32 +124,28 @@ pub fn released(root: &Path) -> Result<Option<Released>, String> {
         objects.next();
         files.insert(path, String::from_utf8_lossy(&bytes).into_owned());
     }
-    Ok(Some(Released {
-        tag,
-        files,
-        compared: true,
-    }))
+    Ok(Some(Released { tag, files }))
 }
 
-/// The paths of the ADRs of `repo` that `released` holds.
-pub fn frozen(repo: &Repo, released: Option<&Released>) -> BTreeSet<String> {
-    let Some(released) = released else {
-        return BTreeSet::new();
-    };
-    released
-        .files
-        .keys()
-        .filter(|path| repo.has(path))
-        .cloned()
+/// Whether the status `written` is an accepted ADR's: `Accepted.`, or `Superseded by` and an ADR.
+fn is_accepted(written: &str) -> bool {
+    written == ACCEPTED || written.starts_with(SUPERSEDED)
+}
+
+/// The paths of the ADRs of `repo` whose status is an accepted ADR's.
+pub fn exempt(repo: &Repo) -> BTreeSet<String> {
+    repo.files()
+        .filter(|file| number(&file.path).is_some() && is_accepted(&status(&file.text).1))
+        .map(|file| file.path.clone())
         .collect()
 }
 
-/// A finding for each file of `docs/adr/` that breaks the format, and for each ADR that changed
-/// what `released` holds of it but a status of `Accepted.` (DOC-10).
+/// A finding for each file of `docs/adr/` that breaks the format, and, where `released` holds
+/// the ADRs of a final release, for each of those that the repository lacks, or holds with
+/// another text before its status, or with a status that DOC-10 doesn't let it change to.
 pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&Released>) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let compared = released.filter(|released| released.compared);
-    if let Some(released) = compared {
+    if let Some(released) = released {
         for path in released.files.keys().filter(|path| !repo.has(path)) {
             findings.push(Finding::new(
                 path,
@@ -170,26 +158,7 @@ pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&Released>) -> Vec
             ));
         }
     }
-    let numbered: Vec<(&str, &str)> = repo
-        .paths()
-        .filter_map(|path| Some((path, number(path)?)))
-        .collect();
-    let frozen = frozen(repo, released);
-    for (path, number) in &numbered {
-        let shared = numbered
-            .iter()
-            .any(|(other, its)| its == number && other != path);
-        if shared && !frozen.contains(*path) {
-            findings.push(Finding::new(
-                path,
-                1,
-                format!(
-                    "another file of docs/adr/ holds ADR-{number}: a new decision takes the \
-                     number after the highest (DOC-10)"
-                ),
-            ));
-        }
-    }
+    findings.extend(shared_numbers(repo));
     for path in repo.paths().filter(|path| path.starts_with(ADRS)) {
         let Some(number) = number(path) else {
             findings.push(Finding::new(
@@ -204,34 +173,70 @@ pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&Released>) -> Vec
             continue;
         };
         findings.extend(format(path, number, &file.text, catalog));
-        let Some(release) = compared.and_then(|released| released.files.get(path)) else {
-            continue;
-        };
-        let tag = compared.map_or("", |released| released.tag.as_str());
-        if let Some(line) = first_difference(body(release), body(&file.text)) {
-            findings.push(Finding::new(
-                path,
-                line,
-                format!(
-                    "the ADR differs here from what {tag} holds: an ADR that a final release \
-                     holds changes only its status (DOC-10)"
-                ),
-            ));
-        } else if status(release).1.starts_with("Superseded")
-            && status(release).1 != status(&file.text).1
+        if let Some(released) = released
+            && let Some(release) = released.files.get(path)
         {
+            findings.extend(changed(path, &file.text, release, &released.tag));
+        }
+    }
+    findings
+}
+
+/// A finding for each of two ADR files with one number that is proposed, or for each of them
+/// where none is.
+fn shared_numbers(repo: &Repo) -> Vec<Finding> {
+    let numbered: Vec<(&str, &str)> = repo
+        .paths()
+        .filter_map(|path| Some((path, number(path)?)))
+        .collect();
+    let exempt = exempt(repo);
+    let mut findings = Vec::new();
+    for (path, number) in &numbered {
+        let sharing: Vec<&str> = numbered
+            .iter()
+            .filter(|(_, its)| its == number)
+            .map(|(other, _)| *other)
+            .collect();
+        let any_proposed = sharing.iter().any(|other| !exempt.contains(*other));
+        if sharing.len() > 1 && (!exempt.contains(*path) || !any_proposed) {
             findings.push(Finding::new(
                 path,
-                status(&file.text).0,
+                1,
                 format!(
-                    "{tag} holds the ADR as superseded, `{}`: that status changes no more \
-                     (DOC-10)",
-                    status(release).1
+                    "another file of docs/adr/ holds ADR-{number}: a new decision takes the \
+                     number after the highest (DOC-10)"
                 ),
             ));
         }
     }
     findings
+}
+
+/// The finding of the ADR at `path`, which holds `text`, where it changed what the release
+/// `tag` holds of it, `release`, but a status of `Accepted.` to one of `Superseded by`.
+fn changed(path: &str, text: &str, release: &str, tag: &str) -> Option<Finding> {
+    if let Some(line) = first_difference(body(release), body(text)) {
+        return Some(Finding::new(
+            path,
+            line,
+            format!(
+                "the ADR differs here from what {tag} holds: an ADR that a final release holds \
+                 changes only its status (DOC-10)"
+            ),
+        ));
+    }
+    let (then, now) = (status(release).1, status(text));
+    let allowed = now.1 == then || (then == ACCEPTED && now.1.starts_with(SUPERSEDED));
+    (!allowed).then(|| {
+        Finding::new(
+            path,
+            now.0,
+            format!(
+                "{tag} holds the ADR as `{then}`: its status changes only from `Accepted.` to \
+                 superseded (DOC-10)"
+            ),
+        )
+    })
 }
 
 /// The number that the name of the file at `path` gives its ADR, or `None` for a name that
@@ -288,9 +293,10 @@ fn format(path: &str, number: &str, text: &str, catalog: &Catalog) -> Vec<Findin
     }
     let (line, written) = status(text);
     let successor = written
-        .strip_prefix("Superseded by ADR-")
+        .strip_prefix(SUPERSEDED)
         .and_then(|rest| rest.strip_suffix('.'));
-    let valid = written == "Accepted."
+    let valid = written == PROPOSED
+        || written == ACCEPTED
         || successor.is_some_and(|successor| {
             successor.len() == 4
                 && successor > number
@@ -299,8 +305,8 @@ fn format(path: &str, number: &str, text: &str, catalog: &Catalog) -> Vec<Findin
     if !valid {
         findings.push(finding(
             line,
-            "an ADR's status is one line, `Accepted.` or `Superseded by ADR-NNNN.`, which names \
-             an ADR that exists with a higher number (DOC-10)"
+            "an ADR's status is one line, `Proposed.`, `Accepted.` or `Superseded by \
+             ADR-NNNN.`, which names an ADR that exists with a higher number (DOC-10)"
                 .to_owned(),
         ));
     }
@@ -308,8 +314,7 @@ fn format(path: &str, number: &str, text: &str, catalog: &Catalog) -> Vec<Findin
 }
 
 /// The index of the line `## Status` of `text`, the first outside the blocks that three
-/// backticks fence, with no more
-/// after it than blanks, or `None` without one.
+/// backticks fence, with no more after it than blanks, or `None` without one.
 fn status_heading(text: &str) -> Option<usize> {
     markdown::outside_code(text)
         .find(|(_, line)| line.trim_end() == STATUS)
@@ -423,7 +428,6 @@ mod tests {
                 .iter()
                 .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
                 .collect(),
-            compared: true,
         }
     }
 
@@ -506,9 +510,9 @@ mod tests {
     }
 
     #[test]
-    fn doc_10_an_adr_s_status_is_accepted_or_names_a_later_adr_that_supersedes_it() {
-        let status = "an ADR's status is one line, `Accepted.` or `Superseded by ADR-NNNN.`, \
-                      which names an ADR that exists with a higher number (DOC-10)";
+    fn doc_10_an_adr_s_status_is_proposed_accepted_or_names_a_later_adr_that_supersedes_it() {
+        let status = "an ADR's status is one line, `Proposed.`, `Accepted.` or `Superseded by \
+                      ADR-NNNN.`, which names an ADR that exists with a higher number (DOC-10)";
         let later = adr("0003", "Accepted.");
         let earlier = adr("0001", "Accepted.");
         let at = |status: &str| {
@@ -522,6 +526,7 @@ mod tests {
             )
         };
         assert!(at("Accepted.").is_empty());
+        assert!(at("Proposed.").is_empty());
         assert!(at("Superseded by ADR-0003.").is_empty());
         for written in [
             "Superseded by ADR-0001.",
@@ -530,7 +535,7 @@ mod tests {
             "Superseded by ADR-003.",
             "Superseded by ADR-0003",
             "Accepted",
-            "Proposed.",
+            "Proposed",
             "Accepted.\nSuperseded by ADR-0003.",
             "",
         ] {
@@ -570,8 +575,15 @@ mod tests {
         assert_eq!(
             checked(&accepted, &superseded_then),
             [format!(
-                "{path}:17: v1.0.0 holds the ADR as superseded, `Superseded by ADR-0002.`: that \
-                 status changes no more (DOC-10)"
+                "{path}:17: v1.0.0 holds the ADR as `Superseded by ADR-0002.`: its status \
+                 changes only from `Accepted.` to superseded (DOC-10)"
+            )]
+        );
+        assert_eq!(
+            checked(&adr("0001", "Proposed."), &released),
+            [format!(
+                "{path}:17: v1.0.0 holds the ADR as `Accepted.`: its status changes only from \
+                 `Accepted.` to superseded (DOC-10)"
             )]
         );
         // A status heading in a code block is no heading, and one with blanks after it is.
@@ -599,21 +611,19 @@ mod tests {
     }
 
     #[test]
-    fn doc_10_two_adrs_of_one_number_are_reported_at_the_one_no_release_holds() {
-        let released_path = "docs/adr/0263-the-first.md";
-        let new_path = "docs/adr/0263-a-second.md";
-        let text = adr("0263", "Accepted.");
-        // The catalog reads the released file second, so it reports the number defined twice
+    fn doc_10_two_adrs_of_one_number_are_reported_at_the_proposed_one() {
+        let accepted_path = "docs/adr/0263-the-first.md";
+        let proposed_path = "docs/adr/0263-a-second.md";
+        // The catalog reads the accepted file second, so it reports the number defined twice
         // there, which the check leaves out.
         let files = catalog::tests::fixture_with(&[
-            (new_path, text.clone().leak()),
-            (released_path, text.clone().leak()),
+            (proposed_path, adr("0263", "Proposed.").leak()),
+            (accepted_path, adr("0263", "Accepted.").leak()),
         ]);
         let repo = Repo::of(&files);
         let catalog = Catalog::read(&repo);
-        assert_eq!(catalog.findings()[0].path, released_path);
-        let held = release(&[(released_path, &text)]);
-        let found: Vec<String> = super::super::check(&repo, &catalog, Some(&held))
+        assert_eq!(catalog.findings()[0].path, accepted_path);
+        let found: Vec<String> = super::super::check(&repo, &catalog, None)
             .findings
             .iter()
             .filter(|finding| finding.path.starts_with(ADRS))
@@ -623,13 +633,17 @@ mod tests {
         assert_eq!(
             found,
             [format!(
-                "{new_path}:another file of docs/adr/ holds ADR-0263: a new decision takes the \
-                 number after the highest (DOC-10)"
+                "{proposed_path}:another file of docs/adr/ holds ADR-0263: a new decision takes \
+                 the number after the highest (DOC-10)"
             )]
         );
-        // Without a release, each file of the number is reported.
+        // Where both are accepted, each is reported.
+        let both = Repo::of(&[
+            (proposed_path, &adr("0263", "Accepted.")),
+            (accepted_path, &adr("0263", "Accepted.")),
+        ]);
         assert_eq!(
-            check(&repo, &catalog, None)
+            check(&both, &Catalog::read(&both), None)
                 .iter()
                 .filter(|finding| finding.message.starts_with("another file"))
                 .count(),
@@ -638,16 +652,16 @@ mod tests {
     }
 
     #[test]
-    fn doc_10_an_adr_as_the_release_holds_it_gets_no_finding_of_another_check_of_check_docs() {
+    fn doc_10_an_accepted_adr_gets_no_finding_of_another_check_of_check_docs() {
         let path = "docs/adr/0001-one.md";
-        let citing: &'static str = adr("0001", "Accepted.")
-            .replace("Why.", "Why: STYLE-09 and [a](gone.md).")
-            .leak();
-        let files = catalog::tests::fixture_with(&[(path, citing)]);
-        let repo = Repo::of(&files);
-        let catalog = Catalog::read(&repo);
-        let found = |released: Option<&Released>| -> Vec<String> {
-            super::super::check(&repo, &catalog, released)
+        let citing = |status: &str| -> &'static str {
+            adr("0001", status)
+                .replace("Why.", "Why: STYLE-09 and [a](gone.md).")
+                .leak()
+        };
+        let found = |text: &'static str| -> Vec<String> {
+            let repo = Repo::of(&catalog::tests::fixture_with(&[(path, text)]));
+            super::super::check(&repo, &Catalog::read(&repo), None)
                 .findings
                 .iter()
                 .filter(|finding| finding.path == path)
@@ -655,65 +669,40 @@ mod tests {
                 .collect()
         };
 
-        let unreleased = found(None);
+        let proposed = found(citing("Proposed."));
         assert!(
-            unreleased
-                .iter()
-                .any(|message| message.contains("STYLE-09")),
-            "{unreleased:?}"
+            proposed.iter().any(|message| message.contains("STYLE-09")),
+            "{proposed:?}"
         );
         assert!(
-            unreleased.iter().any(|message| message.contains("gone.md")),
-            "{unreleased:?}"
+            proposed.iter().any(|message| message.contains("gone.md")),
+            "{proposed:?}"
         );
-        let held = release(&[(path, citing)]);
-        assert!(found(Some(&held)).is_empty());
-        assert_eq!(frozen(&repo, Some(&held)).len(), 1);
-        // An ADR that the release holds is frozen by its path, also once its text differs, which
-        // the check of the ADRs reports alone.
-        let other = release(&[(path, "# ADR-0001: Another\n")]);
-        assert_eq!(frozen(&repo, Some(&other)).len(), 1);
-        let differs = found(Some(&other));
-        assert_eq!(differs.len(), 1, "{differs:?}");
-        assert!(
-            differs[0].starts_with("the ADR differs here"),
-            "{differs:?}"
+        assert!(found(citing("Accepted.")).is_empty());
+        let both = Repo::of(&[
+            (path, citing("Accepted.")),
+            ("docs/adr/0002-two.md", citing("Proposed.")),
+            ("docs/adr/0003-three.md", citing("Superseded by ADR-0004.")),
+        ]);
+        assert_eq!(
+            exempt(&both),
+            BTreeSet::from([path.to_owned(), "docs/adr/0003-three.md".to_owned()])
         );
-        assert!(frozen(&repo, Some(&release(&[("docs/adr/0002-gone.md", "")]))).is_empty());
     }
 
     #[test]
-    fn doc_06_a_glossary_word_that_only_a_frozen_adr_uses_is_used() {
+    fn doc_06_a_glossary_word_that_only_an_accepted_adr_uses_is_used() {
         let path = "docs/adr/0001-one.md";
         let text: &'static str = adr("0001", "Accepted.").replace("Why.", "Why: CI.").leak();
         let repo = Repo::of(&catalog::tests::fixture_with(&[(path, text)]));
         let catalog = Catalog::read(&repo);
-        let unused = |released: Option<&Released>| {
-            super::super::check(&repo, &catalog, released)
+
+        assert!(
+            !super::super::check(&repo, &catalog, None)
                 .findings
                 .iter()
                 .any(|finding| finding.message.starts_with("the glossary lists CI"))
-        };
-
-        assert!(!unused(None));
-        assert!(!unused(Some(&release(&[(path, text)]))));
-    }
-
-    #[test]
-    fn doc_10_a_copy_reads_which_adrs_the_release_holds_and_compares_none() {
-        let path = "docs/adr/0001-one.md";
-        let accepted = adr("0001", "Accepted.");
-        let changed = accepted.replace("What.", "Something else.");
-        let mut copied = release(&[(path, &accepted), ("docs/adr/0002-removed.md", "")]);
-        copied.compared = false;
-
-        assert!(messages(&[(path, &changed)], Some(&copied)).is_empty());
-        assert_eq!(
-            frozen(&Repo::of(&[(path, &changed)]), Some(&copied)),
-            BTreeSet::from([path.to_owned()])
         );
-        copied.compared = true;
-        assert_eq!(messages(&[(path, &changed)], Some(&copied)).len(), 2);
     }
 
     #[test]
