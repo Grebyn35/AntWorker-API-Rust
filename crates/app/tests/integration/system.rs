@@ -42,7 +42,7 @@ async fn system_001_a_feature_turned_off_is_false() {
 
 /// The features of the tests' API whose email is `email`: the member of each of the template's
 /// parts that changes what a client offers, while the fork keeps it, is `true`, but `false` for a
-/// part whose feature a deployment turns off, which the tests' API leaves off (D118).
+/// part whose feature a deployment turns off, which the tests' API leaves off (ADR-0118).
 fn features(email: bool) -> Value {
     let mut features = serde_json::Map::new();
     features.insert("email".to_owned(), json!(email));

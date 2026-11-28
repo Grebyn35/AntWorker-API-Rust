@@ -1,7 +1,7 @@
 //! The layout of a ZIP file whose entries' bytes it doesn't hold: from each entry's path, sizes and
 //! checksum, it gives the archive's size and, for any range of it, the pieces it is made of, the
 //! headers and the directory it generates, and ranges of the entries' stored bytes, so a download
-//! serves an archive that is never stored whole (PLATFORM-083, D126, the platform spec's
+//! serves an archive that is never stored whole (PLATFORM-083, ADR-0126, the platform spec's
 //! "Archives"). It follows APPNOTE, the format's specification, version 6.3.10.
 
 use std::ops::Range;

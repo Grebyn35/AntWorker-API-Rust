@@ -44,7 +44,7 @@ pub enum BootstrapError {
     #[error("can't connect with DATABASE_ADMIN_URL")]
     Connect(#[source] sqlx::Error),
     /// In production, the server holds another database that a role of the API owns or holds
-    /// a privilege on: another deployment's, whose roles a run would take over (D75).
+    /// a privilege on: another deployment's, whose roles a run would take over (ADR-0075).
     #[error(
         "the database server holds {0}, another database of the roles owner and app: a \
          deployment's Postgres server holds its database alone, since every database on it \

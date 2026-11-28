@@ -57,7 +57,7 @@ COMMENT ON COLUMN user_files.name IS 'personal_data';
 
 REVOKE UPDATE ON user_files FROM app;
 
--- Each user's avatar, at most one (D120): an image as user_files holds a file, with no name, and
+-- Each user's avatar, at most one (ADR-0120): an image as user_files holds a file, with no name, and
 -- public. Setting a new one deletes the old row and inserts a new one, whose ID names its bytes,
 -- so rows are never updated. Deleting the user deletes their avatar's row.
 CREATE TABLE avatars (
@@ -75,7 +75,7 @@ CREATE TABLE avatars (
 
 REVOKE UPDATE ON avatars FROM app;
 
--- Each workspace's picture, at most one (D149): an image as avatars holds a user's, with no name,
+-- Each workspace's picture, at most one (ADR-0149): an image as avatars holds a user's, with no name,
 -- and public. Setting a new one deletes the old row and inserts a new one, whose ID names its
 -- bytes, so rows are never updated. Deleting the workspace deletes its picture's row.
 CREATE TABLE workspace_pictures (

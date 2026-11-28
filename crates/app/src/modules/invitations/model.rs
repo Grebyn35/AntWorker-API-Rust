@@ -1,4 +1,4 @@
-//! The invitation's domain types (D25), and what its routes answer.
+//! The invitation's domain types (ADR-0025), and what its routes answer.
 
 use platform::{
     rate_limit::Bucket,

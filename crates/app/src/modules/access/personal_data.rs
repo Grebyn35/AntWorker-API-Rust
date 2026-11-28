@@ -1,4 +1,4 @@
-//! The personal data contract of `workspace_memberships` (D31): it exports the user's memberships
+//! The personal data contract of `workspace_memberships` (ADR-0031): it exports the user's memberships
 //! (the accounts spec's "What an export holds"), and erases nothing: the contract of `workspaces`
 //! ends each of the user's memberships, and one that remains keeps their row from going (the
 //! access spec's "Erasure").

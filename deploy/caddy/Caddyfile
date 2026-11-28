@@ -1,4 +1,4 @@
-# Caddy, the reference deployment's proxy (D45): it terminates TLS for every site, with
+# Caddy, the reference deployment's proxy (ADR-0045): it terminates TLS for every site, with
 # certificates it obtains through ACME, and passes each request on. deploy.sh writes the sites the
 # deployment serves, and the API's replicas, into state/, which Caddy sees at /etc/caddy-state,
 # and reloads Caddy when they change. docs/operations/deploy.md describes the deployment.

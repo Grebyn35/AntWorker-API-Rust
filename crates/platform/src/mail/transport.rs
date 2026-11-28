@@ -1,5 +1,5 @@
 //! The SMTP transport (the platform spec's Sending email): one per process, with a pool of connections,
-//! whose TLS verifies the server's certificate against the system's certificates (D38), whose
+//! whose TLS verifies the server's certificate against the system's certificates (ADR-0038), whose
 //! every send is a client span (OBS-06), and whose every send to the server counts by how it
 //! ended (PLATFORM-105).
 

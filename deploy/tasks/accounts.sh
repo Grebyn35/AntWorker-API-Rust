@@ -27,7 +27,7 @@ operate() {
 # Removes the authenticator app and the recovery codes of the account that holds the address $1,
 # ends every session of the account, and tells the address, through the API's subcommand
 # remove-second-factor, which exits 1, changing nothing, when no account holds the address or it
-# has no app (AUTH-072, D135).
+# has no app (AUTH-072, ADR-0135).
 remove_second_factor() {
     operate remove-second-factor "$1"
 }
@@ -43,7 +43,7 @@ end_sessions() {
 # Creates the workspace named $1, owned by the account that holds the address $2, through the
 # API's subcommand setup-workspace, which, with email on, creates that account, named $3, when no
 # account holds the address, and tells the address. It exits 1, changing nothing, when the
-# subcommand sets nothing up (WORKSPACES-023 to WORKSPACES-028, D65).
+# subcommand sets nothing up (WORKSPACES-023 to WORKSPACES-028, ADR-0065).
 setup_workspace() {
     operate setup-workspace "$@"
 }
@@ -54,7 +54,7 @@ setup_workspace() {
 # ends its being one, with remove, through the API's subcommand superadmin, which exits 1,
 # changing nothing, when no account holds the address, when, with email on, the account hasn't
 # proved it, or when the account is one already, or is none to end (SUPERADMINS-001 to
-# SUPERADMINS-003, D62). With list as $1 alone, the subcommand shows the deployment's
+# SUPERADMINS-003, ADR-0062). With list as $1 alone, the subcommand shows the deployment's
 # superadmins, each with the address of their account (SUPERADMINS-008).
 superadmin() {
     operate superadmin "$@"

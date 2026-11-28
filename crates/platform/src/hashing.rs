@@ -1,6 +1,6 @@
 //! The hashes that stand in for secrets in the database: SHA-256 of a token, which is too long to
 //! guess, and HMAC-SHA-256 under a secret key of a value that is short or guessable, such as an
-//! email or an IP address (SEC-03, D32).
+//! email or an IP address (SEC-03, ADR-0032).
 
 use std::fmt;
 #[cfg(feature = "test-support")]

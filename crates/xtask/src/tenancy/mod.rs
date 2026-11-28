@@ -1,5 +1,5 @@
 //! `check-tenancy`: every query of workspace data filters by its tenant itself, and every table is
-//! placed (DATA-16, D39).
+//! placed (DATA-16, ADR-0039).
 //! - A table that the migrations create with a `workspace_id` column holds workspace data, unless
 //!   it is listed as platform data. The check reads a table from `CREATE TABLE <name> (`, with the
 //!   columns of the list in those parentheses, and the column of each `ALTER TABLE <name> ADD
@@ -292,7 +292,7 @@ fn placements(tables: &BTreeMap<String, Table>) -> Vec<Finding> {
                 "`{name}` {kind}, and check-tenancy lists it as neither account data, platform \
                  data nor a module's bookkeeping: data a module adds for its product lives in a \
                  workspace, and a table of another kind goes in its list in \
-                 crates/xtask/src/tenancy/mod.rs (DATA-16, D39)"
+                 crates/xtask/src/tenancy/mod.rs (DATA-16, ADR-0039)"
             )
         } else {
             continue;
@@ -574,7 +574,7 @@ CREATE TABLE notes (id uuid PRIMARY KEY, body text);
                 "migrations/1_things.sql:10: `notes` has no `workspace_id`, and check-tenancy lists \
               it as neither account data, platform data nor a module's bookkeeping: data a module \
               adds for its product lives in a workspace, and a table of another kind goes in its \
-              list in crates/xtask/src/tenancy/mod.rs (DATA-16, D39)"
+              list in crates/xtask/src/tenancy/mod.rs (DATA-16, ADR-0039)"
             ]
         );
     }

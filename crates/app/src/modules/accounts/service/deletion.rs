@@ -1,4 +1,4 @@
-//! Deleting an account across every module, through their personal data contracts (D16, D31,
+//! Deleting an account across every module, through their personal data contracts (ADR-0016, ADR-0031,
 //! the accounts spec's "Deleting an account").
 
 use std::sync::Arc;

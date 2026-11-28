@@ -103,7 +103,7 @@ logs() {
 }
 
 # Shows Caddy's lines of the requests it answered itself, which it writes to a file for the
-# collector (D53), each headed as Compose heads a service's line: the last 100, and with
+# collector (ADR-0053), each headed as Compose heads a service's line: the last 100, and with
 # --follow, the lines that follow, until this function's input ends. The shell in Caddy's
 # container then ends its tail, and waits for it, since Caddy reaps no process of its own. The
 # shell's printf heads each line, since BusyBox's sed holds lines back while it writes to a pipe.

@@ -1,4 +1,4 @@
-# Grafana's address, when the deployment runs the self-hosted observability stack (D42). Grafana
+# Grafana's address, when the deployment runs the self-hosted observability stack (ADR-0042). Grafana
 # signs every viewer in.
 {$GRAFANA_ADDRESS} {
 	import tls

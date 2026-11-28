@@ -201,7 +201,7 @@ write() {
                     # part: openid_connect
                     openid_connect_client_secret) ;;
                     # end part: openid_connect
-                    # A credential of an alert integration, which alertmanager.yaml names (D49).
+                    # A credential of an alert integration, which alertmanager.yaml names (ADR-0049).
                     alertmanager/*/* | alertmanager/.*) fail "no secret is named $first" ;;
                     alertmanager/?*)
                         case ${first#alertmanager/} in

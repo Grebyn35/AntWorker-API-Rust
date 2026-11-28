@@ -68,8 +68,8 @@ fn first_cells(row: &str) -> Option<&str> {
     Some(&row[..end])
 }
 
-/// Each row of the map whose first three cells hold a link, an ID that a rule or a spec of `repo`
-/// defines, or a decision's `D` and its number: of a row that [`keeping`] makes the core's, the
+/// Each row of the map whose first three cells hold a link, or an ID that a rule, a spec or an
+/// ADR of `repo` defines: of a row that [`keeping`] makes the core's, the
 /// dry run reads the line's links and IDs as the part's, so it can't tell one there that the
 /// removal deletes (ARCH-07).
 pub(super) fn citing_cells(repo: &Repo) -> Vec<Finding> {
@@ -77,9 +77,6 @@ pub(super) fn citing_cells(repo: &Repo) -> Vec<Finding> {
         return Vec::new();
     };
     let catalog = Catalog::read(repo);
-    let decision = |word: &str| {
-        word.len() > 1 && word.starts_with('D') && word[1..].bytes().all(|b| b.is_ascii_digit())
-    };
     let mut findings = Vec::new();
     for (index, line) in map.text.lines().enumerate() {
         let Some(cells) = requirement(line).and(first_cells(line)) else {
@@ -88,10 +85,7 @@ pub(super) fn citing_cells(repo: &Repo) -> Vec<Finding> {
         let cites = cells.contains("](")
             || text::id_tokens(cells)
                 .iter()
-                .any(|token| catalog.defines(&token.id()))
-            || cells
-                .split(|c: char| !c.is_ascii_alphanumeric())
-                .any(decision);
+                .any(|token| catalog.defines(&token.id()));
         if cites {
             findings.push(Finding::new(
                 MAP,
@@ -116,12 +110,16 @@ mod tests {
     #[test]
     fn arch_07_the_cells_that_a_removal_keeps_of_a_row_cite_nothing() {
         let map = "| Requirement | Level | What it asks | How it stands |\n|---|---|---|---|\n\
-                   | 5.1.1 | 2 | Uploads documented, as SHA-256 sums | Met: API-01, D12 |\n\
+                   | 5.1.1 | 2 | Uploads documented, as SHA-256 sums | Met: API-01, ADR-0012 |\n\
                    | 5.1.2 | 2 | As [the guide](../guides/a.md) says | Met |\n\
                    | 5.1.3 | 2 | As API-01 says | Met |\n\
-                   | 5.1.4 | 2 | As D12 says | Met |\n";
+                   | 5.1.4 | 2 | As ADR-0012 says | Met |\n";
         let rules = "# API\n\n### API-01 Paths\nThe rule.\n- Why: one.\n- Check: `review`.\n";
-        let repo = Repo::of(&[(MAP, map), ("docs/standards/api.md", rules)]);
+        let repo = Repo::of(&[
+            (MAP, map),
+            ("docs/standards/api.md", rules),
+            ("docs/adr/0012-keys.md", "# ADR-0012: Keys\n"),
+        ]);
 
         let lines: Vec<usize> = citing_cells(&repo)
             .iter()

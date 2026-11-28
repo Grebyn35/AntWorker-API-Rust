@@ -4,7 +4,7 @@
 
 ### CODE-01 One toolchain, edition 2024
 Every crate uses edition 2024. The toolchain version is pinned in `rust-toolchain.toml`, and CI, the image build and local builds all use it.
-- Why: every machine builds the same code the same way (D21).
+- Why: every machine builds the same code the same way (ADR-0021).
 - Check: `compiler`, plus `ci: check-pins` (the forms that its rows in `docs/operations/ci.md` name), plus `review` (a toolchain that CI, the image build or a local build takes in a form that `check-pins` doesn't refuse).
 
 ### CODE-02 Formatted by `rustfmt`
@@ -24,7 +24,7 @@ CI runs clippy with `-D warnings` and the lint set in `[workspace.lints]`. That 
 
 `clippy.toml` allows `unwrap` and `expect` in tests only. Printing is allowed in five places. Two print through an `#[expect]` that states its reason: the API binary's `main.rs`, for its startup line before logging exists (OPS-03) and for the accounts that `seed` reports once it finishes (SYSTEM-003), and the checks and the other tasks in `xtask`, for their output. Three print where clippy's print lints don't reach: a build script, for the instructions it prints to Cargo, which the lints don't cover; the watch of the tests' telemetry in `platform::telemetry::testing`, which writes the lines of a test that runs on to stderr through `std::io`, which the lints don't see (TEST-06); and the end-to-end tests' report of where their servers keep their stores, which writes its line to stderr through `std::io` once a run's first server starts ([CI](../operations/ci.md#checks-that-exist)).
 `main.rs` also prints what a subcommand that an operator runs shows them, such as the deployment's superadmins (OPS-03, SUPERADMINS-008). <!-- part: superadmins -->
-- Why: no panics in production code, no lossy numeric casts, no silently dropped results (D17).
+- Why: no panics in production code, no lossy numeric casts, no silently dropped results (ADR-0017).
 - Check: `clippy`, `ci: check-instrument` (an `#[expect]` of a print lint only in the binary's `main.rs` and in `xtask`), plus `review` (what `main.rs` prints).
 
 ### CODE-04 No `unsafe`
@@ -51,12 +51,12 @@ A test of what the files bucket keeps of an object waits on the real time too, f
 
 A shell's loop that an end-to-end test runs in a container, and a script that k6 runs for the load tests, run where no clock of the workspace does: what they read of the time, and their waits between polls, use what runs there, such as a shell's `date` and `sleep`, or JavaScript's `Date.now` and k6's `sleep` (TEST-06, OPS-16).
 Code outside `platform` doesn't create its own random number generators.
-- Why: tests control time, and every secret comes from the operating system's secure random source (D23, SEC-03).
+- Why: tests control time, and every secret comes from the operating system's secure random source (ADR-0023, SEC-03).
 - Check: `clippy` (`disallowed_methods` bans the clock reads and waits of the dependencies, and `disallowed_types` the system clock's type outside `main.rs`; a dependency that brings a clock or a random number generator brings its bans with it), plus `ci: check-instrument` (the identifier `SystemClock` in no Rust file of `crates/` but `crates/platform/src/clock.rs` and `crates/app/src/main.rs`, as the doc of [`system_clock.rs`](../../crates/xtask/src/instrument/system_clock.rs) says it reads one).
 
 ### CODE-07 Shell passes shellcheck
 Every recipe of the justfile and the files it imports that runs on Linux and macOS, and every shell script under `deploy/`, passes shellcheck with no finding, a script together with the files it sources. A finding is disabled only by a directive on the line before the command it concerns, with a comment that states the reason. A script under `deploy/` writes a value with `printf '%s\n'`, never with `echo`, and no function of it, or of a file it sources, assigns a variable that its top level sets.
-- Why: in shell, a quoting slip runs a different command than the one written, and a script that deploys or restores runs where a mistake costs the most (D21). A server's `sh`, such as Ubuntu's dash, reads a backslash in `echo`'s arguments as an escape, and `\c` ends its output, while the tests' server, on Alpine, writes it as it is. Every variable of `sh` is global, so a function that assigns one the top level sets changes what the rest of the script reads.
+- Why: in shell, a quoting slip runs a different command than the one written, and a script that deploys or restores runs where a mistake costs the most (ADR-0021). A server's `sh`, such as Ubuntu's dash, reads a backslash in `echo`'s arguments as an escape, and `\c` ends its output, while the tests' server, on Alpine, writes it as it is. Every variable of `sh` is global, so a function that assigns one the top level sets changes what the rest of the script reads.
 - Check: `ci: check-shell`, which reads a script's `echo` and its functions as the doc of [`scripts.rs`](../../crates/xtask/src/shell/scripts.rs) says, plus `review` (an `echo` in a form that the doc doesn't name, such as one with a quote between its letters, or a command that an expansion names).
 
 ## Size

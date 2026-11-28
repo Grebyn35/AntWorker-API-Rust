@@ -1,6 +1,6 @@
 //! Setting and removing the caller's avatar, whose image `files` keeps, the avatars' links in
 //! the records that `accounts` answers, and the copy of the picture that a provider gives for a
-//! new account as its avatar (the accounts spec's "Avatars", D120).
+//! new account as its avatar (the accounts spec's "Avatars", ADR-0120).
 
 use std::collections::HashMap;
 

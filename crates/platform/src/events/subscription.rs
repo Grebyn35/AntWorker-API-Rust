@@ -88,7 +88,7 @@ impl Event {
 
     /// The trace ID of the request that published the event, as a stream of `user`'s reads it:
     /// the event's publisher alone, and no one when no `Principal` opened the event's unit of
-    /// work, as for a job's, or when it published outside a trace (PLATFORM-095, D10).
+    /// work, as for a job's, or when it published outside a trace (PLATFORM-095, ADR-0010).
     pub fn trace_id_for(&self, user: UserId) -> Option<&str> {
         if self.publisher == Some(user) {
             self.trace_id.as_deref()

@@ -1,4 +1,4 @@
-# The reference deployment's proxy in the telemetry (D53): Caddy's spans arrive over OTLP with
+# The reference deployment's proxy in the telemetry (ADR-0053): Caddy's spans arrive over OTLP with
 # the API's, and the log lines of the requests it answers itself come from the file it writes
 # (deploy/caddy/sites/api.caddy). deploy/compose.yaml merges this file into each of the
 # deployment's collectors, after config.yaml and before managed.yaml, whose lists replace these;

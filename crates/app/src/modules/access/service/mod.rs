@@ -109,7 +109,7 @@ fn ordered(uow: &mut UnitOfWork) {
 
 /// Signals that `user`'s membership in `workspace` started, ended or changed its role, so that,
 /// once the unit of work commits, the hub closes the streams of theirs that PLATFORM-031 says a
-/// membership change closes (ACCESS-006, D35).
+/// membership change closes (ACCESS-006, ADR-0035).
 async fn changed(
     uow: &mut UnitOfWork,
     workspace: WorkspaceId,
@@ -178,7 +178,7 @@ pub(crate) async fn hold_owner(
 }
 
 /// Makes `user` a member of `workspace` at `role`, and returns when they joined, or `None` when
-/// they already are one, which changes nothing (D16). Only accepting an invitation calls it, once
+/// they already are one, which changes nothing (ADR-0016). Only accepting an invitation calls it, once
 /// [`hold_owner`] has locked the owner's membership.
 pub(crate) async fn add_member(
     uow: &mut UnitOfWork,
@@ -223,7 +223,7 @@ pub(crate) async fn erasable(
 }
 
 /// The workspaces whose only member is `user`, the user whose export the caller's job builds,
-/// read by their own memberships, whose content their export holds (ACCOUNTS-024, D40).
+/// read by their own memberships, whose content their export holds (ACCOUNTS-024, ADR-0040).
 pub(crate) async fn sole_workspaces(
     uow: &mut UnitOfWork,
     user: UserId,

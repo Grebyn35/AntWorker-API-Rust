@@ -1,12 +1,12 @@
 # Testing rules (`TEST`)
 
-A test exists to prove a behavior from a module spec or a rule from these standards. Coverage is measured as the map from those IDs to tests, not as a percentage of lines (D23).
+A test exists to prove a behavior from a module spec or a rule from these standards. Coverage is measured as the map from those IDs to tests, not as a percentage of lines (ADR-0023).
 
 ## What is tested
 
 ### TEST-01 Every behavior has a test, and every test has an ID
 Every behavior in `docs/spec/` has at least one test whose name starts with the behavior's ID, for example `workspaces_006_the_owner_cannot_be_removed`. A test that proves a rule starts with the rule ID instead, for example `data_19_the_app_role_reads_and_writes_rows_and_changes_nothing_else`. Every test name starts with an ID that exists. The tests named by a behavior's ID together assert every clause of its statement, each case that a clause lists among them: a test asserts one when it holds the case, reads its outcome and fails on another outcome, in the form that this rule's `review` item gives for the kinds of clause it lists. That list is closed: a review asks no other form of a test. A clause that a statement takes from another by citing it, as "answers as AUTH-074, AUTH-099 or AUTH-076 says" does, is the cited statement's, whose own tests assert it: a test of the citing behavior shows one outcome that a cited statement gives. Where a mechanism's behavior and a route's both say what the mechanism does for the route, as PLATFORM-031 and WORKSPACES-012 both say that a change of a role closes the member's streams, each has its test, at its own level. A rule's tests prove what its `Check` line gives to `test`.
-- Why: the map from spec to tests is checked by a machine, not by a reviewer's sense of what is missing (D23).
+- Why: the map from spec to tests is checked by a machine, not by a reviewer's sense of what is missing (ADR-0023).
 - Check: `ci: check-test-map`, `ci: test`, plus `review`, each for what its item below says.
   - `ci: check-test-map`: every test's ID exists, every behavior has a test, with the migration's exception in DOC-09, a rule that its `Check` line gives to a test has one, and a rule whose line gives nothing to a test names no test but one of `crates/xtask/` where the line names a `ci:` task, or an end-to-end one where it names their task, as the doc of [the check's `rules.rs`](../../crates/xtask/src/test_map/rules.rs) says how it reads that line.
   - `ci: test`: once the tests pass, each route that a spec's Routes table lists a behavior for was sent a request by an integration test named for the behavior, as the doc of [the check's `sent.rs`](../../crates/xtask/src/test_map/sent.rs) says which behaviors it reads.
@@ -26,7 +26,7 @@ Each permission is tested twice: a role that has it succeeds, and a role without
 | Integration | `crates/app/tests/` | Behaviors through HTTP, against real Postgres and the services that `just services` starts. A behavior with no HTTP surface, such as a subcommand or a startup check, is tested by running the binary, or through `platform`'s API |
 | End to end | `crates/app/tests/e2e/` | Cross-cutting guarantees against the built image: the image itself, trace IDs, deploys, alerts, backups |
 
-- Why: every behavior is proven at the cheapest level that proves it for real (D23).
+- Why: every behavior is proven at the cheapest level that proves it for real (ADR-0023).
 - Check: `review`.
 
 ### TEST-04 No mocks of our own code
@@ -65,7 +65,7 @@ Routes that only the tests serve, registered through the builders of API-14, sho
 Each integration test that uses the database runs on a fresh database of its own: one cloned from a migrated template, or, for tests of `migrate` and of `serve`'s schema check, and a test that needs no schema, such as one of the harness's own cleanup, one with no migrations. The tests' databases are on a Postgres server of the tests' own, which Compose runs with its data in memory, beside the development Postgres; an end-to-end test that runs the API's image by itself creates its database there too, while a deployment's database is on a server of the deployment's own. A test of a route that never reaches the database, such as the liveness probe, needs none. Migrations are applied by the production migrator. The application under test connects as the `app` role, with exactly its production privileges.
 - Tests arrange state through an `owner` connection, or through the administrator's for what no role of the API may do, such as creating a role.
 - Assertions on stored state, such as enqueued jobs and audit entries, read through a separate `owner` connection. Assertions on the database's catalogs, such as role attributes, may read through `app`. State only an administrator may read, such as password verifiers, is read through the administrator's connection.
-- Why: tests are isolated, fast, and faithful to production (D23), and a run of them writes none of its databases to disk (D163).
+- Why: tests are isolated, fast, and faithful to production (ADR-0023), and a run of them writes none of its databases to disk (ADR-0163).
 - Check: `test` (the harness asserts the role it connects as), plus `review` (the server that holds the tests' databases).
 
 ## How tests are written
@@ -76,7 +76,7 @@ Tests never sleep, and act at states they observe, never after a time they guess
   A test of what the files bucket keeps of an object waits so for SeaweedFS's clock to pass into another second, which the `Date` of its answers shows, since it stamps a version with a whole second. <!-- part: files -->
 - An end-to-end test that waits until another system reaches a state asks that system from inside the test environment, such as a shell's loop in a container, under a timeout, and a wait that times out fails the test. A test that reads a command's output until a line, such as `deploy.sh`'s, needs no timeout of its own: each of the command's waits has one. The test of a deploy with an open stream reads the stream from a thread of the test instead, as a client does, and waits at most a minute for each frame that it awaits from that thread. The test of the proxy's own line of a response that a replica ends short reads its stream so too, and waits at most a minute for the stream's opening, then at most a minute for that thread to end, as it does once the stream ends. CODE-06 admits these waits.
 - A test may act inside a window that the code under test holds open for a configured time, such as the replicas' shutdown delay that a restore waits out (PLATFORM-062), once the code's output says the window has opened, when the action takes a small part of the window: on a machine that runs the code as it should, the action never comes after the window closes.
-- A test's harness waits, with no bound of its own, for a turn that the run's other tests hold. Where the servers of the end-to-end tests keep their stores in memory, a test waits for the shares of that memory that its servers take, all at once, and then, if its deployment takes the heavy turn, for that turn, which one deployment holds at a time (D84). An integration test waits, before it creates its database, while more than a set number of the databases that earlier tests left are yet to be dropped, since the tests' Postgres holds its data in memory (OPS-21). Each of these waits ends: the holder of the heavy turn waits for no turn, and what drops the databases waits for no test. A test that asks for more shares than the run has fails at once.
+- A test's harness waits, with no bound of its own, for a turn that the run's other tests hold. Where the servers of the end-to-end tests keep their stores in memory, a test waits for the shares of that memory that its servers take, all at once, and then, if its deployment takes the heavy turn, for that turn, which one deployment holds at a time (ADR-0084). An integration test waits, before it creates its database, while more than a set number of the databases that earlier tests left are yet to be dropped, since the tests' Postgres holds its data in memory (OPS-21). Each of these waits ends: the holder of the heavy turn waits for no turn, and what drops the databases waits for no test. A test that asks for more shares than the run has fails at once.
 
 Tests make no network calls outside the test environment. A test that fails intermittently counts as failing, and CI never retries a failed test.
 - Why: a flaky test trains everyone to ignore failures, and a wait bounded by a guess fails a correct run on a slower machine.
@@ -94,7 +94,7 @@ Tests assert what a client or operator can observe: HTTP responses, database row
 
 ### TEST-08 The permission matrix is tested exhaustively
 A generated test runs every workspace route against every role, plus a non-member, and asserts success, 403 or 404 according to the matrix in `access`. For every route that addresses a row by ID, it also sends the ID of a row in another workspace the caller belongs to, and asserts 404 (DATA-16). A behavior that a second permission of the caller's role decides, as whether a reader of a workspace's log sees its entries' clients (AUDIT-010), is tested against the matrix too: its test asserts the outcome for each role that the route serves, by whether the matrix gives the role that permission, so a side on which the template has no role is proven once a fork's matrix puts one there.
-- Why: a change to the matrix or to a route's permission is proven everywhere at once (D2).
+- Why: a change to the matrix or to a route's permission is proven everywhere at once (ADR-0002).
 - Check: `test`.
 
 ### TEST-09 Shared test support, no copy-paste

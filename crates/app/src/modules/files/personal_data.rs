@@ -1,5 +1,5 @@
 //! The personal data contract of `workspace_files`, `user_files`, `avatars`, `workspace_pictures`
-//! and `exported_files` (D31): it exports the user's own files, their avatar, and the files and
+//! and `exported_files` (ADR-0031): it exports the user's own files, their avatar, and the files and
 //! the picture of each workspace whose only member is them, holding their bytes for the export
 //! (FILES-026), and it deletes
 //! the user's own files and their avatar before the deletion's last step locks the user's row

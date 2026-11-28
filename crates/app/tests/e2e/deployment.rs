@@ -720,7 +720,7 @@ fn take_tls(database: &Container, host: &str) -> String {
 /// docs/operations/ci.md gives. It runs the service's image with its command and environment, and
 /// its health check's test, interval, timeout and retries, joins its network, and keeps its data
 /// in a volume of its own, which goes with it: `in_memory`, under a limit in its deployment's
-/// share (D84), where the servers keep their stores in memory.
+/// share (ADR-0084), where the servers keep their stores in memory.
 fn database_server(in_memory: bool) -> Container {
     let config: Value = serde_json::from_str(&compose(&["config", "--format", "json", "postgres"]))
         .expect("Compose's configuration");

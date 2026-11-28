@@ -1,7 +1,7 @@
 # The API's address. Caddy sends each request to a replica that its own health checks find ready
 # (OPS-05), and tries another when a replica refuses the connection. A replica that isn't running
-# fails its check, so the replicas of the color that isn't live get no request (D45). While no
-# replica can answer, Caddy answers itself, with the API's problem (D53).
+# fails its check, so the replicas of the color that isn't live get no request (ADR-0045). While no
+# replica can answer, Caddy answers itself, with the API's problem (ADR-0053).
 {$API_ADDRESS} {
 	import tls
 	# HTTP Strict Transport Security: browsers reach the API over HTTPS only (SEC-12, OPS-17).
@@ -75,7 +75,7 @@
 	}
 
 	# No replica answered, such as while a restore runs: the API's 503 problem, whose trace ID
-	# leads to this request's span, marked as an error, and its log line (OPS-05, D10). Its code
+	# leads to this request's span, marked as an error, and its log line (OPS-05, ADR-0010). Its code
 	# and title are platform::errors::RequestError::Unavailable's, and its headers those the API
 	# sets on every response (SEC-12) and on every response but the probes (API-16). A probe gets
 	# a bare 503, as the API answers probes (API-07).

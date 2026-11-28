@@ -408,7 +408,7 @@ impl TestDatabase {
         .expect("connect as app through the proxy")
     }
 
-    /// A listener of the access-change signals that units of work send at commit (D35).
+    /// A listener of the access-change signals that units of work send at commit (ADR-0035).
     pub async fn signals(&self) -> Signals {
         Signals(
             testing::listen(&self.owner_url())

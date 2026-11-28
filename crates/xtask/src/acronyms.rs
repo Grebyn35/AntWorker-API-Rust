@@ -209,7 +209,7 @@ fn is_capitals(word: &str) -> bool {
             .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
-/// An ID such as D12 or Q1: one capital letter and a number.
+/// An ID such as Q1: one capital letter and a number.
 fn is_numbered(word: &str) -> bool {
     word.len() >= 2 && word[1..].chars().all(|c| c.is_ascii_digit())
 }

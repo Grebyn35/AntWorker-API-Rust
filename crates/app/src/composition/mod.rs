@@ -109,7 +109,7 @@ pub struct Services {
     /// What authorizes workspace routes: the policy `access` implements, and the sink of
     /// refusals `audit` implements (ARCH-13).
     pub authorizer: Authorizer,
-    /// Every job's handler, which `serve` runs beside the server (D13).
+    /// Every job's handler, which `serve` runs beside the server (ADR-0013).
     pub jobs: Jobs,
     /// The replica's hub, whose head the tests read to wait until it holds what committed
     /// (TEST-06).

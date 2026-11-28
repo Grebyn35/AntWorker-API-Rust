@@ -6,7 +6,7 @@ use platform::{db::UnitOfWork, types::UserId};
 use crate::modules::auth::{error::AuthError, repo};
 
 /// Whether the account of `user_id` has an authenticator app, read in `uow`, the unit of work
-/// of the request that a superadmin's route serves (D63).
+/// of the request that a superadmin's route serves (ADR-0063).
 pub(crate) async fn has_authenticator_app(
     uow: &mut UnitOfWork,
     user_id: UserId,

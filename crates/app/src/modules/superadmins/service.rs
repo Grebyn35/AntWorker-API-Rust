@@ -39,7 +39,7 @@ impl SuperadminPolicy for Policy {
                 return Ok(Admission::Refused);
             }
             // Every superadmin must have a second factor, which holds here, whatever became of
-            // the account's app since the operator made it one (D63, SUPERADMINS-005).
+            // the account's app since the operator made it one (ADR-0063, SUPERADMINS-005).
             match auth::has_authenticator_app(uow, user).await {
                 Ok(true) => Ok(Admission::Admitted),
                 Ok(false) => Ok(Admission::WithoutSecondFactor),

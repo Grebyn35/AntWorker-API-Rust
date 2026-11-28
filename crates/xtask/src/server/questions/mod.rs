@@ -215,7 +215,7 @@ fn ask_setting(
 /// Asks for each secret that `settings` need, which an empty answer keeps when the server holds
 /// it, and leaves to the server to generate when it can; and, with the self-hosted stack, for each
 /// credential that Alertmanager's configuration `alertmanager` reads from secrets/alertmanager/
-/// (D49).
+/// (ADR-0049).
 fn ask_secrets(
     settings: &[(String, String)],
     alertmanager: &str,

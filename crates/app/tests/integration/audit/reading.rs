@@ -563,7 +563,7 @@ fn holders(permission: &str) -> Vec<&'static str> {
 }
 
 // With the template's roles, every role that reads a workspace's log holds `audit.read_clients`
-// (D166), so the test shows the log without its clients only once a matrix has a role that reads
+// (ADR-0166), so the test shows the log without its clients only once a matrix has a role that reads
 // the log and doesn't hold it (TEST-08).
 #[tokio::test]
 async fn audit_010_a_role_that_reads_the_log_sees_its_clients_only_with_the_permission() {

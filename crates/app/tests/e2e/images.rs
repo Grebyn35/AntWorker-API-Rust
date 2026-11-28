@@ -24,7 +24,7 @@ impl Pushed {
         Self::find("")
     }
 
-    /// The reference deployment's Postgres image (D44).
+    /// The reference deployment's Postgres image (ADR-0044).
     pub fn postgres() -> Self {
         machine::claim();
         Self::find("-postgres")

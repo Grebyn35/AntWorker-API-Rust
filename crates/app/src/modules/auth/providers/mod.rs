@@ -183,7 +183,7 @@ trait Provider: Send + Sync {
 
     /// Whether the provider is the authority of the address in `claims`, its userinfo endpoint's
     /// answer, so its sign-in proves the address: of none, unless its file says of which
-    /// (AUTH-075, D140).
+    /// (AUTH-075, ADR-0140).
     fn proves(&self, _claims: &serde_json::Value) -> bool {
         false
     }
@@ -196,7 +196,7 @@ trait Provider: Send + Sync {
 
     /// Lets go of `token`, which `client`'s exchange got, once the identity is read or its
     /// reading failed: a provider whose tokens lapse does nothing, and one whose tokens don't
-    /// deletes it, or says why it couldn't (AUTH-079, D139).
+    /// deletes it, or says why it couldn't (AUTH-079, ADR-0139).
     fn discard<'a>(
         &'a self,
         _outbound: &'a Configured,
@@ -271,7 +271,7 @@ pub(crate) struct Identity {
     /// The address it gives, as it gives it, if any.
     pub(crate) email: Option<String>,
     /// Whether the provider is the address's authority, so its sign-in proves it (AUTH-075,
-    /// D140).
+    /// ADR-0140).
     pub(crate) proved: bool,
     /// The name it gives, as it gives it, if any.
     pub(crate) name: Option<String>,

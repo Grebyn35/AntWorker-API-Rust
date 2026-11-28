@@ -52,7 +52,7 @@ write_deploy_env() {
         if [ -f "$deployment/certs/managed-otlp-ca.crt" ]; then echo "MANAGED_OTLP_CA_FILE=/etc/deployment-certs/managed-otlp-ca.crt"; fi
         # The fingerprints of the files that each long-running service reads as it starts, in its
         # environment, so a deploy recreates it once one changes: a running container keeps the
-        # file it started with, which `just server-setup` replaces with a new one (D103).
+        # file it started with, which `just server-setup` replaces with a new one (ADR-0103).
         printf '%s\n' "BACKUP_SECRETS=$(fingerprint_files "$secrets/backup_s3_key" "$secrets/backup_s3_key_secret" "$secrets/backup_cipher_pass")"
         printf '%s\n' "MANAGED_OTLP_SECRETS=$(fingerprint_files "$secrets/managed_otlp_token" "$deployment/certs/managed-otlp-ca.crt")"
         printf '%s\n' "ALERTMANAGER_SECRETS=$(fingerprint_files "$secrets"/alertmanager/*)"
@@ -66,7 +66,7 @@ write_deploy_env() {
 # The fingerprint of the files $@: the SHA-256 of their SHA-256 sums, each beside its path, so it
 # tells when any of them changes, appears or goes, and a byte that moves from one file to the next
 # changes it too. It shows in state/deploy.env and in the environments of the containers that
-# mount the files, which only those who can read the files themselves can read (D103).
+# mount the files, which only those who can read the files themselves can read (ADR-0103).
 fingerprint_files() {
     sha256sum "$@" 2> /dev/null | sha256sum | cut -c 1-16
 }

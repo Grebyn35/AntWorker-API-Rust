@@ -1,4 +1,4 @@
-# The telemetry of users' clients, which the API's telemetry proxy forwards (D177, D179). The
+# The telemetry of users' clients, which the API's telemetry proxy forwards (ADR-0177, ADR-0179). The
 # collector merges this file over config.yaml: it adds a receiver, three pipelines and three
 # exporters of the clients' own, so nothing that the clients send passes through a pipeline or
 # waits in a queue of the API's telemetry. docs/operations/observability.md describes the
@@ -56,7 +56,7 @@ processors:
   # Writes each resource's attributes anew, from the first value that it holds of each one kept.
   # A span's and a log record's resource keep what names the client and its version, and a
   # span's its installation too. An SDK adds more, such as the name of the user's machine and of
-  # their account on it (OBS-04, D7), and a resource that repeats a key, which the protocol
+  # their account on it (OBS-04, ADR-0007), and a resource that repeats a key, which the protocol
   # forbids and the receiver takes, would pass a second service.name on to the stores. A log
   # record keeps no service.instance.id, which Loki would label a stream by, one for each
   # installation. A metric's resource keeps the client's name alone, as the comment below says.

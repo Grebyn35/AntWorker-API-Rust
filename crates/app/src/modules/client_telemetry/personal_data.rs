@@ -1,4 +1,4 @@
-//! The personal data contract of `client_telemetry` (D31): it exports the user's consent, if they
+//! The personal data contract of `client_telemetry` (ADR-0031): it exports the user's consent, if they
 //! ever chose (the accounts spec's "What an export holds"). Its erasure deletes the user's row,
 //! waiting for a choice that holds it, since a choice locks the row before its entry and its
 //! event name the user (the accounts spec's "Deleting an account", CLIENT_TELEMETRY-003).

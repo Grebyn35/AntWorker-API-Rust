@@ -1,4 +1,4 @@
-//! The domain types of second factors (D25, D134): an authenticator app's secret, which computes
+//! The domain types of second factors (ADR-0025, ADR-0134): an authenticator app's secret, which computes
 //! its codes, a code as the user typed it, and what a request gives to prove the factor.
 
 use data_encoding::BASE32_NOPAD;

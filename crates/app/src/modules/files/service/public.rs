@@ -51,7 +51,7 @@ pub(in crate::modules::files) async fn download(
         object_key,
     } = found.ok_or(FilesError::NotFound)?;
     // The file's ID and its kind's extension, so every browser saves it with that extension,
-    // while its own name reaches only those who may read the file (FILES-023, D115).
+    // while its own name reaches only those who may read the file (FILES-023, ADR-0115).
     let name = match Kind::of_media_type(&media_type) {
         Some(kind) => format!("{id}.{}", kind.extension()),
         None => id.to_string(),

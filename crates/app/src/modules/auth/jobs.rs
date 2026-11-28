@@ -12,9 +12,9 @@
 //!   code and sends it too: the address receives two emails. Of two verification codes, or two
 //!   change codes, only the second's works, which its owner recognizes by the email's text, since
 //!   each says that a newer code replaces it; of two reset codes, either works until it expires or
-//!   a reset uses one (OPS-09, D128).
+//!   a reset uses one (OPS-09, ADR-0128).
 //! - `auth.expire_sessions`, periodic, every hour, deletes the sessions of every user that
-//!   stopped lasting, touching `sessions` alone (AUTH-047, D131). It spans every user by nature,
+//!   stopped lasting, touching `sessions` alone (AUTH-047, ADR-0131). It spans every user by nature,
 //!   so it selects sessions by expiry alone, which DATA-16 exempts, and review checks: `sessions`
 //!   has no `workspace_id`, so `check-tenancy` checks none of its queries. Scheduled maintenance
 //!   isn't audited (DATA-22). A run skips a row that a request holds, which the next deletes; a

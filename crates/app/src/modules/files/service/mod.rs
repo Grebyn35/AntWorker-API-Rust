@@ -221,7 +221,7 @@ pub(super) struct Image {
 
 /// Uploads an image that came with no name, under `prefix`: finds the kind of its `bytes` among
 /// the image kinds, from the bytes alone; has the scanner scan them; writes their object outside
-/// any transaction; then has `record` record it, in a unit of work of its caller's (D121,
+/// any transaction; then has `record` record it, in a unit of work of its caller's (ADR-0121,
 /// DATA-21). An object whose row never commits is left to the deletion of unreferenced objects
 /// (FILES-011), and the upload counts once in `files.uploads`, by how it ended (FILES-013).
 pub(super) async fn upload_image<T, E, R>(

@@ -1,5 +1,5 @@
 //! Workspaces' pictures, which `workspaces` sets and removes (the files spec's "Workspace
-//! pictures", D149): a picture's upload, with the checks of any upload; its row, which
+//! pictures", ADR-0149): a picture's upload, with the checks of any upload; its row, which
 //! `workspaces` records in its own unit of work; and the links of workspaces' pictures.
 
 use bytes::Bytes;
@@ -10,7 +10,7 @@ use crate::modules::files::{error::FilesError, repo::picture as repo};
 
 /// The most bytes a workspace's picture holds, fixed, as an avatar's limit is, since every list
 /// of a user's workspaces downloads each one's picture, with which the route of `workspaces`
-/// reads its body (WORKSPACES-020, D149).
+/// reads its body (WORKSPACES-020, ADR-0149).
 pub(crate) const PICTURE_MAX_BYTES: usize = 1_048_576;
 
 /// The prefix of the keys of workspaces' pictures in the bucket.

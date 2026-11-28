@@ -1,4 +1,4 @@
-# The collector with a managed backend in place of the self-hosted stack (D42). The collector
+# The collector with a managed backend in place of the self-hosted stack (ADR-0042). The collector
 # merges this file over config.yaml and proxy.yaml, so it keeps the receivers and the processors,
 # tail sampling among them (OBS-08). It adds what the self-hosted stack's Prometheus does, scraping the
 # collector's own metrics and turning resource attributes into labels, and sends every signal to

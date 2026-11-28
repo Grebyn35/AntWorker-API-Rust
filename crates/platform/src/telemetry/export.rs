@@ -297,7 +297,7 @@ pub(super) fn resource(service: Service, environment: Environment) -> Resource {
 
 /// The blocking HTTP client the three exporters share. It runs on a thread of its own, so an
 /// export never needs the async runtime. An `https` endpoint is verified against the operating
-/// system's certificate store, as a verified database connection is (D38). It follows no
+/// system's certificate store, as a verified database connection is (ADR-0038). It follows no
 /// redirect, and reads no proxy from the environment, such as `ALL_PROXY`, so an export reaches
 /// the endpoint that the settings name, or fails (SEC-10).
 pub(crate) fn client(endpoint: &OtlpEndpoint) -> Result<reqwest::blocking::Client, ExportError> {

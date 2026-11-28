@@ -1,5 +1,5 @@
 //! The memory of the machine that runs Docker, in which the servers keep their Docker stores, and
-//! the managed databases' servers their data (D84), so the suite writes next to nothing to that
+//! the managed databases' servers their data (ADR-0084), so the suite writes next to nothing to that
 //! machine's disk. Each server holds a share of it: its own limit and its managed database's
 //! server's, which Docker enforces. The shares fit in what the machine had available when the
 //! first server started, beside the reserve of the heavy turn: the turn of a deployment whose

@@ -160,7 +160,7 @@ pub(super) fn settings_file(
 const ALERTMANAGER_SECRETS: &str = "/etc/alertmanager-secrets/";
 
 /// The files of secrets/alertmanager/ that Alertmanager's configuration `config` reads, through
-/// an integration's option for a file, such as `api_url_file` of `slack_configs` (D49), in its
+/// an integration's option for a file, such as `api_url_file` of `slack_configs` (ADR-0049), in its
 /// order, each once. A comment names none.
 pub(super) fn alertmanager_secrets(config: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();

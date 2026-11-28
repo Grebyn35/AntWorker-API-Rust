@@ -101,7 +101,7 @@ pub enum RequestError {
     Overloaded,
     /// No replica of the API can answer, such as while the reference deployment restores its
     /// database. The proxy in front of the replicas answers it, never the API itself (OPS-05,
-    /// D53), so clients find it in the same catalog as the API's own codes (ERR-13).
+    /// ADR-0053), so clients find it in the same catalog as the API's own codes (ERR-13).
     #[error("no replica of the API can answer")]
     Unavailable,
     /// The handler panicked (ERR-12).

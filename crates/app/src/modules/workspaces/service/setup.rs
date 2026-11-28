@@ -1,6 +1,6 @@
 //! The operator's setup of a workspace, which the binary's subcommand `setup-workspace` runs: a
 //! workspace, owned by the account that holds its owner's address, which the setup creates when,
-//! with email on, no account holds it (the workspaces spec's "The setup subcommand", D65).
+//! with email on, no account holds it (the workspaces spec's "The setup subcommand", ADR-0065).
 
 use platform::{
     authn::AuditScope,

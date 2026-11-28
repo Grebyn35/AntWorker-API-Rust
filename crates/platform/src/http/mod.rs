@@ -91,7 +91,7 @@ enum Access {
     /// of this name.
     Workspace(&'static str),
     // part: superadmins
-    /// A superadmin of the deployment, whom `Superadmin` proves (D62).
+    /// A superadmin of the deployment, whom `Superadmin` proves (ADR-0062).
     Superadmin,
     // end part: superadmins
 }
@@ -176,7 +176,7 @@ where
 
     // part: superadmins
     /// Adds a route that a superadmin of the deployment calls, whose handler extracts
-    /// `AuthorizeSuperadmin`, and which can answer `errors` besides the pipeline's own (D62,
+    /// `AuthorizeSuperadmin`, and which can answer `errors` besides the pipeline's own (ADR-0062,
     /// ERR-13).
     pub fn superadmin(self, route: UtoipaMethodRouter<S>, errors: &[&dyn ErrorCode]) -> Self {
         self.add(Access::Superadmin, route, errors)

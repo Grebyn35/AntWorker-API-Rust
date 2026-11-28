@@ -1,4 +1,4 @@
--- Each user's consent to the telemetry of their clients (the client_telemetry spec, D122): one
+-- Each user's consent to the telemetry of their clients (the client_telemetry spec, ADR-0122): one
 -- row for each user who chose, through PUT /v1/users/me/telemetry-consent, whether their clients
 -- may send it. A user without a row never chose, and consents to nothing. The row a user's first
 -- choice inserts holds that choice no one made, consented false at version 0, which its update

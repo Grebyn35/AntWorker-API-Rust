@@ -899,7 +899,7 @@
           },
           "expires_at": {
             "$ref": "#/components/schemas/Timestamp",
-            "description": "When it expires: 7 days after it became ready, or after its request while it isn't\n(D127)."
+            "description": "When it expires: 7 days after it became ready, or after its request while it isn't\n(ADR-0127)."
           },
           "id": {
             "description": "The export's ID.",
@@ -1175,7 +1175,7 @@
         "type": "string"
       },
       "Features": {
-        "description": "Each feature a deployment can turn off, and whether it is on, and each part of the template that\nthe fork keeps and that changes what a client offers (D118).",
+        "description": "Each feature a deployment can turn off, and whether it is on, and each part of the template that\nthe fork keeps and that changes what a client offers (ADR-0118).",
         "properties": {
           "client_telemetry": {
             "description": "Whether the deployment forwards its clients' telemetry (CLIENT_TELEMETRY-010). While it\nis on, a client asks its user whether it may send their telemetry.",
@@ -2399,7 +2399,7 @@
                 },
                 "expires_at": {
                   "$ref": "#/components/schemas/Timestamp",
-                  "description": "When it expires: 7 days after it became ready, or after its request while it isn't\n(D127)."
+                  "description": "When it expires: 7 days after it became ready, or after its request while it isn't\n(ADR-0127)."
                 },
                 "id": {
                   "description": "The export's ID.",

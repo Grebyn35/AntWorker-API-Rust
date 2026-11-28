@@ -1,4 +1,4 @@
-//! The personal data contract of `users` and of the user's exports (D31), which a deletion runs
+//! The personal data contract of `users` and of the user's exports (ADR-0031), which a deletion runs
 //! last: it enqueues the email that tells the account's address it is deleted, locks the user's
 //! row `FOR UPDATE`, then deletes it, waiting at most a millisecond for a lock (ACCOUNTS-016),
 //! which the foreign keys carry to every row that still names them, their exports' among them

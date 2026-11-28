@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.27.1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
 
-# The reference deployment's Postgres (D44): the official image, with pgBackRest, which archives
+# The reference deployment's Postgres (ADR-0044): the official image, with pgBackRest, which archives
 # the write-ahead log and takes the base backups to a bucket off the server (OPS-15).
 # `just image` builds it for linux/amd64 and linux/arm64, beside the API's image (OPS-12), and
 # docs/operations/backups.md describes how the deployment runs it.

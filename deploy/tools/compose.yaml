@@ -2,7 +2,7 @@
 # checks the signatures, when a deploy or `just server-check` verifies a release (OPS-12):
 # compose.yaml at the root extends them for the release tasks, and deploy.sh reads their names
 # from this file and runs deploy/verify-release.sh before it pulls a release. curl and yq import
-# the release's dashboards and alert rules into a managed Grafana (D42), through
+# the release's dashboards and alert rules into a managed Grafana (ADR-0042), through
 # deploy/import-grafana.sh, and `just server-check` runs curl against the buckets and a managed
 # backend.
 

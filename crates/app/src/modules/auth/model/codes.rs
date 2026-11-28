@@ -1,4 +1,4 @@
-//! The codes that `auth` sends to an address (D25): a verification code, which proves the
+//! The codes that `auth` sends to an address (ADR-0025): a verification code, which proves the
 //! account's address (AUTH-030), a reset code, which resets its password (AUTH-036), and a change
 //! code, which changes its address to the one the code was sent to (AUTH-050), with what each
 //! proves; and a recovery code, which stands in for an authenticator app's code (AUTH-062).

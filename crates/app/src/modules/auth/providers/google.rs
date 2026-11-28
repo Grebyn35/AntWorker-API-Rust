@@ -25,7 +25,7 @@ pub(super) const ENTRY: Entry = Entry {
 const GMAIL: &str = "@gmail.com";
 
 /// Google, whose access token lapses on its own, and isn't revoked, which would take back the
-/// user's consent (D139).
+/// user's consent (ADR-0139).
 struct Google;
 
 /// The claims of the userinfo endpoint's answer that say whose address it gives: Google's `hd`
@@ -49,7 +49,7 @@ impl Provider for Google {
     }
 
     /// Google proves an address when it is the address's authority: one it marks verified, of
-    /// Gmail or of a Google Workspace organization (AUTH-075, D140).
+    /// Gmail or of a Google Workspace organization (AUTH-075, ADR-0140).
     fn proves(&self, claims: &serde_json::Value) -> bool {
         Address::deserialize(claims).is_ok_and(|address| {
             address.email_verified == Some(true)

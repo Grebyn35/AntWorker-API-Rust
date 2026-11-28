@@ -1,5 +1,5 @@
 //! Setting and removing a workspace's picture, whose image `files` keeps, and the pictures' links
-//! in the workspaces that `workspaces` answers (the workspaces spec's "The picture", D149).
+//! in the workspaces that `workspaces` answers (the workspaces spec's "The picture", ADR-0149).
 
 use std::collections::HashMap;
 

@@ -125,7 +125,7 @@ pub(crate) struct Settings {
     /// How long a device token lasts (AUTH-019).
     pub(crate) device_tokens: std::time::Duration,
     /// Whether every account must have a second factor, `SECOND_FACTOR_REQUIRED` (AUTH-070,
-    /// D133).
+    /// ADR-0133).
     pub(crate) second_factor_required: bool,
 }
 

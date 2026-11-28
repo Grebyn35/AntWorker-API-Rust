@@ -1,12 +1,12 @@
 //! Authentication: the `Principal` of a request, which the `SessionVerifier` that `auth`
 //! implements proves from the request's access token, read from the `Authorization` header or a
-//! browser's cookie (D18, D61), and the audit scope a proof gives an entry. A caller whose account
+//! browser's cookie (ADR-0018, ADR-0061), and the audit scope a proof gives an entry. A caller whose account
 //! must still prove its email address is refused, but on the routes that proving it needs
-//! (AUTH-025, D67), and so is one without a second factor while the deployment requires one, but
-//! on the routes that proving the address or setting one up needs (AUTH-070, D133).
+//! (AUTH-025, ADR-0067), and so is one without a second factor while the deployment requires one, but
+//! on the routes that proving the address or setting one up needs (AUTH-070, ADR-0133).
 // part: files
 //! On a download route, the session that a signed URL names proves it instead (PLATFORM-080,
-//! D113).
+//! ADR-0113).
 // end part: files
 
 use std::{
@@ -195,9 +195,9 @@ impl AuditScope {
 }
 
 /// What a credential proves: its principal, whether the principal's account must still prove
-/// its email address before the API serves it anything but proving it (AUTH-025, D67), and
+/// its email address before the API serves it anything but proving it (AUTH-025, ADR-0067), and
 /// whether it must set up a second factor before the API serves it anything but that (AUTH-070,
-/// D133).
+/// ADR-0133).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verified {
     /// The caller.

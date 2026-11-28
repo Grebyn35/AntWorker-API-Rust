@@ -12,7 +12,7 @@ use super::{
     users::{PASSWORD, SignedIn},
 };
 
-/// The API of a deployment that requires a second factor of every account (D133).
+/// The API of a deployment that requires a second factor of every account (ADR-0133).
 pub async fn requiring() -> Api {
     Api::with(Options::default().set("SECOND_FACTOR_REQUIRED", true)).await
 }

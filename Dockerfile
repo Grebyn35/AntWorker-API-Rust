@@ -42,7 +42,7 @@ RUN cargo auditable zigbuild --release --locked --package app --bin antworker-ap
     && cp target/x86_64-unknown-linux-musl/release/antworker-api /out/amd64/ \
     && cp target/aarch64-unknown-linux-musl/release/antworker-api /out/arm64/
 
-# distroless's static base holds the operating system's certificate store (D38), time zone data
+# distroless's static base holds the operating system's certificate store (ADR-0038), time zone data
 # and the unprivileged user 65532, and no shell or package manager.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
 ARG TARGETARCH

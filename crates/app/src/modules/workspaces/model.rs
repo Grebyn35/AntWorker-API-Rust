@@ -1,4 +1,4 @@
-//! The workspace's domain types (D25), and what its routes answer.
+//! The workspace's domain types (ADR-0025), and what its routes answer.
 
 use platform::types::{
     EmailAddress, ID_CHARS, Invalid, Timestamp, UserId, Version, WorkspaceId, one_line, read_id,

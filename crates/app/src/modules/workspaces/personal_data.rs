@@ -1,4 +1,4 @@
-//! The personal data contract of `workspaces` (D31): it exports the workspaces whose only member
+//! The personal data contract of `workspaces` (ADR-0031): it exports the workspaces whose only member
 //! is the user (the accounts spec's "What an export holds"), and, once `access::erasable` has
 //! locked the user's memberships, and found that no workspace they own has another member, it has
 //! `access` end each membership, with its signal, then deletes each workspace they own, with

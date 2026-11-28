@@ -1,5 +1,5 @@
 //! An OpenID Connect provider that the deployment names in its settings, such as an
-//! organization's own (AUTH-084, AUTH-103, D142, the auth spec's "Signing in through a provider"). Its
+//! organization's own (AUTH-084, AUTH-103, ADR-0142, the auth spec's "Signing in through a provider"). Its
 //! addresses differ between deployments, so they are settings, where another provider's are
 //! constants of its file (OPS-02).
 
@@ -123,7 +123,7 @@ impl Provider for OpenIdConnect {
 
     /// The access token of the token endpoint's answer, when the answer says that it lapses, by
     /// an `expires_in` above zero (RFC 6749, §5.1): the API knows no way of such a provider's to
-    /// delete a token, so it takes none that may not lapse (AUTH-079, D139).
+    /// delete a token, so it takes none that may not lapse (AUTH-079, ADR-0139).
     fn token(&self, answer: &Response) -> Result<Secret<String>, ProviderError> {
         #[derive(Deserialize)]
         struct Token {

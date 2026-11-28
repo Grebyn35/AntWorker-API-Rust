@@ -1,6 +1,6 @@
 //! Requesting an export of the caller's data, which `auth` serves, since it first checks that the
 //! caller's session proved who they are just before, as it does for a deletion of the account,
-//! and `accounts` then builds (the auth spec's Routes, ACCOUNTS-020, D137).
+//! and `accounts` then builds (the auth spec's Routes, ACCOUNTS-020, ADR-0137).
 
 use std::sync::Arc;
 

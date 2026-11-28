@@ -2,11 +2,11 @@
 
 How a repository made from the template becomes a product of its own: its name, and the files in which the template speaks for itself. Each step leaves a repository that passes the checks.
 It chooses the parts of the template that it keeps, too, before its first release, since leaving one out deletes its migrations, which a release never changes (DATA-09). <!-- part: removal -->
-An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as ARCH-15, a behavior of a [spec](../spec/README.md), such as AUTH-081, or a decision, such as D29, whose records [architecture.md](../architecture.md) says where to find. The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
+An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as ARCH-15, a behavior of a [spec](../spec/README.md), such as AUTH-081, or an architecture decision record (ADR), such as ADR-0029, in [`docs/adr/`](../adr/). The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
 
 ## The repository
 
-GitHub's "Use this template", on the template repository's page, makes a repository with the template's files and none of its history (D29). Its image takes the new repository's name ([ARCH-15](../standards/architecture.md#arch-15-the-product-name-is-renamable)). The checks that a pull request needs before it merges aren't among what it takes: [ci.md](../operations/ci.md#checks-required-for-merging) lists them, and says how to require them.
+GitHub's "Use this template", on the template repository's page, makes a repository with the template's files and none of its history (ADR-0029). Its image takes the new repository's name ([ARCH-15](../standards/architecture.md#arch-15-the-product-name-is-renamable)). The checks that a pull request needs before it merges aren't among what it takes: [ci.md](../operations/ci.md#checks-required-for-merging) lists them, and says how to require them.
 
 Clone it, then run `just setup`, as the [README](../../README.md#quickstart) says.
 

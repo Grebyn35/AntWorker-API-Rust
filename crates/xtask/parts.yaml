@@ -18,6 +18,11 @@ parts:
     paths:
       - crates/xtask/parts.yaml
       - crates/xtask/src/parts
+      - docs/adr/0073-optional-parts-are-removed-by-the-comments-that-mark-them.md
+      - docs/adr/0119-an-optional-part-takes-what-only-it-uses.md
+      - docs/adr/0161-removal-runs-cover-each-part-and-shape.md
+      - docs/adr/0182-parts-add-to-core-modules-on-marked-lines.md
+      - docs/adr/0209-a-fork-chooses-its-parts-once-with-just-keep.md
     words:
       - optional part
       - arch-07
@@ -49,6 +54,11 @@ parts:
       - crates/app/tests/integration/invitations
       - crates/app/tests/integration/invitations.rs
       - crates/app/tests/integration/support/invitations.rs
+      - docs/adr/0034-invitations-found-by-the-invitees-email.md
+      - docs/adr/0164-changing-an-invitation-changes-its-role-alone.md
+      - docs/adr/0165-member-acts-on-invitations-below-their-role.md
+      - docs/adr/0245-inviting-takes-if-match-for-the-invitation-it-refreshes.md
+      - docs/adr/0251-a-deleted-person-address-stays-beside-their-invitations.md
       - docs/spec/invitations.md
     words:
       - invit
@@ -87,6 +97,38 @@ parts:
       - crates/platform/src/storage
       - deploy/observability/grafana/dashboards/files.json
       - deploy/scanner
+      - docs/adr/0093-bytes-no-row-names-are-deleted-after-a-delay.md
+      - docs/adr/0094-files-bytes-in-a-providers-bucket-in-every-deployment.md
+      - docs/adr/0095-uploads-are-accepted-only-as-listed-kinds.md
+      - docs/adr/0096-an-uploads-body-is-the-files-bytes.md
+      - docs/adr/0098-a-setting-chooses-a-bundled-files-bucket.md
+      - docs/adr/0099-a-restore-serves-before-the-bytes-are-back.md
+      - docs/adr/0100-a-restore-removes-files-whose-bytes-neither-bucket-holds.md
+      - docs/adr/0101-the-bundled-files-buckets-copy-goes-through-a-queue.md
+      - docs/adr/0104-a-deploy-that-changes-the-choice-moves-the-objects.md
+      - docs/adr/0105-the-bundled-buckets-certificate-lasts-100-years.md
+      - docs/adr/0106-no-deployment-bundles-a-files-bucket.md
+      - docs/adr/0107-uploads-hold-at-most-20-mib-and-are-scanned.md
+      - docs/adr/0109-an-image-is-stored-as-its-bytes-came.md
+      - docs/adr/0110-an-upload-that-times-out-counts-as-failed.md
+      - docs/adr/0112-a-download-serves-byte-ranges.md
+      - docs/adr/0113-a-private-files-signed-url-acts-for-a-session.md
+      - docs/adr/0114-a-file-is-private-or-public-for-good.md
+      - docs/adr/0115-a-public-files-name-reaches-only-those-who-may-read-it.md
+      - docs/adr/0116-a-public-download-is-named-by-its-id.md
+      - docs/adr/0117-files-is-a-part-a-fork-without-uploads-leaves-out.md
+      - docs/adr/0120-files-keeps-avatars-and-accounts-sets-them.md
+      - docs/adr/0121-an-avatar-is-an-image-of-at-most-1-mib.md
+      - docs/adr/0145-a-providers-picture-becomes-a-new-accounts-avatar.md
+      - docs/adr/0149-files-keeps-a-workspaces-picture-as-an-avatar.md
+      - docs/adr/0173-deny-ignores-two-unmaintained-notices.md
+      - docs/adr/0189-a-user-holds-one-turn-at-uploads.md
+      - docs/adr/0196-a-users-uploads-are-bounded-by-the-day.md
+      - docs/adr/0197-platforms-own-client-of-the-files-bucket.md
+      - docs/adr/0199-relaxed-requirements-of-stored-files.md
+      - docs/adr/0204-a-subcommand-writes-deleted-files-back.md
+      - docs/adr/0243-restoring-file-bytes-records-no-audit-entry.md
+      - docs/adr/0247-a-signed-url-expiry-is-written-in-plain-digits.md
       - docs/spec/files.md
     words:
       - avatar_
@@ -142,6 +184,7 @@ parts:
       - crates/app/src/modules/workspaces/routes/creation.rs
       - crates/app/src/modules/workspaces/service/creation.rs
       - crates/app/tests/integration/workspace_creation.rs
+      - docs/adr/0153-no-limit-on-the-workspaces-a-user-creates.md
     words:
       - workspace_creation
       - workspace-creation
@@ -164,6 +207,9 @@ parts:
       - crates/app/src/modules/workspaces/service/setup.rs
       - crates/app/templates/workspaces
       - crates/app/tests/integration/workspace_setup.rs
+      - docs/adr/0065-the-setup-subcommand-creates-a-workspace-on-each-run.md
+      - docs/adr/0150-with-email-off-the-setup-subcommand-creates-no-account.md
+      - docs/adr/0152-seed-creates-workspaces-as-the-parts-do.md
       - migrations/20261114120000_workspaces_workspace_setups.sql
     words:
       - setup-workspace
@@ -192,6 +238,15 @@ parts:
       - crates/app/tests/integration/superadmins.rs
       - crates/app/tests/integration/support/superadmins.rs
       - crates/platform/src/authz/superadmin.rs
+      - docs/adr/0062-a-deployment-may-have-superadmins.md
+      - docs/adr/0066-a-superadmin-owns-the-workspaces-they-create.md
+      - docs/adr/0154-superadmin-routes-require-an-authenticator-app.md
+      - docs/adr/0155-superadmin-workspace-list-reads-each-module.md
+      - docs/adr/0156-superadmin-routes-on-workspaces-belong-to-workspaces.md
+      - docs/adr/0157-operator-lists-the-superadmins.md
+      - docs/adr/0158-superadmin-list-prints-addresses-to-the-operator.md
+      - docs/adr/0159-superadmins-create-workspaces-in-every-fork.md
+      - docs/adr/0160-seed-makes-a-superadmin.md
       - docs/spec/superadmins.md
       - migrations/20261115120100_workspaces_created_at_index.sql
     words:
@@ -230,6 +285,8 @@ parts:
     paths:
       - crates/app/src/modules/auth/providers/openid_connect.rs
       - crates/app/tests/integration/auth/openid_connect.rs
+      - docs/adr/0142-a-deployment-may-name-its-own-openid-connect-provider.md
+      - docs/adr/0143-the-named-provider-must-give-tokens-that-lapse.md
     words:
       - openid_connect
   # end part: openid_connect
@@ -245,6 +302,16 @@ parts:
       - crates/platform/src/telemetry/relay.rs
       - deploy/observability/collector/clients.yaml
       - deploy/observability/grafana/dashboards/client-telemetry.json
+      - docs/adr/0122-telemetry-consent-belongs-to-client-telemetry.md
+      - docs/adr/0174-telemetry-consent-is-a-resource-of-its-own.md
+      - docs/adr/0175-telemetry-proxy-forwards-batches-unparsed.md
+      - docs/adr/0176-budgets-of-bytes-for-each-user-and-replica.md
+      - docs/adr/0177-collector-passes-clients-telemetry-through-its-own-pipelines.md
+      - docs/adr/0178-stores-keep-clients-telemetry-beside-the-apis.md
+      - docs/adr/0179-clients-metrics-are-series-of-every-installation.md
+      - docs/adr/0180-replica-budget-defaults-to-four-users.md
+      - docs/adr/0190-a-user-holds-one-turn-at-batches.md
+      - docs/adr/0249-a-batch-with-content-encoding-on-several-lines-is-refused.md
       - docs/spec/client_telemetry.md
     words:
       - client_telemetry

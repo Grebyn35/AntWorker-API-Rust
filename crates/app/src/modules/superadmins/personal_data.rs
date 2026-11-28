@@ -1,4 +1,4 @@
-//! The personal data contract of `superadmins` (D31): it exports when the user became a
+//! The personal data contract of `superadmins` (ADR-0031): it exports when the user became a
 //! superadmin (the accounts spec's "What an export holds"). Its erasure changes nothing: the
 //! foreign key deletes the user's row as their account goes (SUPERADMINS-007).
 

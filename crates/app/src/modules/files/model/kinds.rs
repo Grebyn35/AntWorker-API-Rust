@@ -97,7 +97,7 @@ impl Kind {
     }
 
     /// The image kind whose check `bytes` pass, if any: an avatar's, or a workspace's picture's,
-    /// which comes with no name (the files spec's "Avatars", D121). Only images are shown in
+    /// which comes with no name (the files spec's "Avatars", ADR-0121). Only images are shown in
     /// place, and each image kind's check is the signature its bytes start with, which no two of
     /// them share.
     pub(crate) fn image_of(bytes: &[u8]) -> Option<Self> {

@@ -1,6 +1,6 @@
 # Releases
 
-A release is a version of the API that you have decided is ready to deploy. This document says what a release is, when to make one, how `just release` makes it, and what to do when it fails. It then describes the images a release ships, and how anyone can verify them. [ci.md](ci.md) describes the pipeline. An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-12, a behavior of a [spec](../spec/README.md), such as PLATFORM-063, or a decision, such as D44, whose records [architecture.md](../architecture.md) says where to find. The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
+A release is a version of the API that you have decided is ready to deploy. This document says what a release is, when to make one, how `just release` makes it, and what to do when it fails. It then describes the images a release ships, and how anyone can verify them. [ci.md](ci.md) describes the pipeline. An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-12, a behavior of a [spec](../spec/README.md), such as PLATFORM-063, or a decision, such as ADR-0044, whose records [architecture.md](../architecture.md) says where to find. The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
 
 ## What a release is
 
@@ -95,7 +95,7 @@ The API's image holds the API's binary, built static against musl for linux/amd6
 - Its labels name the app's version, as `org.opencontainers.image.version`, and the commit it was built from, as `org.opencontainers.image.revision`.
 - Its image index holds a software bill of materials (SBOM) for each platform, in the format of the Software Package Data Exchange (SPDX), which lists the base's packages and the crates the binary records. It also holds the provenance of each platform's image, in the format of Supply-chain Levels for Software Artifacts (SLSA), which records how BuildKit built it.
 
-The reference deployment's Postgres image is the official Postgres image, pinned by digest, with pgBackRest at an exact version, which archives the write-ahead log and takes the backups (D44, OPS-15). It carries the same labels as the API's image, and `build.inputs`, an identifier of the files it is built from, so a deploy restarts Postgres only when a release brings an image built from other files (OPS-14). Its index holds the same SBOM and provenance.
+The reference deployment's Postgres image is the official Postgres image, pinned by digest, with pgBackRest at an exact version, which archives the write-ahead log and takes the backups (ADR-0044, OPS-15). It carries the same labels as the API's image, and `build.inputs`, an identifier of the files it is built from, so a deploy restarts Postgres only when a release brings an image built from other files (OPS-14). Its index holds the same SBOM and provenance.
 
 `just image` builds both, into `target/image` and `target/image-postgres`, `just image-scan` scans them, and `just e2e` runs the end-to-end tests against them.
 

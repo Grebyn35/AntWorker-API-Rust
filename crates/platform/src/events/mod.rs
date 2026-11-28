@@ -1,6 +1,6 @@
 //! Events: publishing them inside a unit of work, as a row of `events` that its commit positions
-//! and notifies (D1, DATA-22, PLATFORM-028); access-change signals, the notice, at commit, that a
-//! user's access changed, so that the streams it affects close (D35, SEC-06, PLATFORM-031); the
+//! and notifies (ADR-0001, DATA-22, PLATFORM-028); access-change signals, the notice, at commit, that a
+//! user's access changed, so that the streams it affects close (ADR-0035, SEC-06, PLATFORM-031); the
 //! real-time hub, which
 //! delivers what commits to the streams allowed to receive it (SEC-19); and the event catalog,
 //! which documents each event's payload (REALTIME-008).
@@ -193,7 +193,7 @@ impl UnitOfWork {
     }
 }
 
-/// A change to what a user may access. It holds IDs only, and is never stored (D35).
+/// A change to what a user may access. It holds IDs only, and is never stored (ADR-0035).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AccessChange {
@@ -237,7 +237,7 @@ struct Signal {
 }
 
 /// Sends each of `changes` on the channel, with the ID of `uow`'s transaction, when `uow`
-/// commits, and never if it rolls back: Postgres delivers a notification only at commit (D35).
+/// commits, and never if it rolls back: Postgres delivers a notification only at commit (ADR-0035).
 /// One statement sends them all, so an operation that changes many users' access, such as a
 /// workspace's deletion, sends as many signals in one round trip.
 pub async fn signal(uow: &mut UnitOfWork, changes: &[AccessChange]) -> Result<(), Internal> {

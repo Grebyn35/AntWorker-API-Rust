@@ -1,5 +1,5 @@
 //! `seed`, which fills a development database with demo accounts and workspaces (the system
-//! spec's Seed, D28). It changes the API's data through its routes, as any client does: it
+//! spec's Seed, ADR-0028). It changes the API's data through its routes, as any client does: it
 //! sends the API's router each request in process, with its body, when it has one, as JSON, and
 //! the Bearer header of the account it acts as, so every row that a request creates passes a
 //! client's checks and carries the audit entries and events that the request records

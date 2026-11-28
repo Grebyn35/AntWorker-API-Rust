@@ -1,4 +1,4 @@
-//! The user record's domain types (D25).
+//! The user record's domain types (ADR-0025).
 
 use platform::{
     errors::Internal,
@@ -159,7 +159,7 @@ pub(crate) struct Export {
     /// When its archive was built, or null until it is.
     pub(crate) ready_at: Option<Timestamp>,
     /// When it expires: 7 days after it became ready, or after its request while it isn't
-    /// (D127).
+    /// (ADR-0127).
     pub(crate) expires_at: Timestamp,
     /// The size of its archive, in bytes, or null until it is built.
     pub(crate) size_bytes: Option<u64>,

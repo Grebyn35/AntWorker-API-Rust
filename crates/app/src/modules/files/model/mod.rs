@@ -1,4 +1,4 @@
-//! The file's domain types (D25), what the API records of a file, and what its routes answer.
+//! The file's domain types (ADR-0025), what the API records of a file, and what its routes answer.
 
 mod exported;
 mod kinds;

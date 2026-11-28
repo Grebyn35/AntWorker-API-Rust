@@ -1,5 +1,5 @@
 //! The personal data contract of `identities`, `provider_identities`, `sessions`, `device_tokens`, `verification_codes`,
-//! `totp_factors`, `totp_setups`, `recovery_codes` and `sign_in_challenges` (D31): it exports
+//! `totp_factors`, `totp_setups`, `recovery_codes` and `sign_in_challenges` (ADR-0031): it exports
 //! them without their hashes and secrets (the accounts spec's "What an export holds"), and it
 //! deletes the user's identities, sessions, device tokens, codes and second factors before
 //! the deletion's last step locks the user's row `FOR UPDATE`, since a sign-in that starts a

@@ -20,14 +20,14 @@ base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 # The bytes that a download serves, such as an archive's, a chunk at a time.
 # The bucket's client and the HTTP server share them. # part: files
 bytes = "1.12.1"
-# The CRC-32 of each entry of an export's archive (D126).
+# The CRC-32 of each entry of an export's archive (ADR-0126).
 # An upload records the CRC-32 of its bytes too (FILES-025). # part: files
 crc32fast = { version = "1.5.4", default-features = false, features = ["std"] }
 clap ={ version = "4.6.7", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 # An authenticator app's secret in base32 (RFC 4648), as its setup shows it (AUTH-055).
 data-encoding = { version = "2.11.1", default-features = false, features = ["alloc"] }
 dotenvy = "0.15.7"
-# Deflates the documents of an export's archive, in Rust alone (D126).
+# Deflates the documents of an export's archive, in Rust alone (ADR-0126).
 # It also inflates a batch of telemetry that a client sends as gzip (PLATFORM-090). # part: client_telemetry
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 # The stream of server-sent events, which axum's `Sse` takes as a `Stream`.
@@ -45,7 +45,7 @@ instant-xml = "0.7.9"
 ipnet = { version = "2.12.2", default-features = false, features = ["std"] }
 jsonschema ={ version = "0.61.2", default-features = false }
 json-subscriber = { version = "0.3.1", default-features = false, features = ["tracing-opentelemetry-0-34"] }
-# The SMTP transport on Tokio, with rustls on ring and the system's certificates (SEC-16, D38).
+# The SMTP transport on Tokio, with rustls on ring and the system's certificates (SEC-16, ADR-0038).
 lettre = { version = "0.11.24", default-features = false, features = ["builder", "pool", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "rustls-native-certs"] }
 mimalloc = { version = "0.1.52", default-features = false }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "logs"] }

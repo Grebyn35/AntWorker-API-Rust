@@ -1,4 +1,4 @@
-//! Background jobs (the platform spec's "Jobs" and "The job queue", D13): queued jobs, which a
+//! Background jobs (the platform spec's "Jobs" and "The job queue", ADR-0013): queued jobs, which a
 //! unit of work enqueues and every replica's dispatcher runs at least once, and periodic jobs,
 //! which the replicas' schedulers run once per interval across the fleet.
 
@@ -130,7 +130,7 @@ struct Periodic {
     run: PeriodicRun,
 }
 
-/// Every job's handler, in one registry (D13), which the composition root fills and `serve`
+/// Every job's handler, in one registry (ADR-0013), which the composition root fills and `serve`
 /// runs.
 pub struct Jobs {
     queued: HashMap<&'static str, Queued>,
@@ -383,7 +383,7 @@ fn failed() {
 
 /// Waits for `release`, the releases of the claims that `Runs::drain` returns, for at most
 /// [`RELEASE_WITHIN`] on `clock`, and then drops it, since a statement's own waits bound no
-/// database that stops answering (D226). A claim whose release hasn't ended is then left as a
+/// database that stops answering (ADR-0226). A claim whose release hasn't ended is then left as a
 /// replica that crashed leaves its claims: its lease runs out, unless the database still carries
 /// out the release that it was sent (PLATFORM-018).
 async fn release_within(clock: &SharedClock, release: impl Future<Output = ()>) {
@@ -398,7 +398,7 @@ async fn release_within(clock: &SharedClock, release: impl Future<Output = ()>) 
 /// Waits for `statement`, the dispatcher's claim, or the scheduler's insert of the schedules or
 /// its claim, until `deadline` passes, and then drops it and gives `None`, as [`release_within`]
 /// drops the releases, since a statement's own waits bound no database that stops answering
-/// (D226): a claim that the database still carries out leaves the jobs it took to their leases,
+/// (ADR-0226): a claim that the database still carries out leaves the jobs it took to their leases,
 /// as a replica that crashed leaves its claims (PLATFORM-018).
 async fn before<T>(
     deadline: &watch::Receiver<bool>,

@@ -56,7 +56,7 @@ impl Capabilities {
 }
 
 /// Each feature a deployment can turn off, and whether it is on, and each part of the template that
-/// the fork keeps and that changes what a client offers (D118).
+/// the fork keeps and that changes what a client offers (ADR-0118).
 #[derive(Clone, Copy, Debug, Serialize, ToSchema)]
 pub(crate) struct Features {
     /// Whether the deployment sends email (PLATFORM-022). While it is off, a client hides what

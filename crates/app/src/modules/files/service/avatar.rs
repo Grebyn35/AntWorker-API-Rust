@@ -1,4 +1,4 @@
-//! Users' avatars, which `accounts` sets and removes (the files spec's "Avatars", D120): an
+//! Users' avatars, which `accounts` sets and removes (the files spec's "Avatars", ADR-0120): an
 //! avatar's upload, with the checks of any upload; its row, which `accounts` records in its own
 //! unit of work; and the links of users' avatars.
 
@@ -10,7 +10,7 @@ use crate::modules::files::{error::FilesError, repo::avatar as repo};
 
 /// The most bytes an avatar holds, fixed, beside `FILE_MAX_BYTES`, since every member list
 /// downloads each member's avatar, with which the route of `accounts` reads its body
-/// (ACCOUNTS-009, D121).
+/// (ACCOUNTS-009, ADR-0121).
 pub(crate) const AVATAR_MAX_BYTES: usize = 1_048_576;
 
 /// The prefix of the keys of avatars in the bucket.

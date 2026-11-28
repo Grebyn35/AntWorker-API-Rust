@@ -156,7 +156,7 @@ pub(in crate::modules::auth::service) async fn end_sessions(
 
 /// Signals that each of `user_id`'s sessions in `ended`, which the unit of work deleted, ended,
 /// so its streams close when the unit of work commits, and publishes `session.ended` for each to
-/// the user's streams (AUTH-046, D35).
+/// the user's streams (AUTH-046, ADR-0035).
 pub(super) async fn close(
     uow: &mut UnitOfWork,
     user_id: UserId,

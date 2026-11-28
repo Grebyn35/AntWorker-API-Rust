@@ -168,7 +168,7 @@ impl Auth {
         };
         // The app's code, or a recovery code, of an account with an app, once the reset code
         // matched, so whoever reads the mailbox alone resets nothing; a refusal leaves the reset
-        // codes as they were (D136).
+        // codes as they were (ADR-0136).
         let mut uow = self
             .check_reset_factor(
                 uow,

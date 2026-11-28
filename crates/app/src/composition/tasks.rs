@@ -188,7 +188,7 @@ pub enum RemovalRefused {
 /// `database`, ends every session of its user, and tells the address through `mail` while email
 /// is on, for the subcommand `remove-second-factor`, which the operator runs once they have
 /// checked that the person who asks owns the account, and answers what it did, for the
-/// subcommand's log (AUTH-072, D135).
+/// subcommand's log (AUTH-072, ADR-0135).
 async fn remove_second_factor(
     database: &Database,
     mail: &Mail,
@@ -329,7 +329,7 @@ impl From<workspaces::SetupRefusal> for SetupRefused {
 /// which it creates, named `owner_name`, when, with email on, no account holds the address, and
 /// tells the address through `mail` while email is on, for the subcommand `setup-workspace`,
 /// which an operator runs, and answers what it did, with the workspace's ID, for the
-/// subcommand's log (WORKSPACES-023 to WORKSPACES-028, D65).
+/// subcommand's log (WORKSPACES-023 to WORKSPACES-028, ADR-0065).
 async fn setup_workspace(
     database: &Database,
     mail: &Mail,
@@ -404,7 +404,7 @@ impl From<superadmins::Refusal> for SuperadminRefused {
 /// runs, and answers what it did: makes the account that holds an address a superadmin, or ends
 /// its being one, or lists the deployment's superadmins. While `mail` is on, only an account
 /// that has proved the address becomes one (SUPERADMINS-001 to SUPERADMINS-003,
-/// SUPERADMINS-008, D62).
+/// SUPERADMINS-008, ADR-0062).
 async fn superadmin(
     database: &Database,
     mail: &Mail,

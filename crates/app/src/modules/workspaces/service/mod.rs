@@ -57,7 +57,7 @@ use crate::modules::{
     auth,
 };
 
-/// Whom a workspace is created for, and how its creation is recorded (D33).
+/// Whom a workspace is created for, and how its creation is recorded (ADR-0033).
 pub(super) struct Founder<S> {
     /// The user who becomes the workspace's owner.
     pub(super) owner: UserId,
@@ -68,7 +68,7 @@ pub(super) struct Founder<S> {
 
 /// The one operation that creates a workspace, inside the unit of work of whatever asks for it:
 /// the workspace named `name`, its owner's membership, whose signal closes the owner's streams,
-/// and its first audit entry, together (the workspaces spec's "Creating a workspace", D33).
+/// and its first audit entry, together (the workspaces spec's "Creating a workspace", ADR-0033).
 pub(super) async fn found<S>(
     uow: &mut UnitOfWork,
     name: &WorkspaceName,

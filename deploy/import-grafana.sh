@@ -1,5 +1,5 @@
 #!/bin/sh
-# Imports a release's dashboards and alert rules into a managed Grafana (D42), as a deploy with
+# Imports a release's dashboards and alert rules into a managed Grafana (ADR-0042), as a deploy with
 # TELEMETRY=managed does once its replicas serve. The dashboards go into the folder `API`, which
 # Viewers and Editors may only view (OBS-13), each naming the managed Grafana's data source where
 # it names one the self-hosted Grafana provisions. The rules go into the folder's subfolder

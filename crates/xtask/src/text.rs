@@ -52,6 +52,25 @@ pub fn id_tokens(line: &str) -> Vec<Token<'_>> {
     tokens
 }
 
+/// The decisions that `line` cites by `D` and a number, as the records were numbered before
+/// each became an ADR: each `D` and all the digits that follow it, with no ASCII letter, digit
+/// or `_` right before the `D` or after the digits.
+pub fn decision_citations(line: &str) -> Vec<&str> {
+    let bytes = line.as_bytes();
+    line.match_indices('D')
+        .filter_map(|(at, _)| {
+            let digits = bytes[at + 1..]
+                .iter()
+                .take_while(|byte| byte.is_ascii_digit())
+                .count();
+            let end = at + 1 + digits;
+            let alone = !(at > 0 && is_word(bytes[at - 1]))
+                && !bytes.get(end).copied().is_some_and(is_word);
+            (digits > 0 && alone).then(|| &line[at..end])
+        })
+        .collect()
+}
+
 /// The lines of the file at `path` that cite what they name, by number: every line, except in a
 /// check's own tests, the test module of a file under `crates/xtask/`, as [`rust::test_module`]
 /// finds it, whose documents and code are made up for the check to read, with IDs of modules that
@@ -266,6 +285,16 @@ mod tests {
         let ids: Vec<String> = id_tokens(line).iter().map(Token::id).collect();
         assert_eq!(ids, ["WIDGETS-001", "STYLE-21", "SHA-256"]);
         assert_eq!(id_tokens("GADGETS_TWO-001")[0].prefix, "GADGETS_TWO");
+    }
+
+    #[test]
+    fn doc_12_a_decision_is_cited_as_a_word_of_its_own() {
+        assert_eq!(
+            decision_citations("As D2 says, and D20 (D3); not XD2, D2x or D."),
+            ["D2", "D20", "D3"]
+        );
+        // Only an ASCII letter, digit or `_` beside it makes it no citation.
+        assert_eq!(decision_citations("éD4, D5é, D6_ and F1_D7"), ["D4", "D5"]);
     }
 
     #[test]

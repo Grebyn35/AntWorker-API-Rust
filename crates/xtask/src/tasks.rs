@@ -91,7 +91,7 @@ pub enum ServerTask {
     },
     /// Removes the authenticator app and the recovery codes of the account that holds `email`
     /// on the deployment at `host`, through the subcommand of the image that serves, for a user
-    /// who lost both, once the operator has checked that they own the account (AUTH-072, D135).
+    /// who lost both, once the operator has checked that they own the account (AUTH-072, ADR-0135).
     #[command(name = "remove-second-factor")]
     RemoveSecondFactor {
         /// The server, as SSH names it.
@@ -125,7 +125,7 @@ pub enum ServerTask {
     // part: workspace_setup
     /// Creates the workspace `name` on the deployment at `host`, owned by the account that holds
     /// `email`, through the subcommand of the image that serves, which, with email on, creates
-    /// that account, named `owner_name`, when no account holds the address (WORKSPACES-023, D65).
+    /// that account, named `owner_name`, when no account holds the address (WORKSPACES-023, ADR-0065).
     #[command(name = "setup-workspace")]
     SetupWorkspace {
         /// The server, as SSH names it.
@@ -141,7 +141,7 @@ pub enum ServerTask {
     // part: superadmins
     /// Makes an account a superadmin of the deployment at `host`, ends its being one, or lists
     /// the deployment's superadmins, through the subcommand of the image that serves
-    /// (SUPERADMINS-001, SUPERADMINS-008, D62).
+    /// (SUPERADMINS-001, SUPERADMINS-008, ADR-0062).
     Superadmin {
         /// The server, as SSH names it.
         host: String,

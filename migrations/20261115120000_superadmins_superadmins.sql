@@ -1,6 +1,6 @@
 -- The deployment's superadmins (the superadmins spec): one row for each user whom the operator made
 -- one, through the subcommand superadmin, or whom, in development, seed made one through the
--- subcommand's operation (D62). The subcommand deletes a row, and so does deleting the account.
+-- subcommand's operation (ADR-0062). The subcommand deletes a row, and so does deleting the account.
 -- A row is never updated.
 CREATE TABLE superadmins (
     id uuid PRIMARY KEY DEFAULT uuidv7(),

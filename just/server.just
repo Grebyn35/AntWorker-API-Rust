@@ -86,7 +86,7 @@ replace-key host key:
 # Removes the authenticator app and the recovery codes of the account that holds `email` on the
 # reference deployment on `host`, ends every session of the account, and tells the address, for a
 # user who lost both, once you have checked, your own way, that the person who asks owns the
-# account (AUTH-072, D135). It runs the API's subcommand `remove-second-factor` with the image of
+# account (AUTH-072, ADR-0135). It runs the API's subcommand `remove-second-factor` with the image of
 # the color that serves, and exits 1, changing nothing, when no account holds the address or it has
 # no app. docs/operations/deploy.md says when to run it.
 [doc("Removes a lost authenticator app from an account on a server")]
@@ -119,7 +119,7 @@ restore-files host moment:
 
 # part: workspace_setup
 # Creates the workspace `name` on the reference deployment on `host`, owned by the account that
-# holds `email` (WORKSPACES-023, D65). With email on, it creates that account, named
+# holds `email` (WORKSPACES-023, ADR-0065). With email on, it creates that account, named
 # `owner_name`, when no account holds the address, and tells the address how its owner signs in;
 # with email off, the owner registers first. It runs the API's subcommand `setup-workspace` with
 # the image of the color that serves, and exits 1, changing nothing, when the subcommand sets
@@ -133,7 +133,7 @@ setup-workspace host name email owner_name="":
 
 # part: superadmins
 # Makes the account that holds `email` a superadmin of the reference deployment on `host`, with
-# `add` as `change`, or ends its being one, with `remove` (SUPERADMINS-001, D62); with `list`,
+# `add` as `change`, or ends its being one, with `remove` (SUPERADMINS-001, ADR-0062); with `list`,
 # and no `email`, shows the deployment's superadmins, each with the address of their account
 # (SUPERADMINS-008). A superadmin sees every workspace's name, creation time, member count and
 # owner, deletes any workspace, and creates workspaces, and no route makes one. With email on,

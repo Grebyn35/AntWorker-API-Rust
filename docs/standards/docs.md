@@ -4,7 +4,7 @@
 
 ### DOC-01 Docs and comments describe the system as it is
 A document or a comment says nothing of the system that it doesn't do, but in the plan for a part not yet built (DOC-07). No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`. The migration workspace is the exception: the tracker records the migration's progress (DOC-14), and the inventory describes the old codebase (DOC-13).
-- Why: history goes stale, readers need the current state, not the path to it, and an edited document must read as one description (D27).
+- Why: history goes stale, readers need the current state, not the path to it, and an edited document must read as one description (ADR-0027).
 - Check: `ci: check-docs` flags the common markers, outside the changelog and the ADRs (`previously`, `no longer`, `used to`, `legacy`, `now uses`, and dates in comments, where a comment starts as the doc comment of `comment` in [`text.rs`](../../crates/xtask/src/text.rs) says), the history markers on each line of `openapi.json` too, which holds the strings of each route's `#[utoipa::path]`, as the line is written, its JSON escapes such as `\n` left as they are, plus `review`. The check also fails on a path to a Rust file, such as `events/hub.rs`, or a Rust file's name alone between backticks, such as `jobs.rs`, that names no file of the repository, and on a Rust file directly in `crates/app/src/composition/` that the layout of `app` in architecture.md doesn't name, as the doc of `composition` in [`listings.rs`](../../crates/xtask/src/docs/listings.rs) says it reads the layout. It fails too on a name that the list of `xtask`'s subcommands in [ci.md](../operations/ci.md) holds and `just/check.just` doesn't run through `xtask`, and on one that it runs so and the list lacks, as the doc of `subcommands` in `listings.rs` says it reads them.
 
 ## The documentation set
@@ -37,10 +37,10 @@ These are the only documents:
 - `docs/adr/`: decision records.
 - `docs/operations/`: CI, release, deploy, backups, observability, the metric catalog, runbooks, the threat model, and the map of the security bar's requirements.
 - `docs/guides/`: starting a product from the template, and adding a module.
-- `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer (D27).
+- `.claude/`: the Claude Code agent and skill definitions, including the conformance reviewer (ADR-0027).
 
 A new kind of document needs a rule change.
-- Why: every fact has one home, so nothing is duplicated and nothing drifts (D27).
+- Why: every fact has one home, so nothing is duplicated and nothing drifts (ADR-0027).
 - Check: `ci: check-docs` (no Markdown files outside these locations, except the migration workspace in DOC-13).
 
 ### DOC-06 Docs are written for a developer new to the codebase
@@ -58,7 +58,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | How a module meets its behaviors, and the plan for a part not yet built | the Design section of the module's spec |
 | A question only building can settle | the Open design questions of the module's spec |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
-| A decision between valid designs | what it settles goes into the rules and specs it settles, and its record into an ADR; while the migration runs, a row of the tracker's decisions indexes it (DOC-14) |
+| A decision between valid designs | what it settles goes into the rules and specs it settles, and its record into an ADR (DOC-10) |
 | Why a change was made, and the evidence behind it | the commit message, and the description of the pull request that brings it |
 | What a release changes, and what a fork ports from it | `CHANGELOG.md` (DOC-11) |
 | A working rule for Claude Code sessions | `CLAUDE.md` |
@@ -70,7 +70,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | Known work, and built code that doesn't follow a rule yet | an issue (DOC-04); while the migration runs, the tracker (DOC-14) |
 | A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it |
 
-- Why: a fact written in two places drifts apart, and a reader can't tell which copy is true. A fact written anywhere but its home is missed by whoever reads the home (D27).
+- Why: a fact written in two places drifts apart, and a reader can't tell which copy is true. A fact written anywhere but its home is missed by whoever reads the home (ADR-0027).
 - Check: `ci: check-docs` (the formats that DOC-08 and DOC-14 fix, and a row in each of the accounts spec's two tables of the personal data contracts for each contract that the composition root registers, and for no other), plus `review`.
 
 ### DOC-08 Documents keep their format
@@ -81,13 +81,13 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 - A module's spec lists, in its Routes table, each operation that `openapi.json` documents for the module, with its access level. Each operation names its module as its first tag. Once the module is built, its Routes table lists no operation the document lacks; until then, the table is the plan.
 - A rule follows the format in the [standards README](README.md#rule-format): a heading with its ID and its name, the statement, a `Why` line, and a `Check` line that starts with one of the kinds of check the README lists, after which only the items of a list nested under it follow. Its ID starts with the prefix the README gives its file.
 - Every table in a document, a block of lines whose first character other than whitespace is `|`, has a delimiter row under its header, and a blank line after it unless it ends the document. Every row, the delimiter row among them, has as many cells as the header: one pipe at each end of a row bounds it, and a pipe that follows a backslash belongs to its cell. Outside the migration workspace, the specs and the changelog, a table has a row under its delimiter row, and a heading has a line of text under it before the next heading of its level or a higher one.
-- Why: every document of a kind reads the same way, and an edit that changes a document's shape fails CI instead of waiting for a reader to notice (D27).
+- Why: every document of a kind reads the same way, and an edit that changes a document's shape fails CI instead of waiting for a reader to notice (ADR-0027).
 - Check: `ci: check-docs`, which also reads the `tag` of each `#[utoipa::path]` under `crates/app/src/modules/<module>/` and fails unless it is `<module>`, plus `review` (a spec lists the routes its module serves outside `openapi.json`, such as the health probes).
 
 ### DOC-15 Sentences, paragraphs and cells are bounded
 A sentence of a document holds at most 100 words, a paragraph or an item of a list at most 300, and a cell of a table at most 200: each paragraph of an item, and its text before and after a list nested in it, is held to the bound alone. The doc comment of [`words.rs`](../../crates/xtask/src/words.rs) says what the check counts as a word, as a sentence, and as each of those blocks. The migration workspace is exempt (DOC-13).
 A line that holds only a part's marker ends no paragraph for the check: it goes when a fork chooses its parts (ARCH-07), and the lines around it are one paragraph from then on. <!-- part: removal -->
-- Why: a reviewer answers a statement one guarantee at a time, and a reader new to the codebase holds only so much of a sentence; a bound that a check holds every document to has each place over it split, where a reader's taste would choose some (D217).
+- Why: a reviewer answers a statement one guarantee at a time, and a reader new to the codebase holds only so much of a sentence; a bound that a check holds every document to has each place over it split, where a reader's taste would choose some (ADR-0217).
 - Check: `ci: check-docs`.
 
 ## Specs, ADRs and the changelog
@@ -104,7 +104,7 @@ An architecture decision record (ADR) records one decision between valid designs
 
 ### DOC-11 The changelog serves forks
 `CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. What a prerelease holds stays under the changelog's `Unreleased` until the final release of its number. `just release`, and the run that releases, refuse a final release whose section, upgrade notes or capacity (OPS-16) the changelog lacks; the doc comment of `lacks` in [`notes.rs`](../../crates/xtask/src/release/notes.rs) says what they read of it.
-- Why: forks diverge, and porting by hand is how they receive fixes (D29, D212).
+- Why: forks diverge, and porting by hand is how they receive fixes (ADR-0029, ADR-0212).
 - Check: `test` (what a release refuses of the changelog), plus `review`.
 
 ### DOC-12 Links and IDs resolve
@@ -122,7 +122,6 @@ Documents and comments describe only this codebase. The one exception is the mig
 - `CLAUDE.md` may point to the inventory, so a session can look up old behavior.
 - `docs/standards/docs.md`, which holds this rule, names the inventory and what it describes.
 - The `conformance-review` skill in `.claude/skills/` reads the inventory's `decision-trace.md`, so the review of a build-order part first settles the commitments the trace gives that part.
-- Until the ADRs are written, documents cite decisions by their IDs, such as D4, and `docs/architecture.md` and the tracker link to the decisions' records: the inventory's for D1 to D36, and the tracker's decisions for later ones.
 
 When the migration completes, the workspace is deleted, and these exceptions with it.
 - Why: a fork's developers never saw any other codebase, so references to one mean nothing to them.
@@ -138,8 +137,7 @@ While the migration runs, `docs/MIGRATION.md` records its progress, which DOC-01
 6. **Known gaps.** Each rule or behavior that built code doesn't follow yet, with the step that closes the gap.
 7. **Rule proposals.** Each proposal that waits, with the step that decides it ([Changing a rule](README.md#changing-a-rule)).
 8. **Conformance reviews.** One row per pass, with its counts, its outcome and the commits that acted on it, and, for a review that reads its scope in areas, a table of the areas, each with its files, its `must-fix` findings in each pass and its state. The details are in those commits' messages.
-9. **Decisions.** The index of decisions, until their ADRs are written.
 
 When the migration completes, the tracker and this rule are deleted.
-- Why: every session edits the tracker. A fixed shape keeps it a status board, so a decision reaches its home instead of waiting in the tracker where the rule's readers never look (D27).
+- Why: every session edits the tracker. A fixed shape keeps it a status board, so a decision reaches its home instead of waiting in the tracker where the rule's readers never look (ADR-0027).
 - Check: `ci: check-docs` (the sections, in order, and the length of Current work), plus `review`.

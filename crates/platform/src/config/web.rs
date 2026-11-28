@@ -37,7 +37,7 @@ pub struct RateLimitConfig {
 }
 
 // part: files
-/// The most bytes that an upload may hold, whatever `FILE_MAX_BYTES` says, 20 MiB (D107), and so
+/// The most bytes that an upload may hold, whatever `FILE_MAX_BYTES` says, 20 MiB (ADR-0107), and so
 /// the least that a day's uploads of one user may hold: a window that has counted nothing takes
 /// an upload of any size that a deployment allows. The two bounds are this one number, so that a
 /// fork that raises the one raises the other (PLATFORM-093).

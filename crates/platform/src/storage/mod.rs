@@ -1,4 +1,4 @@
-//! The client of the S3-compatible bucket that holds files' bytes (D1, D14, the files spec's
+//! The client of the S3-compatible bucket that holds files' bytes (ADR-0001, ADR-0014, the files spec's
 //! "Storage"). It signs each request as a URL, with `rusty-s3`, and sends it through a `reqwest`
 //! client of its own. It reports a bucket that doesn't answer as unavailable, and every other
 //! failure as internal, neither naming the key, so no error of a library leaves it (ERR-04).
@@ -411,7 +411,7 @@ fn answered<T: Send + 'static>(
 /// The HTTP client of the bucket's requests, with TLS through rustls with its ring provider
 /// (SEC-16), which verifies an `https` bucket against the operating system's certificates, or the
 /// files that `SSL_CERT_FILE` and `SSL_CERT_DIR` name, as a verified database connection does
-/// (D38), and against those of `ca_path`, if it names a file. Its only timeout is the
+/// (ADR-0038), and against those of `ca_path`, if it names a file. Its only timeout is the
 /// connection's: the waits for the bucket's answers are the clock's, in [`Storage`]. It follows
 /// no redirect, and goes through no proxy, whatever the environment's variables, such as
 /// `HTTPS_PROXY`, name, so a request reaches the endpoint that the settings name, or fails

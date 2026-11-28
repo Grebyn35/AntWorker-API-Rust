@@ -1,6 +1,6 @@
 //! Signed URLs: a download's path with the session it acts for, the time it stops working, and an
 //! HMAC under `HMAC_KEY` of the three, which a client that can't send a credential with a request,
-//! such as an `<img>`, uses in its place (PLATFORM-080, D113). A signed URL proves only its
+//! such as an `<img>`, uses in its place (PLATFORM-080, ADR-0113). A signed URL proves only its
 //! session: the route still authenticates the session, which must last, and authorizes its user
 //! as it does any caller. `http` reads one from a request's query.
 

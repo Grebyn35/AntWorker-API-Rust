@@ -1,7 +1,7 @@
 //! What authorizes a superadmin's routes: the proof [`Superadmin`] that the caller is one of the
 //! deployment's superadmins, which the [`SuperadminPolicy`] that `superadmins` implements
 //! decides inside the request's unit of work, and the report of every refusal to the
-//! `SecurityEventSink` (D62, SUPERADMINS-004).
+//! `SecurityEventSink` (ADR-0062, SUPERADMINS-004).
 
 use axum::{
     extract::FromRequestParts,
@@ -23,7 +23,7 @@ pub enum Admission {
     /// The caller is no superadmin.
     Refused,
     /// The caller is a superadmin whose account has no second factor, which every superadmin
-    /// must have (D63).
+    /// must have (ADR-0063).
     WithoutSecondFactor,
     /// The caller is a superadmin with a second factor.
     Admitted,
@@ -105,7 +105,7 @@ impl AuthorizeSuperadmin {
 }
 
 /// The proof that the caller is a superadmin with a second factor, built only by
-/// [`AuthorizeSuperadmin::open`] (D62). The operation runs in the unit of work it was proven in,
+/// [`AuthorizeSuperadmin::open`] (ADR-0062). The operation runs in the unit of work it was proven in,
 /// and a function that exists only for a superadmin's routes takes it, such as one that reads
 /// across workspaces, or that first reaches the workspace that a path names (DATA-16).
 pub struct Superadmin {

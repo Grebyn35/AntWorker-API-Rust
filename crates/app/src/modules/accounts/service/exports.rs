@@ -1,4 +1,4 @@
-//! Exporting a user's data (the accounts spec's "Exporting", D31, D126): requesting an export,
+//! Exporting a user's data (the accounts spec's "Exporting", ADR-0031, ADR-0126): requesting an export,
 //! reading the caller's exports, building an export's archive in its job, and downloading it.
 
 use std::{ops::Range, sync::Arc, time::Duration};
@@ -45,7 +45,7 @@ pub(crate) const EXPORT_BUCKET: Bucket = Bucket {
     window: Duration::from_secs(86_400),
 };
 
-/// How long an export lasts, from its request and again from the moment it is ready (D127).
+/// How long an export lasts, from its request and again from the moment it is ready (ADR-0127).
 const LIFETIME: Duration = Duration::from_secs(7 * 86_400);
 
 /// How many chunks of a document a download reads at once, each read in a transaction of its own.
@@ -105,7 +105,7 @@ impl Exports {
     /// Requests an export of the caller's data, once their bucket counts it, in a unit of work
     /// of `client`'s request that records it in their own log and enqueues its job
     /// (ACCOUNTS-020, ACCOUNTS-021). `auth` calls it, once the caller's session has proved who
-    /// they are just before (D137).
+    /// they are just before (ADR-0137).
     pub(crate) async fn request(
         &self,
         limits: &RateLimits,
@@ -160,7 +160,7 @@ impl Exports {
     /// and from the files that it holds,
     // end part: files
     /// recording `export.downloaded` in the caller's own log when it serves bytes, in a unit of
-    /// work of `client`'s request that commits before the bytes stream (ACCOUNTS-026, D126).
+    /// work of `client`'s request that commits before the bytes stream (ACCOUNTS-026, ADR-0126).
     pub(in crate::modules::accounts) async fn download(
         &self,
         client: &Client,

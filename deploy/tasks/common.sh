@@ -94,7 +94,7 @@ finish() {
 }
 
 # Puts back the deployment files in state/previous/, which a deploy replaced and whose replicas
-# never served. If that fails, they stay there, for the next task to put back (D50).
+# never served. If that fails, they stay there, for the next task to put back (ADR-0050).
 put_back() {
     # In a subshell, which stops at the first command that fails, as the script does. Under a
     # condition, such as `if`, it wouldn't: the shell ignores -e there.
@@ -133,7 +133,7 @@ fingerprint() {
 
 # Makes the deployment files in the directory $2 those of the directory $1. A file or a directory
 # that $1 lacks goes from $2, such as one that a later release adds and a deploy of it that fails
-# takes away again (D50).
+# takes away again (ADR-0050).
 copy_release() {
     # Each file is renamed into place, so a deploy.sh that runs, whose shell reads it as it goes,
     # goes on reading the one it started with.

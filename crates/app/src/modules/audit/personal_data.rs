@@ -1,4 +1,4 @@
-//! The personal data contract of `audit_entries` and `audit_entry_clients` (D31). It exports the
+//! The personal data contract of `audit_entries` and `audit_entry_clients` (ADR-0031). It exports the
 //! user's own log, and the log of each workspace whose only member is the user, with the client of
 //! each entry that was theirs (the accounts spec's "What an export holds"). The foreign keys carry
 //! out its erasure as the user's row goes: they delete the user's own log, set to null the actor

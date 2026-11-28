@@ -1,7 +1,7 @@
 #!/bin/sh
-# The reference deployment's tasks on its server (D45): deploys a release with no downtime
+# The reference deployment's tasks on its server (ADR-0045): deploys a release with no downtime
 # (OPS-14), and with a managed backend, imports its dashboards and alert rules into the backend's
-# Grafana through import-grafana.sh (D42), takes and restores the bundled database's backups
+# Grafana through import-grafana.sh (ADR-0042), takes and restores the bundled database's backups
 # (OPS-15), shows the deployment's state and its services' logs, checks what a deploy needs, and
 # writes a new key in place of one that a deploy generated (OPS-19), removes a lost second factor
 # from an account (AUTH-072), and ends an account's sessions, or every account's (AUTH-094).
@@ -55,7 +55,7 @@
 #   deploy.sh logs [--follow] [<service>...]
 #       Shows the last 100 lines of each service's log, of every service without one, and with
 #       --follow, the lines that follow. `api` names both colors' replicas. With caddy, or every
-#       service, Caddy's lines of the requests it answered itself follow too (D53).
+#       service, Caddy's lines of the requests it answered itself follow too (ADR-0053).
 #   deploy.sh replace-key <hmac_key|grafana_secret_key>
 #       Writes a new key in place of one that a deploy generated: the key of the API's keyed
 #       hashes, or the one under which Grafana encrypts what it stores. The services that run

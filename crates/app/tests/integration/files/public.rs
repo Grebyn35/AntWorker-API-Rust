@@ -118,7 +118,7 @@ async fn files_023_anyone_downloads_a_public_file_under_its_id_and_its_kind_s_ex
     assert_eq!(image.body, files::PNG);
     assert_eq!(image.header("content-type"), "image/png");
     // Each is named by its ID and its kind's first extension, so every browser saves it with
-    // that extension, and never by its own name (D115).
+    // that extension, and never by its own name (ADR-0115).
     assert_eq!(
         image.header("content-disposition"),
         format!("inline; filename=\"{id}.png\"; filename*=UTF-8''{id}.png")

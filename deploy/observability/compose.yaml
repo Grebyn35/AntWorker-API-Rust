@@ -1,5 +1,5 @@
 # The observability stack's services as development and the reference deployment share them
-# (D19): their images, commands and configuration files. compose.yaml at the root extends them for
+# (ADR-0019): their images, commands and configuration files. compose.yaml at the root extends them for
 # a developer's machine, and deploy/compose.yaml for a server; each adds what differs there, such
 # as published ports and Grafana's sign-in. docs/operations/observability.md describes the stack.
 #

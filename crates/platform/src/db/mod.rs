@@ -236,7 +236,7 @@ impl Database {
     }
 }
 
-/// One database transaction, holding every write of one operation (D1, ARCH-11). Dropping it
+/// One database transaction, holding every write of one operation (ADR-0001, ARCH-11). Dropping it
 /// without [`UnitOfWork::commit`] rolls the transaction back.
 pub struct UnitOfWork {
     tx: Transaction<'static, Postgres>,

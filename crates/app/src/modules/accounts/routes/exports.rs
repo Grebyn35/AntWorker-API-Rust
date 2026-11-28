@@ -1,5 +1,5 @@
 //! Reading the caller's exports, and downloading an export's archive (the accounts spec's Routes,
-//! D31). `auth` serves the request of an export, which it confirms (D137).
+//! ADR-0031). `auth` serves the request of an export, which it confirms (ADR-0137).
 
 use axum::extract::State;
 use platform::{

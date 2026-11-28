@@ -1,4 +1,4 @@
-//! The personal data contract (D31): what each module that keeps personal data declares, how it
+//! The personal data contract (ADR-0031): what each module that keeps personal data declares, how it
 //! exports a user's into the archive of their export, and how it erases them when their account is
 //! deleted, which the composition root registers in the order a deletion runs them (the platform
 //! spec's "Personal data"). `platform` implements it for its own tables, as [`Contract`].
@@ -71,7 +71,7 @@ pub enum ErasureError {
     Internal(#[from] Internal),
 }
 
-/// A module's personal data contract (D31), in its `personal_data.rs`.
+/// A module's personal data contract (ADR-0031), in its `personal_data.rs`.
 pub trait PersonalData: Send + Sync {
     /// Every column of the module's tables that references `users`, or that its migration
     /// comments `personal_data`.

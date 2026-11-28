@@ -1,5 +1,5 @@
 //! Setting and removing the caller's avatar, whose image `files` keeps (the accounts spec's
-//! Routes, D120).
+//! Routes, ADR-0120).
 
 use axum::{extract::State, http::StatusCode};
 use platform::{

@@ -1,5 +1,5 @@
 //! The operator's removal of a user's authenticator app, for a user who lost it and their
-//! recovery codes, which the binary's subcommand `remove-second-factor` runs (AUTH-072, D135).
+//! recovery codes, which the binary's subcommand `remove-second-factor` runs (AUTH-072, ADR-0135).
 
 use platform::{
     authn::AuditScope, db::Database, errors::Internal, jobs::JobScope, mail::Mail,

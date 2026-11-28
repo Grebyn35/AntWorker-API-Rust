@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`access` decides what a workspace member may do. It owns memberships, defines the roles and their permissions, and implements the `AccessPolicy` that `platform::authz` asks for every workspace request (D2). It has no routes of its own.
+`access` decides what a workspace member may do. It owns memberships, defines the roles and their permissions, and implements the `AccessPolicy` that `platform::authz` asks for every workspace request (ADR-0002). It has no routes of its own.
 
 ## Owns
 
@@ -34,8 +34,8 @@
 - `workspace_ids_of(uow, UserId)`: the ID of every workspace the user belongs to, as `workspace_ids` gives a caller's (ACCESS-005), for a job that runs for the user with no `Principal`: in each of them `accounts` publishes that a provider's picture became the user's avatar (ACCOUNTS-028). <!-- part: files -->
 - `census(uow, &Superadmin, &[WorkspaceId])`: the owner and the number of members of each of the workspaces given, each as a `Census`, which a superadmin's list of every workspace read, for `workspaces` (WORKSPACES-029). <!-- part: superadmins -->
 - `dissolve_any(uow, &Superadmin, workspace_id)`: locks the membership of the workspace's owner, then ends every membership of the workspace, each with its signal, before `workspaces` deletes it for a superadmin, and answers whether the workspace was there (ACCESS-011, WORKSPACES-030). <!-- part: superadmins -->
-- `sole_workspaces(uow, UserId)`: the IDs of the workspaces whose only member is the user, read by their own memberships, whose content their export holds (D40, ACCOUNTS-024).
-- `Contract`, the personal data contract for `workspace_memberships` (D31), which exports the user's memberships ([accounts spec](accounts.md#what-an-export-holds)), and erases nothing: the contract of `workspaces` ends each of them, with its access-change signal ([Erasure](#erasure)).
+- `sole_workspaces(uow, UserId)`: the IDs of the workspaces whose only member is the user, read by their own memberships, whose content their export holds (ADR-0040, ACCOUNTS-024).
+- `Contract`, the personal data contract for `workspace_memberships` (ADR-0031), which exports the user's memberships ([accounts spec](accounts.md#what-an-export-holds)), and erases nothing: the contract of `workspaces` ends each of them, with its access-change signal ([Erasure](#erasure)).
 - `Role::permissions()`: the names of the permissions that a role holds, in the matrix's order, which `workspaces` shows the member whose role it is (ACCESS-002, WORKSPACES-007).
 - `permissions(&Authorized<P>)`: the names of the permissions that the caller's role holds in the workspace, by which `audit` keeps a page of the workspace's log to the entries whose permission the caller holds, as the hub keeps events by names alone (AUDIT-007).
 - `holds::<Q>(&Authorized<P>)`: whether the caller's role holds `Q` too, such as `audit.read_clients` beside `audit.read`, which decides whether a page of the workspace's log shows its entries' clients (AUDIT-010). Both read the role that the proof carries, and no row.
@@ -45,17 +45,17 @@
 
 | ID | Behavior | Rules | Test prefix |
 |---|---|---|---|
-| ACCESS-001 | Each membership holds exactly one role: `owner`, `admin` or `member`, which `openapi.json` lists in that order, from the highest rank to the lowest. Each workspace has exactly one owner. | D2, D171 | `access_001_` |
-| ACCESS-002 | A role grants exactly the permissions the matrix gives it, and nothing else. | D2 | `access_002_` |
+| ACCESS-001 | Each membership holds exactly one role: `owner`, `admin` or `member`, which `openapi.json` lists in that order, from the highest rank to the lowest. Each workspace has exactly one owner. | ADR-0002, ADR-0171 | `access_001_` |
+| ACCESS-002 | A role grants exactly the permissions the matrix gives it, and nothing else. | ADR-0002 | `access_002_` |
 | ACCESS-003 | A caller who isn't a member of the workspace in the path gets 404 `request.not_found`. A member without the route's permission gets 403 `request.permission_denied`. Both refusals are reported to the `SecurityEventSink`. A workspace ID that isn't a UUID names no workspace, and answers 404 `request.not_found` unrecorded. | API-14, SEC-08, DATA-22 | `access_003_` |
 | ACCESS-004 | A member acts only on members whose role ranks below their own, and assigns only roles below their own, but for the three exceptions that SEC-09 names: a transfer, by which the owner and an admin swap their roles; leaving, by which a member who isn't the owner ends their own membership; and a workspace's deletion, by which the owner ends every membership, their own among them. A refusal goes through `authz::refuse`, and answers 403 `request.permission_denied`. | SEC-09, DATA-22, PLATFORM-010 | `access_004_` |
-| ACCESS-005 | `workspace_ids` returns the ID of every workspace the caller belongs to, and nothing else. | D3, DATA-16 | `access_005_` |
-| ACCESS-006 | Adding a membership, removing one and changing one's role each send an access-change signal for its user and workspace in the same unit of work, which, once it commits, closes the streams of that user that PLATFORM-031 says a membership change closes. | SEC-06, D35, PLATFORM-031 | `access_006_` |
+| ACCESS-005 | `workspace_ids` returns the ID of every workspace the caller belongs to, and nothing else. | ADR-0003, DATA-16 | `access_005_` |
+| ACCESS-006 | Adding a membership, removing one and changing one's role each send an access-change signal for its user and workspace in the same unit of work, which, once it commits, closes the streams of that user that PLATFORM-031 says a membership change closes. | SEC-06, ADR-0035, PLATFORM-031 | `access_006_` |
 | ACCESS-007 | `memberships` gives each user it is asked about every workspace they belong to, with the permissions their role holds there and the transaction that added the membership, and nothing else. | SEC-19, DATA-16 | `access_007_` |
-| ACCESS-008 | `erasable` locks every membership of the user, `FOR UPDATE`, and answers whether their account may be deleted: that no workspace they own has another member. Until the unit of work that called it ends, no operation of the user's in any of their workspaces runs. | D16, DATA-20 | `access_008_` |
+| ACCESS-008 | `erasable` locks every membership of the user, `FOR UPDATE`, and answers whether their account may be deleted: that no workspace they own has another member. Until the unit of work that called it ends, no operation of the user's in any of their workspaces runs. | ADR-0016, DATA-20 | `access_008_` |
 | ACCESS-009 | Leaving, a transfer and a workspace's deletion each hold their caller's membership `FOR UPDATE` from the moment they are authorized. So of two such requests of one member sent at once, the second waits for the first, and answers as a request sent after it does: 404 `request.not_found` once the membership is gone, and 403 `request.permission_denied` once its role lacks the permission. | DATA-20, SEC-09 | `access_009_` |
-| ACCESS-010 | A join waits for a transfer, and for a deletion, of the workspace it joins, and for a deletion of its owner's account, whose `erasable` locked the owner's membership (ACCESS-008): after a transfer it joins, and after a deletion, of the workspace or of its owner's account, that deleted the workspace, it adds no member. <!-- part: invitations --> | DATA-20, D16 | `access_010_` |
-| ACCESS-011 | A superadmin's deletion of a workspace holds the membership of the workspace's owner `FOR UPDATE`, whoever owns it once the lock is taken, before it ends any membership, as the owner's own deletion holds it (ACCESS-009). So it waits for a transfer, and then ends the new owner's membership with the others, each with its signal; and it waits for the owner's deletion of the workspace, and for the deletion of the owner's account, after which it finds no workspace, and changes nothing. <!-- part: superadmins --> | DATA-20, SEC-06, D62 | `access_011_` |
+| ACCESS-010 | A join waits for a transfer, and for a deletion, of the workspace it joins, and for a deletion of its owner's account, whose `erasable` locked the owner's membership (ACCESS-008): after a transfer it joins, and after a deletion, of the workspace or of its owner's account, that deleted the workspace, it adds no member. <!-- part: invitations --> | DATA-20, ADR-0016 | `access_010_` |
+| ACCESS-011 | A superadmin's deletion of a workspace holds the membership of the workspace's owner `FOR UPDATE`, whoever owns it once the lock is taken, before it ends any membership, as the owner's own deletion holds it (ACCESS-009). So it waits for a transfer, and then ends the new owner's membership with the others, each with its signal; and it waits for the owner's deletion of the workspace, and for the deletion of the owner's account, after which it finds no workspace, and changes nothing. <!-- part: superadmins --> | DATA-20, SEC-06, ADR-0062 | `access_011_` |
 
 ## Design
 
@@ -73,8 +73,8 @@ Rank, from highest to lowest: `owner`, `admin`, `member`.
 | `members.read` | Listing members, with their names, emails and roles | yes | yes | yes |
 | `members.update` | Changing the role of a member of lower rank, to a role below one's own | yes | yes | |
 | `members.remove` | Removing a member of lower rank | yes | yes | |
-| `audit.read` | Reading the workspace's audit log, each entry whose permission one holds (D166) | yes | yes | |
-| `audit.read_clients` | Reading the IP address and user agent of each entry of the workspace's audit log (D166) | yes | yes | |
+| `audit.read` | Reading the workspace's audit log, each entry whose permission one holds (ADR-0166) | yes | yes | |
+| `audit.read_clients` | Reading the IP address and user agent of each entry of the workspace's audit log (ADR-0166) | yes | yes | |
 | `invitations.read` | Listing and reading the workspace's invitations, with their emails and roles, and receiving their events | yes | yes | yes <!-- part: invitations --> |
 | `invitations.create` | Inviting at a role below one's own, and sending such an invitation again | yes | yes | <!-- part: invitations --> |
 | `invitations.update` | Changing the role of an invitation at a role below one's own, to a role below one's own | yes | yes | <!-- part: invitations --> |
@@ -83,7 +83,7 @@ Rank, from highest to lowest: `owner`, `admin`, `member`.
 | `files.upload` | Uploading a file, private or public | yes | yes | yes <!-- part: files --> |
 | `files.delete` | Deleting a file | yes | yes | <!-- part: files --> |
 
-The matrix lives in `access/permissions.rs` as one table, so adding a permission is one type and one row (D2). Later modules add their permissions to this table. A permission whose operation changes or ends its caller's own membership is also an entry of `OWN_MEMBERSHIP` there, which the policy reads its lock from (Policy). A permission is what a role may do, so a higher rank doesn't hold every permission of a lower one: the owner alone can't leave, since a workspace keeps its owner (ACCESS-001, SEC-09).
+The matrix lives in `access/permissions.rs` as one table, so adding a permission is one type and one row (ADR-0002). Later modules add their permissions to this table. A permission whose operation changes or ends its caller's own membership is also an entry of `OWN_MEMBERSHIP` there, which the policy reads its lock from (Policy). A permission is what a role may do, so a higher rank doesn't hold every permission of a lower one: the owner alone can't leave, since a workspace keeps its owner (ACCESS-001, SEC-09).
 
 ### Removing a member
 

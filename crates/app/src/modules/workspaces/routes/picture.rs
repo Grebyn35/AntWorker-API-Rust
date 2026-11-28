@@ -1,5 +1,5 @@
 //! Setting and removing a workspace's picture, whose image `files` keeps (the workspaces spec's
-//! Routes, D149).
+//! Routes, ADR-0149).
 
 use axum::{extract::State, http::StatusCode};
 use platform::{

@@ -270,6 +270,16 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                     ));
                 }
             }
+            for decision in text::decision_citations(line) {
+                findings.push(Finding::new(
+                    &file.path,
+                    index + 1,
+                    format!(
+                        "{decision} names a decision by a number that no record has: cite its \
+                         ADR, `ADR-` and four digits (DOC-12)"
+                    ),
+                ));
+            }
         }
     }
     findings
@@ -592,6 +602,35 @@ mod tests {
                 "crates/widgets/src/lib.rs:1: WIDGETS-007 isn't a rule, behavior or ADR ID that exists (DOC-12)",
                 "crates/widgets/src/lib.rs:1: GADGETS-001 isn't a rule, behavior or ADR ID that exists (DOC-12)",
                 "crates/widgets/src/lib.rs:1: STYLE-99 isn't a rule, behavior or ADR ID that exists (DOC-12)"
+            ]
+        );
+    }
+
+    #[test]
+    fn doc_12_a_decision_cited_by_d_and_its_number_is_reported() {
+        let refused = |decision: &str| {
+            format!(
+                "{decision} names a decision by a number that no record has: cite its ADR, \
+                 `ADR-` and four digits (DOC-12)"
+            )
+        };
+        let source = "/// As D4 says, and D12 (D3x, XD2 and D are none).\nfn f() {}\n\n\
+                      #[cfg(test)]\nmod tests {\n    // D5 here.\n}\n";
+
+        assert_eq!(
+            findings(&[
+                ("crates/widgets/src/lib.rs", source),
+                ("crates/xtask/src/widgets.rs", source),
+                ("docs/guides/a.md", "As `D7` says.\n"),
+                ("docs/inventory/old.md", "As D8 says.\n"),
+            ]),
+            [
+                format!("crates/widgets/src/lib.rs:1: {}", refused("D4")),
+                format!("crates/widgets/src/lib.rs:1: {}", refused("D12")),
+                format!("crates/widgets/src/lib.rs:6: {}", refused("D5")),
+                format!("crates/xtask/src/widgets.rs:1: {}", refused("D4")),
+                format!("crates/xtask/src/widgets.rs:1: {}", refused("D12")),
+                format!("docs/guides/a.md:1: {}", refused("D7")),
             ]
         );
     }

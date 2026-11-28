@@ -382,7 +382,7 @@ impl Server {
         ended.then(|| {
             format!(
                 "the server's memory limit of {limit} bytes, which crates/app/tests/e2e/memory.rs \
-                 sets (D84), ended a process on it"
+                 sets (ADR-0084), ended a process on it"
             )
         })
     }

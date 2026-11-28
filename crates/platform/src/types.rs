@@ -1,5 +1,5 @@
 //! Types shared by every module: secrets, the IDs of the tenancy keys and of sessions, a row's
-//! version, and the email address (D25).
+//! version, and the email address (ADR-0025).
 
 use std::{borrow::Cow, fmt};
 
@@ -75,7 +75,7 @@ impl Invalid {
 /// Normalization Form C (NFC), of 1 to `max_chars` characters, and with no control character
 /// left, such as U+0000, which Postgres stores in no text; or why it isn't one: `required`,
 /// explained by `empty`, when the line holds no character, `too_long`, explained by `too_long`,
-/// when `value` or the line holds more than `max_chars`, or `control_character` (D25, API-10). A
+/// when `value` or the line holds more than `max_chars`, or `control_character` (ADR-0025, API-10). A
 /// control character that is whitespace, such as a tab, is collapsed with the whitespace around
 /// it. A domain type of text a user writes wraps what it returns.
 pub fn one_line(

@@ -1,7 +1,7 @@
 //! Sending email (architecture §4, the platform spec's Sending email). A module renders each email it
 //! declares in its `emails.rs` into an [`Email`], [`Mail::send`] enqueues it in the module's unit
 //! of work, and the job `platform.send_email` sends it through the mail server, never inside a request
-//! (PLATFORM-021, D1).
+//! (PLATFORM-021, ADR-0001).
 //!
 //! The job `platform.send_email` (OPS-09) is owned by this area, triggered by `Mail::send`, and touches no
 //! table but the queue's own. A run that sent the email and then stopped, before its success was written,

@@ -1,5 +1,5 @@
 //! Confirming the request of an export of the caller's data, which `accounts` then builds
-//! (ACCOUNTS-020, D137).
+//! (ACCOUNTS-020, ADR-0137).
 
 use platform::{authn::Principal, rate_limit::RateLimits, types::Client};
 

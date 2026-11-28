@@ -107,7 +107,7 @@ impl Provider for GitHub {
         Box::pin(read(outbound, token))
     }
 
-    /// Deletes the token, which never lapses (D139).
+    /// Deletes the token, which never lapses (ADR-0139).
     fn discard<'a>(
         &'a self,
         outbound: &'a Configured,
@@ -154,7 +154,7 @@ fn api(request: Request, token: &Secret<String>) -> Request {
 
 /// The identity of the user whose token `token` is: their ID, which GitHub never reassigns,
 /// their name, or their login without one, and their primary address, when the token may read
-/// their addresses. GitHub proves no address (AUTH-075, D140).
+/// their addresses. GitHub proves no address (AUTH-075, ADR-0140).
 // part: files
 /// Their picture is the `avatar_url` of `GET /user`.
 // end part: files
@@ -206,7 +206,7 @@ fn readable<T: serde::de::DeserializeOwned>(
 }
 
 /// Deletes `token` through GitHub's endpoint that deletes one token and keeps the user's grant,
-/// since GitHub's tokens don't lapse, so no token outlives the request (AUTH-079, D139), or says
+/// since GitHub's tokens don't lapse, so no token outlives the request (AUTH-079, ADR-0139), or says
 /// why it couldn't.
 async fn delete(
     outbound: &Configured,

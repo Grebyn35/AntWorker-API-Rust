@@ -43,7 +43,7 @@ services:
   # The tests' Postgres (TEST-05), on port 5433: a server of the tests' own, of the same image,
   # whose data is in memory. Each test clones a database and drops it, and each drop has the
   # server write every page that changed since the drop before, which a server that keeps its
-  # data on disk writes there (D163). The data is gone when the container stops, and the first
+  # data on disk writes there (ADR-0163). The data is gone when the container stops, and the first
   # test of the next run makes the roles and the template again. It holds 2 gibibytes at most,
   # and a test waits to create its database while too many wait to be dropped (OPS-21).
   postgres-tests:
@@ -136,7 +136,7 @@ services:
       retries: 30
   # end part: files
 
-  # The observability stack, in the same topology as in production (D19), from the services that
+  # The observability stack, in the same topology as in production (ADR-0019), from the services that
   # deploy/observability/compose.yaml defines for both: docs/operations/observability.md describes
   # it. Here each service publishes its port, and Grafana opens without signing in.
   collector:

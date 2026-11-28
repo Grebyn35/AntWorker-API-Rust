@@ -1,4 +1,4 @@
-//! Second factors (D134): reading a user's, setting up an authenticator app and confirming the
+//! Second factors (ADR-0134): reading a user's, setting up an authenticator app and confirming the
 //! setup, new recovery codes and removing the app; in `completion.rs`, a sign-in's challenge and
 //! its completion with a code; in `checks.rs`, the check of a code, which a completion, a
 //! re-authentication, a change of the password and a reset go through; and in `removal.rs`, the

@@ -16,7 +16,7 @@ CREATE TABLE provider_identities (
 
 REVOKE UPDATE ON provider_identities FROM app;
 
--- The provider's ID for the user identifies them at the provider (D31).
+-- The provider's ID for the user identifies them at the provider (ADR-0031).
 COMMENT ON COLUMN provider_identities.subject IS 'personal_data';
 
 -- The provider whose sign-in started a session, or null for a password (AUTH-016, AUTH-073), and

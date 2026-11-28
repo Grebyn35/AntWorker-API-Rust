@@ -1,4 +1,4 @@
-//! Recording entries inside the unit of work of the change they record (D1, D6), the
+//! Recording entries inside the unit of work of the change they record (ADR-0001, ADR-0006), the
 //! `SecurityEventSink` that records refused requests (AUDIT-004, the audit spec's "Recording a
 //! refusal"), and reading the logs (AUDIT-007, AUDIT-008).
 

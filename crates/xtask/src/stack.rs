@@ -21,7 +21,7 @@ pub const COLLECTOR: &str = "deploy/observability/collector/config.yaml";
 pub const MANAGED: &str = "deploy/observability/collector/managed.yaml";
 
 /// The configuration every collector of a deployment merges over `COLLECTOR`, before `MANAGED`,
-/// for the proxy's telemetry (D53).
+/// for the proxy's telemetry (ADR-0053).
 pub const PROXY: &str = "deploy/observability/collector/proxy.yaml";
 
 /// The store a query reads.

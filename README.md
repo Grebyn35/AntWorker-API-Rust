@@ -23,6 +23,7 @@ While `just dev` runs, http://127.0.0.1:8080/docs shows the API reference of the
 - [docs/architecture.md](docs/architecture.md): how the API is built.
 - [docs/standards/](docs/standards/README.md): the rules every change follows.
 - [docs/spec/](docs/spec/README.md): what each module guarantees.
+- [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
 - [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md): starting a product from the template, under a name of its own.
   It says how the product chooses the parts of the template that it keeps, too. <!-- part: removal -->
 - [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md): adding a module with `just new-module`, and adding a route to one.

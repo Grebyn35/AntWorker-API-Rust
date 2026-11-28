@@ -1,5 +1,5 @@
 //! The reference deployment with its observability, the self-hosted stack or a managed backend
-//! (D42), on a server of the tests' own.
+//! (ADR-0042), on a server of the tests' own.
 
 use std::{
     collections::{BTreeMap, BTreeSet},

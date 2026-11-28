@@ -1,4 +1,4 @@
-//! The sample item's domain types (D25), and what its routes answer.
+//! The sample item's domain types (ADR-0025), and what its routes answer.
 
 use platform::types::{Invalid, Timestamp, Version, WorkspaceId, one_line};
 use serde::{Deserialize, Serialize};
@@ -96,7 +96,7 @@ pub(crate) struct Current {
     pub(crate) version: Version,
 }
 
-/// A sample item of a workspace whose only member is the user, as their export holds it (D40).
+/// A sample item of a workspace whose only member is the user, as their export holds it (ADR-0040).
 #[derive(Debug, Serialize)]
 pub(super) struct ExportedSampleItem {
     pub(super) id: uuid::Uuid,

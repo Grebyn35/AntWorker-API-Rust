@@ -374,7 +374,6 @@ fn parsed(path: &str, lines: &[(usize, &str)]) -> Result<syn::File, Finding> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::citations::TRACKER;
     use super::*;
 
     /// A marker of `part` in Rust, which the source of these tests builds rather than holds, so
@@ -454,33 +453,6 @@ mod tests {
             .map(|finding| (finding.path.as_str(), finding.line))
             .collect();
         assert_eq!(places, [("src/a.rs", 5)], "{:?}", outcome.findings);
-    }
-
-    #[test]
-    fn arch_07_a_kept_line_that_cites_a_decision_the_removal_deletes_fails() {
-        let marker = format!("<!-- {} offers -->", "part:");
-        let tracker = format!(
-            "| ID | Decision | Status |\n|---|---|---|\n| D1 | Kept | accepted |\n\
-             | D2 | Removed | accepted {marker} |\n"
-        );
-        let doc =
-            format!("As D2 says.\nAs D1 says.\nD2 again. {marker}\nD20 and XD2 are others.\n");
-        let list = list();
-        let repo = Repo::of(&[
-            (LIST, &list),
-            (TRACKER, &tracker),
-            ("docs/a.md", &doc),
-            ("src/offers.rs", ""),
-        ]);
-
-        let outcome = check(&repo);
-
-        let places: Vec<(&str, usize)> = outcome
-            .findings
-            .iter()
-            .map(|finding| (finding.path.as_str(), finding.line))
-            .collect();
-        assert_eq!(places, [("docs/a.md", 1)], "{:?}", outcome.findings);
     }
 
     #[test]

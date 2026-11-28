@@ -1,4 +1,4 @@
-//! The personal data contract of `invitations` (D31). It exports the invitations of each
+//! The personal data contract of `invitations` (ADR-0031). It exports the invitations of each
 //! workspace whose only member is the user (the accounts spec's "What an export holds"). Its
 //! erasure changes nothing: an invitation that a deleted user sent is the workspace's, and stays,
 //! while its foreign key sets its `inviter_id` to null as the user's row goes, and an invitation

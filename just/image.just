@@ -9,7 +9,7 @@ image-packages repository:
 
 # Builds each image once for linux/amd64 and linux/arm64, with its software bill of materials
 # (SBOM) and provenance, into an OCI image layout (OPS-12, OPS-13): the API's into target/image,
-# and the reference deployment's Postgres into target/image-postgres (D44). Each image carries an
+# and the reference deployment's Postgres into target/image-postgres (ADR-0044). Each image carries an
 # identifier of the files it is built from as `build.inputs`: a deploy restarts Postgres only for
 # an image built from other files (OPS-14), and the end-to-end tests and the load test refuse an
 # API's image built from other files than the working tree's (OPS-20). With IMAGE_CACHE naming a directory,

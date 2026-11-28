@@ -1,5 +1,5 @@
-# The single-host reference deployment (D15, D20, D45): Caddy, the API in two colors, the bundled
-# Postgres with its backups (D44), and the telemetry path (D42).
+# The single-host reference deployment (ADR-0015, ADR-0020, ADR-0045): Caddy, the API in two colors, the bundled
+# Postgres with its backups (ADR-0044), and the telemetry path (ADR-0042).
 # It also runs the malware scanner. # part: files
 # deploy.sh runs it on its server, from the deployment's directory, with the settings in settings.env, which
 # settings.env.example lists, and the values it derives in state/deploy.env. Profiles choose the
@@ -257,7 +257,7 @@ services:
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       # The spans of the API's site go to the collector, whose name every telemetry path answers
       # to; without telemetry, Caddy exports nothing, and its problems still carry trace IDs
-      # (D53). Caddy exports its spans a second after they end, as the API does, for the
+      # (ADR-0053). Caddy exports its spans a second after they end, as the API does, for the
       # collector's tail sampling.
       OTEL_SERVICE_NAME: caddy
       OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=production
@@ -528,7 +528,7 @@ services:
     networks: [data]
     restart: unless-stopped
 
-  # The collector, which every telemetry path keeps (D42). It reads the backups' status files and
+  # The collector, which every telemetry path keeps (ADR-0042). It reads the backups' status files and
   # Caddy's log, with the proxy's configuration (observability/collector/proxy.yaml).
   # It also reads when the scanner's signatures last changed. # part: files
   collector:
@@ -554,7 +554,7 @@ services:
     networks: [telemetry, edge, stack]
     restart: unless-stopped
 
-  # The collector with a managed backend in place of the self-hosted stack (D42): the same
+  # The collector with a managed backend in place of the self-hosted stack (ADR-0042): the same
   # receivers and processors, exporting to the backend (observability/collector/managed.yaml).
   # It answers as `collector`, so the API's settings are the same.
   collector-managed:
@@ -631,7 +631,7 @@ services:
     networks: [stack]
     restart: unless-stopped
 
-  # Grafana, at its own address behind Caddy, where every viewer signs in (D42).
+  # Grafana, at its own address behind Caddy, where every viewer signs in (ADR-0042).
   grafana:
     extends: { file: observability/compose.yaml, service: grafana }
     logging: *logging

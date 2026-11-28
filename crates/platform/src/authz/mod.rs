@@ -1,6 +1,6 @@
 //! Authorization: the proof `Authorized<P>` that the caller is a member of the workspace in the
 //! path and holds permission `P`, which the `AccessPolicy` that `access` implements decides
-//! inside the request's unit of work (D2, PLATFORM-009), and the report of every refusal to the
+//! inside the request's unit of work (ADR-0002, PLATFORM-009), and the report of every refusal to the
 //! `SecurityEventSink` that `audit` implements (ACCESS-003, PLATFORM-010).
 
 mod memberships;
@@ -318,7 +318,7 @@ impl<P: Permission> Authorize<P> {
 }
 
 /// The proof that the caller is a member of a workspace and holds permission `P` there, built
-/// only by [`Authorize::open`] (D2). The operation runs in the unit of work it was proven in.
+/// only by [`Authorize::open`] (ADR-0002). The operation runs in the unit of work it was proven in.
 pub struct Authorized<P> {
     principal: Principal,
     workspace_id: WorkspaceId,

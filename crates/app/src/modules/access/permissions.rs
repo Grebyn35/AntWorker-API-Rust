@@ -1,4 +1,4 @@
-//! The permission matrix, and one type per permission that a route requires (D2, the access
+//! The permission matrix, and one type per permission that a route requires (ADR-0002, the access
 //! spec's "Roles and permissions"). Adding a permission is one type and one row.
 
 use platform::authz::Permission;
@@ -61,14 +61,14 @@ impl Permission for MembersRemove {
     const NAME: &'static str = "members.remove";
 }
 
-/// Reading the workspace's audit log, each entry whose permission one holds (D166).
+/// Reading the workspace's audit log, each entry whose permission one holds (ADR-0166).
 pub(crate) struct AuditRead;
 
 impl Permission for AuditRead {
     const NAME: &'static str = "audit.read";
 }
 
-/// Reading the IP address and user agent of each entry of the workspace's audit log (D166).
+/// Reading the IP address and user agent of each entry of the workspace's audit log (ADR-0166).
 pub(crate) struct AuditReadClients;
 
 impl Permission for AuditReadClients {
