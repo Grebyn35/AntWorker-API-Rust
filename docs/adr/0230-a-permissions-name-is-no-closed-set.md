@@ -14,7 +14,7 @@ A permission's name is no closed set of the contract, and no schema lists the na
 
 - A fork adds modules with permissions of their own within `/v1`.
 - Every client has to pass over a permission's name that it doesn't know.
-- The document lists no names, so the breaking-change diff reads a permission's name only in an operation's `x-permission` (ADR-0211).
+- No schema of the document lists the names, so the breaking-change diff reads a permission's name only in an operation's `x-permission` (ADR-0211).
 
 ## Status
 

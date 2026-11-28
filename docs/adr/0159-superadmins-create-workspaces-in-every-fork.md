@@ -11,7 +11,7 @@ Two others lost too: a transfer to a user who is no member, which would make the
 
 ## Decision
 
-- A superadmin's creation of a workspace, `POST /v1/superadmin/workspaces`, belongs to `superadmins` in every fork that keeps the part, and makes the caller the workspace's owner (WORKSPACES-031).
+- A superadmin's creation of a workspace, `POST /v1/superadmin/workspaces`, belongs to the `superadmins` part in every fork that keeps it, and makes the caller the workspace's owner (WORKSPACES-031).
 - A superadmin hands over only a workspace that its next owner has joined, through the ordinary transfer (WORKSPACES-015). In a fork where nobody joins a workspace, one that a superadmin creates stays the superadmin's own, as any workspace there stays its creator's (architecture, "Workspace shapes").
 - What the part gives such a fork is seeing and deleting workspaces.
 

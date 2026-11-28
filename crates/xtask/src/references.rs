@@ -21,10 +21,9 @@ const INVENTORY: &str = "docs/inventory/";
 const WORKSPACE: [&str; 2] = [INVENTORY, "docs/MIGRATION.md"];
 
 /// The places besides the workspace that may point into the inventory (DOC-13).
-const INVENTORY_POINTERS: [&str; 4] = [
+const INVENTORY_POINTERS: [&str; 3] = [
     "CLAUDE.md",
     ".claude/skills/conformance-review/SKILL.md",
-    "docs/architecture.md",
     "docs/standards/docs.md",
 ];
 

@@ -8,7 +8,7 @@ Two alternatives lost. An export of every workspace the user belongs to would ha
 
 ## Decision
 
-An export's archive holds the content of each workspace whose only member is the user, the same workspaces that a deletion deletes, and of a workspace that has another member, only the user's membership in it (ACCOUNTS-024). Each module's contract finds those workspaces by the user's own memberships, and reads their content by their IDs (accounts spec, "Exporting").
+An export's archive holds the content of each workspace whose only member is the user, the same workspaces that a deletion deletes, and of a workspace that has another member, only the user's membership in it (ACCOUNTS-024). A contract whose module keeps content of workspaces finds those whose only member is the user through `access`, and reads their content by their IDs (accounts spec, "Exporting").
 
 ## Consequences
 

@@ -18,7 +18,7 @@ CPU-heavy work runs at most one at once per processor that the instance may use,
 
 - A burst of CPU-heavy work takes no more memory than one work per processor does, and costs no throughput, since more at once end no sooner.
 - A second module's CPU-heavy work shares the same turns, counted.
-- Sign-ins beyond what a replica hashes wait until they fill the concurrency limit, which then sheds requests of every route.
+- Sign-ins beyond what a replica hashes wait until they fill the concurrency limit, which then sheds requests of every route but the health probes (OPS-07).
 - Raising `API_CPUS` raises how many hashes a replica runs at once, and so the memory that a burst of sign-ins takes ([deploy.md](../operations/deploy.md#scaling)).
 
 ## Status

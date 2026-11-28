@@ -16,6 +16,7 @@ Two alternatives were set aside:
 - Each replica's hub loads each committed event once, and delivers it to the streams allowed to receive it (PLATFORM-027, SEC-19).
 - Every request that a route serves, but the health probes, has a timeout, and a concurrency limit sheds the excess with 503 and `Retry-After` (OPS-07). Each replica runs within the deployment's limits on CPU and memory (architecture §9).
 - An instance is ready while the database answers it and it isn't draining, and the proxy sends requests only to ready replicas. On shutdown, readiness turns off first, and the instance drains within the container's grace period (OPS-05, OPS-06).
+- No setting gives the runtime's worker threads: it has those that tokio gives it, and a subcommand refuses to start while `TOKIO_WORKER_THREADS` is set (PLATFORM-109).
 - `just load-test` measures what one replica serves, before each final release (OPS-16).
 - The template's deployment is the single-server one of architecture §9. No manifest for another platform ships with it: the image and its settings don't depend on a platform, and [deploy.md](../operations/deploy.md#on-another-platform) states what any platform must provide.
 

@@ -10,12 +10,12 @@ Nor could it send a batch of telemetry in gzip. <!-- part: client_telemetry -->
 
 ## Decision
 
-A listed origin's preflight allows the request headers that a route or the pipeline reads and that a browser doesn't set by itself, which the platform spec's Browsers paragraph names, and a listed origin may read the response headers that a route answers with, such as `Content-Location` and `Content-Range` (PLATFORM-058, [platform spec](../spec/platform.md#request-pipeline)). A listed origin is trusted with credentials already: it may send the API's cookies and read its responses (PLATFORM-058).
+A listed origin's preflight allows the request headers that a route or the pipeline reads and that a browser doesn't set by itself, which the platform spec's Browsers paragraph names, and a listed origin may read the response headers that the same paragraph names, those that a client reads, such as `Content-Location` and `Content-Range` (PLATFORM-058, [platform spec](../spec/platform.md#request-pipeline)). A listed origin is trusted with credentials already: it may send the API's cookies and read its responses (PLATFORM-058).
 
 ## Consequences
 
 - A web client of a listed origin can revalidate and resume a download, and send its trace context, as a client that sets its own headers can.
-- A header that a route or the pipeline comes to read, or a response header that a route comes to answer, is added to the lists, or a browser can't send or read it.
+- A header that a route or the pipeline comes to read, or a response header that a client comes to read, is added to the lists, or a browser can't send or read it.
 - An origin that isn't listed gets no CORS header, whatever the lists hold.
 
 ## Status

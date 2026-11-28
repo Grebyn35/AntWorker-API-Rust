@@ -8,7 +8,7 @@ Two alternatives lost. Bounding the wait by a count of heartbeats is a count of 
 
 ## Decision
 
-CODE-06 names the waits on the real time that it admits beside the clock's `sleep`: the watch of the tests' telemetry (TEST-06), and the waits of two end-to-end tests whose client reads a stream on a thread of the test, each at most a minute.
+Among the waits on the real time that CODE-06 admits beside the clock's `sleep` are the watch of the tests' telemetry (TEST-06), and the waits of two end-to-end tests whose client reads a stream on a thread of the test, each at most a minute.
 - The test of a deploy with an open stream waits at most a minute for each frame that it awaits, so an event that the deploy loses fails the test (REALTIME-004).
 - The test of the proxy's own line of a response that a replica ends short waits at most a minute for the stream's opening, then at most a minute for its client to end (OBS-04).
 

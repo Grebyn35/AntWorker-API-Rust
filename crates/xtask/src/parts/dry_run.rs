@@ -259,7 +259,7 @@ impl Removal<'_> {
 /// it deletes while kept code names its name, or keeps while only deleted lines named it, as
 /// [`imports`] reads them, for each kept path or line, other than those of
 /// the files the removal writes again, that holds a word of a part it removes, for each kept
-/// line that cites a decision, a behavior or a rule, or links to a file or a heading, that it
+/// line that cites a behavior, a rule or an ADR, or links to a file or a heading, that it
 /// deletes, for each kept line that names a Rust file of which it deletes every one, for each kept
 /// line that names a module's export that only lines it deletes give, and, where it keeps
 /// `removal`, for each run that the lines it kept of the list and of CI's `removable` job don't

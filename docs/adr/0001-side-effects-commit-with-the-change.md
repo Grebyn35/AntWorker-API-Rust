@@ -8,15 +8,15 @@ The alternative was to write audit entries in the transaction and to send events
 
 ## Decision
 
-A transactional outbox. Every operation that changes state runs in one unit of work, one database transaction, which writes its audit entries, its events and its jobs beside its change (DATA-22, ARCH-11). After the commit, a dispatcher delivers each job at least once, with retry and backoff, and every job's handler is idempotent (OPS-09). No transaction waits on another system: an external effect that follows a change is a job (DATA-21). The commit decides the response, as ADR-0036 records with the two kinds of work after it that ARCH-11 names.
+A transactional outbox. Every operation that changes state runs in one unit of work, one database transaction, which writes its audit entries, its events and its jobs beside its change (DATA-22, ARCH-11). After the commit, a dispatcher delivers each job at least once, with retry and backoff, and every job's handler is idempotent, but for an effect outside the API that a run can't take back, such as an email's delivery, whose repeat its spec states (OPS-09). No transaction waits on another system: an external effect that follows a change is a job (DATA-21). The commit decides the response, as ADR-0036 records with the two kinds of work after it that ARCH-11 names.
 An upload writes its object before the transaction that writes its row, and periodic jobs delete each object that no row names. <!-- part: files -->
 
 ## Consequences
 
 - An audit log, a stream of events and the email that a change sends agree with what committed.
-- A job may run twice, so a job's handler is written to repeat safely, and an effect that a run can't take back, such as an email, is one whose repeat its spec states.
+- A job may run twice, so a job's handler is written to repeat safely, or its spec says what a repeat causes.
 - What a change causes elsewhere happens after its commit, a moment later, never inside the request.
-- Postgres holds the outbox, the job queue and the event log, so no second store has to agree with it (OPS-08).
+- Postgres holds the audit entries, the job queue and the event log beside the changes they follow, so no second store has to agree with it (OPS-08).
 
 ## Status
 

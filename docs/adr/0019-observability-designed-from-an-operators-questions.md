@@ -11,7 +11,7 @@ The alternative was to start from the tools: run a collector and a dashboard too
 The stack is designed from the operator's questions, which [observability.md](../operations/observability.md#the-questions-it-answers) lists, each with the dashboard that answers it:
 
 - The API's metrics are declared once in code, with their names, units, descriptions and label names, but for those that its OpenTelemetry SDK counts itself, and the names of fields and labels come from one list, which takes OpenTelemetry's semantic conventions at a pinned version (OBS-05, OBS-11).
-- The metric catalog is generated from the declarations, and CI fails when a dashboard or an alert uses a metric that isn't declared, or when no dashboard or alert uses a declared one (OBS-12).
+- The metric catalog is generated from the declarations, and from `deploy/observability/metrics.yaml`, which lists the metrics that other parts of the stack produce and those that the SDK counts itself, and CI fails when a dashboard or an alert uses a metric that neither gives, or when no dashboard or alert uses a declared one (OBS-12).
 - Dashboards are files, read-only in Grafana. An overview links to one dashboard per area, and each panel's title is the question it answers (OBS-13).
 - Alerts fire on symptoms, as burn rates against the service-level objectives, and on the causes that OBS-14 lists, and each has a runbook section and a test (OBS-14).
 - Development and the reference deployment's self-hosted stack run the same services, configured once under `deploy/observability/`: the API exports its spans, logs and metrics to the OpenTelemetry Collector, which feeds Prometheus, Loki and Tempo, with Grafana and Alertmanager on top.

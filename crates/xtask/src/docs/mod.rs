@@ -48,8 +48,9 @@ const CHANGELOG: &str = "CHANGELOG.md";
 /// comment holds (DOC-01).
 const DOCUMENT: &str = "openapi.json";
 
-/// Runs the check, with `released` as the ADRs that the newest final release holds: the files
-/// that `adrs::frozen` returns are read by the check of the ADRs alone.
+/// Runs the check, with `released` as the ADRs that the newest final release holds: in the files
+/// that `adrs::frozen` returns, only the check of the ADRs finds anything, while the catalog
+/// reads each one's first line for its ID, and a link into one resolves against its headings.
 pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&adrs::Released>) -> Outcome {
     let mut findings = catalog.findings().to_vec();
     findings.extend(adrs::check(repo, catalog, released));
@@ -249,7 +250,8 @@ fn join(directory: &str, relative: &str) -> Option<String> {
 /// Every rule, behavior or ADR ID cited outside the inventory, the query cache in `.sqlx/`, which
 /// sqlx-cli writes from the queries of the code, where the check reads them, and `Cargo.lock`,
 /// which Cargo writes, and outside a check's own tests (`text::citing_lines`), exists (DOC-12).
-/// A token whose prefix no rule or module uses, such as `SHA-256`, isn't an ID.
+/// A token whose prefix no rule or module uses, such as `SHA-256`, isn't an ID. On those lines,
+/// no decision is cited in the inventory's form, as `text::decision_citations` reads it (DOC-13).
 fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
     let mut findings = Vec::new();
     let cited = repo.files().filter(|file| {
@@ -275,8 +277,8 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                     &file.path,
                     index + 1,
                     format!(
-                        "{decision} names a decision by a number that no record has: cite its \
-                         ADR, `ADR-` and four digits (DOC-12)"
+                        "{decision} cites a decision in the inventory's form: cite its ADR, \
+                         `ADR-` and four digits (DOC-13)"
                     ),
                 ));
             }
@@ -607,11 +609,11 @@ mod tests {
     }
 
     #[test]
-    fn doc_12_a_decision_cited_by_d_and_its_number_is_reported() {
+    fn doc_13_a_decision_cited_in_the_inventory_s_form_is_reported() {
         let refused = |decision: &str| {
             format!(
-                "{decision} names a decision by a number that no record has: cite its ADR, \
-                 `ADR-` and four digits (DOC-12)"
+                "{decision} cites a decision in the inventory's form: cite its ADR, `ADR-` and \
+                 four digits (DOC-13)"
             )
         };
         let source = "/// As D4 says, and D12 (D3x, XD2 and D are none).\nfn f() {}\n\n\

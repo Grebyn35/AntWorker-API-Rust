@@ -9,7 +9,7 @@ The alternative was documentation that grows as it is needed, with notes on what
 ## Decision
 
 - The documents form a closed set, each with one job (DOC-05), in which each kind of fact has one home, and every other mention points to it (DOC-07).
-- Documents and comments describe the system as it is, and only this codebase. History lives in commit messages, the ADRs and `CHANGELOG.md` (DOC-01, DOC-10, DOC-11, DOC-13).
+- Documents and comments describe the system as it is, and only this codebase, but for the workspace of the migration that builds the template, which goes once it ends. History lives in commit messages, the ADRs and `CHANGELOG.md` (DOC-01, DOC-10, DOC-11, DOC-13).
 - A doc comment states its item's contract, an inline comment says only what the code can't show, and no comment argues for the code or holds a to-do marker (DOC-02, DOC-03, DOC-04).
 - Documents are written for a developer new to the codebase, keep their formats, bound their sentences, and resolve their links and IDs (DOC-06, DOC-08, DOC-12, DOC-15), and `check-docs` checks what these rules' Check lines give it.
 - `CLAUDE.md` holds the working rules for Claude Code. A conformance review runs through the agent and the skill that `.claude/` holds, which follow the procedure of the standards' [Reviews](../standards/README.md#reviews).

@@ -3,7 +3,7 @@
 ## Context
 
 The reference deployment's server holds the key pair of each bucket it writes to, such as the backups' bucket. Under ADR-0102's rule, a bucket kept no deleted or replaced version for more than a day, so whoever held the server, or one bucket's key pair, could delete the data and each copy of it.
-The files bucket's key pair is on the server too, beside the files' bytes. <!-- part: files -->
+The files bucket's key pair is on the server too, beside the backups' bucket's. <!-- part: files -->
 
 The alternatives were:
 
@@ -15,7 +15,7 @@ The backups' bucket alone was an alternative too, which leaves the files' bytes 
 
 ## Decision
 
-Each bucket of the reference deployment keeps what is deleted or replaced in it for the days that `BUCKETS_KEEP_DELETED_DAYS` gives, 7 unless it says otherwise, where the key pair on the server can't remove it: its versioning is on, a lifecycle rule expires each noncurrent version that many days after it became one, and the key pair may neither delete a version nor write the versioning or the lifecycle (OPS-22).
+Each bucket of the reference deployment keeps what is deleted or replaced in it for the days that `BUCKETS_KEEP_DELETED_DAYS` gives, 7 unless it says otherwise, where the key pair on the server can't remove it: its versioning is on, a lifecycle rule expires each noncurrent version, the one that a deletion or a new write of its object leaves behind, that many days after it became one, and the key pair may neither delete a version nor write the versioning or the lifecycle (OPS-22).
 
 - `just server-check` tries it rather than read the key pair's permissions, which each provider names its own way: it writes an object, deletes it by name, asks for the deletion of the version that the bucket kept, and reads that version again ([Checking a server](../operations/deploy.md#checking-a-server)).
 - A restore reads the backups as their bucket held them at a time (ADR-0203).
@@ -30,7 +30,7 @@ This supersedes ADR-0102.
 - What a key pair on the server deletes or replaces stays in its bucket for those days, so a restore reaches back to what the bucket held before.
 - The buckets store what was deleted in those days too, about a fifth more of the backups at 7 days beside the default retention.
 - What a user erased stays in a bucket that many days longer.
-- `just server-check` writes to each bucket, since it tries the deletion itself.
+- With the setting above 0, `just server-check` writes to each bucket, since it tries the deletion itself.
 - A provider that can't keep a version from a key pair gets the weaker rule of ADR-0102.
 
 ## Status

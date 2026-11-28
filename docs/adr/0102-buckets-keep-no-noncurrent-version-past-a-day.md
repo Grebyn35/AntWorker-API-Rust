@@ -16,7 +16,7 @@ The rule holds the files' bucket as it holds the backups'. <!-- part: files -->
 
 - What is deleted in a bucket leaves it within days, whatever its provider's default.
 - `just server-check` reads each bucket with the key pair that the server holds for it, so it also fails on a key pair that can't read its bucket.
-- Nothing keeps the backups from whoever holds the server's key pairs, which ADR-0202 then changed.
+- Nothing keeps the backups from whoever holds the server's key pairs.
 
 ## Status
 

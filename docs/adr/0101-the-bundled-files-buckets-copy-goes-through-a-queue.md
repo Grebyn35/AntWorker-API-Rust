@@ -19,7 +19,7 @@ The alternatives were:
 
 - Every upload writes its bytes twice on the server, and the copier runs beside the bucket.
 - The copy's provider holds only encrypted bytes, under the keys that the API gave them, so the API deletes from the copy by key.
-- The passphrase of the copy's encryption is one more secret of the deployment, and a deploy recreates the copier once it changes (ADR-0103).
+- The passphrase of the copy's encryption is one more secret of the deployment.
 
 ## Status
 

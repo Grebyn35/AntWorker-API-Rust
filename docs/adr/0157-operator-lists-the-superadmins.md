@@ -4,7 +4,7 @@
 
 An operator makes an account a superadmin, and ends its being one, through `just` on the deployment's server, never through the API (ADR-0062). Superadmins hold the deployment's widest access, so an operator needs to know who they are. Without a way to list them, the only one would be a query of the database.
 
-The alternative was to leave it to that query. Nothing else asks an operator to query the database, so who holds the deployment's widest access could be checked only by someone who writes SQL.
+The alternative was to leave it to that query. Then who holds the deployment's widest access could be checked only by someone who writes SQL.
 
 ## Decision
 

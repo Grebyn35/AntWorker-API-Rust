@@ -8,7 +8,7 @@ The alternatives were:
 
 - leaving what the bucket holds as it is, which stops the archiving wherever the timelines' numbers meet;
 - deleting it only where the numbers meet, which gives the restore two paths, and leaves the records of two histories in one bucket to agree;
-- deleting it once the replay has ended, when Postgres may have archived its timeline's history file into the stanza that goes.
+- deleting it once the replay has ended, when Postgres may have archived its timeline's history file into the stanza that goes, pgBackRest's record of the database with its backups and its log in the bucket.
 
 ## Decision
 

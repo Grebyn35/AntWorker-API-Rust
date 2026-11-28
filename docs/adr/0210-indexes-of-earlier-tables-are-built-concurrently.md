@@ -21,7 +21,7 @@ An index of a table that another migration created is built so, in a migration o
 - An index added to a table that holds data keeps none of its writes waiting while two releases serve.
 - A failed build is the one failed migration that leaves something behind: an index that no query uses, until the next run of `migrate` drops it.
 - An index of an earlier table takes a migration of its own, so a change that adds several adds as many migrations.
-- No other statement runs outside a transaction, not even `DROP INDEX CONCURRENTLY`: another form needs a change of `migrate`.
+- No other form of migration runs outside a transaction, not even one that holds `DROP INDEX CONCURRENTLY`, which `migrate` itself runs so for an index that isn't valid: another form needs a change of `migrate`.
 
 ## Status
 

@@ -43,7 +43,7 @@ A product of any shape may also keep any of these, which [ARCH-07](../standards/
 - `google` <!-- part: google -->
 - `openid_connect` <!-- part: openid_connect -->
 
-The task removes every other part, as `just remove` does, then the part that makes the others removable, which ARCH-07 describes too: `crates/xtask/parts.yaml`, the tooling that reads it, its checks, and the lines that the rule gives it, this section among them. Then it takes the markers out of every file it keeps, so the product's code names the parts it kept as it names anything else, and its CI removes nothing. `just/fork.just` says what each task does. Run `just ci`, then commit.
+The task removes every other part, as `just remove` does, then the part that makes the others removable, which ARCH-07 describes too: `crates/xtask/parts.yaml`, the tooling that reads it, its checks, the ADRs of the decisions that only it needs, and the lines that the rule gives it, this section among them. Then it takes the markers out of every file it keeps, so the product's code names the parts it kept as it names anything else, and its CI removes nothing. `just/fork.just` says what each task does. Run `just ci`, then commit.
 
 Until then, `just remove <part>...` removes parts and keeps what makes the others removable.
 

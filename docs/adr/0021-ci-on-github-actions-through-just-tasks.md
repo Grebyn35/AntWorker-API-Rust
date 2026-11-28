@@ -11,7 +11,8 @@ Two alternatives were set aside:
 
 ## Decision
 
-- Every CI step that builds, checks, publishes or releases runs a `just` task, and the workflows only orchestrate: `ci.yml` for pull requests and `main`, and `scheduled.yml` for scheduled jobs (OPS-10). `just ci` runs CI's checks on a developer's machine, as [ci.md](../operations/ci.md#the-pipeline) lists them.
+- Every CI step that builds, checks, publishes or releases runs a `just` task, and the workflows only orchestrate: `ci.yml` for pull requests and `main`, and `scheduled.yml` for scheduled jobs (OPS-10). `just ci` runs CI's checks on a developer's machine, but the smoke test of a new clone, as [ci.md](../operations/ci.md#the-pipeline) says.
+- The recipes of the justfile that run on Linux and macOS, and the deployment's shell scripts, pass shellcheck (CODE-07).
 - Each run builds each image once, for both platforms, with its software bill of materials (SBOM) and its provenance. Every later step scans, boots, tests and publishes those digests, and a release tags and signs them, so nothing is rebuilt (OPS-12).
 - The toolchain, the actions, the images, the tools that the tasks use and the runner are pinned, as CODE-01 and OPS-11 say. Dependabot proposes updates to the pins it reads (OPS-11).
 - A RustSec advisory against a dependency, and a vulnerability of the image that has a fix and is rated high or critical, fail CI (SEC-15).

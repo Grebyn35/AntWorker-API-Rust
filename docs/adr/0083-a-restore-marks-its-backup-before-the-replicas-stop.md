@@ -8,7 +8,7 @@ The alternative was to keep the mark after the replicas stop, and to start them 
 
 ## Decision
 
-After pgBackRest's first check, a restore stops the backups, so that no `expire` runs, and marks the full backup it starts from, and only then stops the replicas. A restore whose mark fails refuses before the replicas stop, whatever its options, and starts again the backups that it stopped only when Postgres runs the database it found (OPS-15, [backups.md](../operations/backups.md#restoring)).
+After pgBackRest's first check, a restore stops the backups, so that no `expire` runs, and marks the full backup it starts from, and only then stops the replicas. A restore whose mark fails refuses before the replicas stop, whatever its options, and starts again the backups that it stopped only when Postgres runs the database it found (OPS-15, [backups.md](../operations/backups.md#restoring)). A restore from the backups as their bucket held them at a time marks none (ADR-0203).
 
 ## Consequences
 

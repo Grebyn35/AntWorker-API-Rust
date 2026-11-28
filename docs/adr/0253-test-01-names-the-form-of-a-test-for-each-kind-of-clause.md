@@ -8,7 +8,7 @@ The alternative was to leave the forms to each reviewer's reading.
 
 ## Decision
 
-TEST-01 says what asserting a clause is: a test that holds the case, reads its outcome and fails on another outcome. Its `review` item gives the form for eight kinds of clause, and the list is closed: a review asks no other form of a test. Beside a number's test at its bound and a named field's test of its value, the six are:
+TEST-01 says what asserting a clause is: a test that holds the case, reads its outcome and fails on another outcome. Its `review` item gives the form for eight kinds of clause, and the list is closed: a review asks no other form of a test. Beside a number's test at the number and one just past it, or one that moves the clock by it, and a named field's test of its value, the six are:
 - a clause about every one of a kind, by a test that holds two;
 - one limited to one owner, by a test that holds another owner's;
 - an order, or which of two sources is read, by a test in which the other would show;

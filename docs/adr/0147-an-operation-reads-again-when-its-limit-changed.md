@@ -2,7 +2,7 @@
 
 ## Context
 
-Which rate limit counts a request may depend on what its operation reads. A sign-in through a provider counts as a registration only when no account's provider identity holds its subject: a linked account's sign-in counts in no bucket of registrations, and a registration that sends its address a code counts in that address's bucket. The sign-in reads which account holds the subject without a lock, so once it holds the user's turn, the account it read may be gone, or hold the subject no more, and the sign-in registers after all. ARCH-11 has one unit of work for each operation, but for one read before it, in a short transaction that writes nothing, of what decides which rate limit counts the request.
+Which rate limit counts a request may depend on what its operation reads. A sign-in through a provider counts as a registration only when no account's provider identity holds its subject: a linked account's sign-in counts in no bucket of registrations, and a registration that sends its address a code counts in that address's bucket. The sign-in reads which account holds the subject without a lock, so once it holds the user's turn, the account it read may be gone, or hold the subject no more, and the sign-in registers after all. ARCH-11 has one unit of work for each operation, and among the reads that it allows before one, in a short transaction that writes nothing, is one of what decides which rate limit counts the request.
 
 The alternatives lost:
 

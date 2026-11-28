@@ -1,6 +1,6 @@
 # Adding a module
 
-How to add a module that holds a product's data, how to add a route to a module, new or old, how to add a provider that users sign in through, and how to add a subcommand that an operator runs. It names where each piece goes and which rules it follows; the rules themselves are in [the standards](../standards/README.md), and how the parts fit together in [architecture.md](../architecture.md). An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as ARCH-06, a behavior of a [spec](../spec/README.md), such as PLATFORM-005, or a decision, such as ADR-0125, whose records [architecture.md](../architecture.md) says where to find. The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
+How to add a module that holds a product's data, how to add a route to a module, new or old, how to add a provider that users sign in through, and how to add a subcommand that an operator runs. It names where each piece goes and which rules it follows; the rules themselves are in [the standards](../standards/README.md), and how the parts fit together in [architecture.md](../architecture.md). An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as ARCH-06, a behavior of a [spec](../spec/README.md), such as PLATFORM-005, or an architecture decision record (ADR), such as ADR-0125, in [`docs/adr/`](../adr/). The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
 
 ## Module or route
 

@@ -408,6 +408,8 @@ impl EmailAddress {
     }
 }
 
+/// The schema gives no `format`, since `format: email` refuses some addresses that the conversion
+/// takes (ACCOUNTS-002, ADR-0235).
 impl PartialSchema for EmailAddress {
     fn schema() -> RefOr<Schema> {
         ObjectBuilder::new()

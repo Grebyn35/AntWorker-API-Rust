@@ -8,7 +8,7 @@ The alternative was to let any session request an export.
 
 ## Decision
 
-Requesting an export needs the session to have proved who its user is within the last 5 minutes, the proof of ADR-0123; without it, the request answers 403 `request.reauthentication_required`, changes nothing and counts in no bucket (ACCOUNTS-020, ACCOUNTS-021).
+Requesting an export needs the session to have proved who its user is within the last 5 minutes, the proof of ADR-0123; without it, the request answers 403 `request.reauthentication_required`, changes nothing, and doesn't count in the user's bucket of exports (ACCOUNTS-020, ACCOUNTS-021).
 
 ## Consequences
 

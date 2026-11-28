@@ -8,7 +8,7 @@ For deletion, the alternative was a soft delete: a flag or a `deleted_at` column
 
 ## Decision
 
-- IDs are UUIDv7, from the column default `uuidv7()`, and the application's code creates no row's ID (DATA-02, DATA-08).
+- IDs are UUIDv7, from the database's `uuidv7()`: the column default, or, for a row whose secret is encrypted bound to its ID, a statement just before the insert. The application's code creates no row's ID (DATA-02, DATA-08).
 - Stored timestamps, and expiry checks, come from the database's clock (DATA-03).
 - SQL is checked at compile time, through sqlx's macros and a committed offline cache of the queries, but in the few places that DATA-14 allows, and a repository's function takes its operation's unit of work, never a pool or a connection (DATA-15).
 - A resource that a client edits carries an `ETag` of its version, and an update with a stale `If-Match` fails with 412, while one without `If-Match` applies as sent (API-13, DATA-18).

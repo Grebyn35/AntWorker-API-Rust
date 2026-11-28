@@ -17,8 +17,8 @@ An operator makes a user a superadmin, so the seed plays the operator for that s
 
 ## Consequences
 
-- Every row the seed makes has passed a client's checks, and the seed holds no knowledge of a module's tables that a change to them could leave behind.
-- The seed's steps are requests, so they change with the routes they send, as a client's requests do.
+- Every row that the seed's requests make has passed a client's checks, and the seed holds no knowledge of a module's tables that a change to them could leave behind.
+- The seed's steps are requests, but for what only an operator does, so they change with the routes they send, as a client's requests do.
 - With email on, the seed runs, beside its requests, the jobs that its registrations enqueued, and reads the emails they send to an inbox of its own, as a client would through the deployment's jobs and its mailbox.
 
 ## Status

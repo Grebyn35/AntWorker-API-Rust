@@ -97,10 +97,10 @@ Each behavior in `docs/spec/<module>.md` has an ID (for example `WORKSPACES-005`
 - Why: the spec, the tests and review findings all refer to the same IDs.
 - Check: `ci: check-test-map`.
 
-### DOC-10 ADRs are immutable once a release holds them
+### DOC-10 ADRs are immutable once a final release holds them
 An architecture decision record (ADR) records one decision between valid designs: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. Its status reads `Accepted.`, or, once a later ADR replaces it, `Superseded by ADR-NNNN.`, with that ADR's number. Once a final release holds an ADR, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since, and a bound on its words may have changed. Until a final release holds it, an ADR is corrected as any document is.
-- Why: the decision record stays a true record of what was decided and why. A record that no release holds is one that no fork took, so its correction rewrites no history that a reader has.
-- Check: `ci: check-docs` (the format, and what the newest final release holds, as the doc of [`adrs.rs`](../../crates/xtask/src/docs/adrs.rs) says), plus `review` (what each section holds).
+- Why: the decision record stays a true record of what was decided and why. A final release is a version that a fork ports from (DOC-11), so its records stay as it holds them, while a record that no final release holds is still corrected as it is reviewed.
+- Check: `ci: check-docs` (the format, and what the newest final release holds, as the doc of [`adrs.rs`](../../crates/xtask/src/docs/adrs.rs) says), plus `review` (what each section holds, and that a new ADR takes the next number).
 
 ### DOC-11 The changelog serves forks
 `CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. What a prerelease holds stays under the changelog's `Unreleased` until the final release of its number. `just release`, and the run that releases, refuse a final release whose section, upgrade notes or capacity (OPS-16) the changelog lacks; the doc comment of `lacks` in [`notes.rs`](../../crates/xtask/src/release/notes.rs) says what they read of it.
@@ -116,7 +116,7 @@ Every link in the docs, and in a Rust file's doc comments, resolves, to one head
 
 ### DOC-13 Docs describe only this codebase
 Documents and comments describe only this codebase. The one exception is the migration workspace:
-- `docs/inventory/` describes the old codebase, quotes it, and numbers its entries with IDs of its own, so `check-docs` reads neither its IDs nor its markers (DOC-01, DOC-04, DOC-12).
+- `docs/inventory/` describes the old codebase, quotes it, and numbers its entries with IDs of its own, so `check-docs` reads neither its IDs nor its markers (DOC-01, DOC-04, DOC-12). It cites a decision by `D` and a number, which no other document or comment does: they cite its ADR (DOC-10).
 - `docs/MIGRATION.md`, the tracker, records the migration (DOC-14).
 - Neither is held to the bounds on a document's words (DOC-15).
 - `CLAUDE.md` may point to the inventory, so a session can look up old behavior.
@@ -125,7 +125,7 @@ Documents and comments describe only this codebase. The one exception is the mig
 
 When the migration completes, the workspace is deleted, and these exceptions with it.
 - Why: a fork's developers never saw any other codebase, so references to one mean nothing to them.
-- Check: `ci: check-docs` (known names of other codebases, in any file but the migration workspace, and the phrases that name one and a path into the inventory, in any file but the places above, each outside a Rust file's code, which names what a check checks), plus `review`.
+- Check: `ci: check-docs` (known names of other codebases, in any file but the migration workspace, and the phrases that name one and a path into the inventory, in any file but the places above, each outside a Rust file's code, which names what a check checks; and, outside the inventory, a `D` and the digits after it, with no ASCII letter, digit or `_` on either side, on each line where it reads IDs, as DOC-12 says), plus `review`.
 
 ### DOC-14 The tracker holds status, not content
 While the migration runs, `docs/MIGRATION.md` records its progress, which DOC-01 otherwise forbids. It holds status and pointers. Every other fact lives in its home (DOC-07). Its sections, in this order:

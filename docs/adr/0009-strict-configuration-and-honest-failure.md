@@ -11,7 +11,7 @@ The alternative was a default for every setting, so that an instance starts with
 - Configuration is loaded once at startup into typed values: values are trimmed, an empty value counts as unset, numbers are range-checked, a value of a closed set has one spelling, and a required setting, `ENVIRONMENT` among them, has no default (OPS-01).
 - A setting exists only if two deployments would set it differently; any other value is a constant in code, and each setting that a deployment sets is documented, the API's in `.env.example` (OPS-02).
 - A failure that ends a subcommand, at startup or in its work, is reported in one format, with the message `startup failed`, and the process exits with code 1, without a panic (OPS-03).
-- A route whose feature is turned off answers 503 `request.feature_disabled`, and the capabilities endpoint lists the features that are on (OPS-04, SYSTEM-001).
+- A route whose feature is turned off answers 503 `request.feature_disabled`, and the capabilities endpoint gives a boolean for each feature that a deployment can turn off, `true` while it is on (OPS-04, SYSTEM-001).
 - Liveness means the process runs, and readiness that the database answers the listener and the instance isn't draining (OPS-05).
 
 ## Consequences

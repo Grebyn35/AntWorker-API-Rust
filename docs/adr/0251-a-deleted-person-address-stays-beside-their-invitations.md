@@ -16,7 +16,7 @@ After a person's account is deleted, their email address stays in what an invita
 ## Consequences
 
 - A deletion doesn't search other users' jobs, records or exports for the address.
-- Each place where the address stays keeps it for a bounded time, a dead letter's retention the longest (PLATFORM-014).
+- Each place where the address stays keeps it for a bounded time, a dead letter for its retention (PLATFORM-014).
 - An invitation's email that a job holds may still be sent to the address after the deletion.
 
 ## Status

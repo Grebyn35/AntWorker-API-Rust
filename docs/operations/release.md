@@ -1,6 +1,6 @@
 # Releases
 
-A release is a version of the API that you have decided is ready to deploy. This document says what a release is, when to make one, how `just release` makes it, and what to do when it fails. It then describes the images a release ships, and how anyone can verify them. [ci.md](ci.md) describes the pipeline. An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-12, a behavior of a [spec](../spec/README.md), such as PLATFORM-063, or a decision, such as ADR-0044, whose records [architecture.md](../architecture.md) says where to find. The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
+A release is a version of the API that you have decided is ready to deploy. This document says what a release is, when to make one, how `just release` makes it, and what to do when it fails. It then describes the images a release ships, and how anyone can verify them. [ci.md](ci.md) describes the pipeline. An ID in parentheses names what a sentence follows: a rule of the [standards](../standards/README.md), such as OPS-12, a behavior of a [spec](../spec/README.md), such as PLATFORM-063, or an architecture decision record (ADR), such as ADR-0044, in [`docs/adr/`](../adr/). The [glossary](../architecture.md#11-glossary) defines the terms these documents share.
 
 ## What a release is
 

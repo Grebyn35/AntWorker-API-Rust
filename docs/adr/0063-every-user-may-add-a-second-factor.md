@@ -2,7 +2,7 @@
 
 ## Context
 
-The security bar was Level 2 of the Application Security Verification Standard (ASVS) of the Open Worldwide Application Security Project (OWASP), with no version named (ADR-0026). Version 5.0.0 makes requirement 6.3.3 a requirement of Level 2: every user signs in with more than one factor, and an application that relaxes it documents its rationale and a comprehensive set of mitigating controls. Nothing in the plan built a second factor.
+The security bar was Level 2 of the Application Security Verification Standard (ASVS) of the Open Worldwide Application Security Project (OWASP), with no version named. Version 5.0.0 makes requirement 6.3.3 a requirement of Level 2: every user signs in with more than one factor, and an application that relaxes it documents its rationale and a comprehensive set of mitigating controls. Nothing in the plan built a second factor.
 
 The alternative was to require one of every user. It would keep a product's users from signing in until they set one up, which most products don't ask of them, so most forks would remove a requirement that the template had set: the wrong default.
 

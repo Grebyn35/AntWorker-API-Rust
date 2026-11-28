@@ -11,7 +11,7 @@ Two alternatives lost:
 
 ## Decision
 
-- The runs, which `crates/xtask/parts.yaml` lists, are one that keeps every part, one for each workspace shape, which removes the parts that the shape doesn't keep, one for each part that no shape's run removes alone, which removes that part, and one that removes every part that one fork can remove at once, so the lines that several parts mark are removed together too (ARCH-07). One more removes those same parts with `just remove`, which keeps `removal`.
+- The runs, which `crates/xtask/parts.yaml` lists, are one that keeps every part, one for each workspace shape, which removes those of the parts that give a product its shape that the shape leaves out, one for each part that no shape's run removes alone, which removes that part, and one that removes every part that one fork can remove at once, so the lines that several parts mark are removed together too (ARCH-07). One more removes those same parts with `just remove`, which keeps `removal`.
 - `check-parts` makes each run's removal in memory, in `just checks`, and CI's `removable` job runs each one on a copy (ARCH-07).
 - What several parts use is the core's, and stays in a fork that removes each of them: one whose kept parts add no member through a request keeps `membership.created` in its event catalog, which nothing publishes there (ARCH-07).
 

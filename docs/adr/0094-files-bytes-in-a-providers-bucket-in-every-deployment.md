@@ -12,7 +12,7 @@ Files' bytes go to a provider's bucket off the server in every deployment, as th
 
 - No deployment backs up files' bytes itself: the provider's durability keeps them.
 - Every deployment needs a provider's bucket and its key pair, one with a managed database too.
-- It took away the choice of a bundled bucket that the plan of the runtime topology had offered beside the database's. Dropping a capability is a change of what the API guarantees, which the standards README's Changing a rule doesn't leave to a developer, so ADR-0098 put the choice back.
+- It took away the choice of a bundled bucket that the plan of the runtime topology had offered beside the database's.
 
 ## Status
 

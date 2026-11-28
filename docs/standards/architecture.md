@@ -53,7 +53,7 @@ These parts are optional:
   - the `superadmins` module, with its subcommand, and a superadmin's routes <!-- part: superadmins -->
   - the `invitations` module <!-- part: invitations -->
 
-One more part, `removal`, holds what makes the others removable: `crates/xtask/parts.yaml`, the tooling that reads it, its checks, and the lines that carry its marker. That file lists its words as it lists each part's, and step 4 below holds a line that names it to its marker as it does for each part. `just remove` never removes it.
+One more part, `removal`, holds what makes the others removable: `crates/xtask/parts.yaml`, the tooling that reads it, its checks, the ADRs of the decisions that only it needs, and the lines that carry its marker. That file lists its words as it lists each part's, and step 4 below holds a line that names it to its marker as it does for each part. `just remove` never removes it.
 
 An optional part consists of everything that exists only for it:
 - its code and its registration
@@ -66,6 +66,7 @@ An optional part consists of everything that exists only for it:
 - its settings in `.env.example` and in the reference deployment's files
 - the metrics it declares, with the dashboard panels and alerts that use them, its panels in a dashboard of its own, since a dashboard's JSON holds no comment for a marker (ADR-0119)
 - its routes in `openapi.json`
+- the ADRs of the decisions that only it needs, which `crates/xtask/parts.yaml` lists among its files
 - every sentence, list item or table row of a document that exists only for it
 
 What several parts use is the core's, in the shape that serves each of them, as the one operation that creates a workspace is, which every part that creates workspaces calls, and as the event that tells a user they joined one. So is what a rule asks of any code that a fork adds, though one part alone uses it here, as the client for URLs that a third party gives is, which SEC-10 asks of every request to one. A marker deletes a line with its part, and none keeps a line while any one of several parts stays, so a fork that removes every part that uses something of the core's keeps it: one whose kept parts add no member through a request keeps that event in its catalog, which nothing publishes there. A marker doesn't put one line in another's place either, so a type to which a part adds a member keeps its name and its place in the action catalog without the member: the details of a workspace's creation and of its deletion have no member in a fork where each of the two is a user's own, and the details of a denied request keep their permission optional there, though each denial names one. So does a field, a parameter or a column of which only a part gives another value: the ID of an audit entry's resource stays null-able there, though each resource of such a fork has one.

@@ -2,7 +2,7 @@
 
 ## Context
 
-A replay to a moment stops before the first commit or rollback after it, and Postgres ends a replay whose target no commit or rollback follows with an error, without reaching it. Such moments exist: one while an earlier restore ran, after the moment it named and before its timeline began, since nothing commits on the database it replaces meanwhile, and one after the last change that a lost server archived. ADR-0058 left them to the moment that a restore named, or to the latest state, rather than recording each restore's run in the bucket, and a restore to one failed with the API down.
+A replay to a moment stops before the first commit or rollback after it, and Postgres ends a replay whose target no commit or rollback follows with an error, without reaching it. Such moments exist: one while an earlier restore ran, after the moment it named and before its timeline, Postgres's name for a history of the database that branches off at a restore, began, since nothing commits on the database it replaces meanwhile, and one after the last change that a lost server archived. ADR-0058 left them to the moment that a restore named, or to the latest state, rather than recording each restore's run in the bucket, and a restore to one failed with the API down.
 
 It missed a third way. Postgres's error comes once it has replayed everything that the bucket holds on the timeline, and nothing that the bucket holds changed after the moment on that timeline, so the database stood at the moment as it stood at the timeline's end in the bucket, which a replay along the timeline to its end reaches.
 

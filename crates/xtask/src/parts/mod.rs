@@ -34,7 +34,7 @@ const SPECS: &str = "docs/spec/";
 const LIST: &str = "crates/xtask/parts.yaml";
 
 /// The migration workspace (DOC-13), which the migration's close deletes, so a removal reads no
-/// word of a part in it, but deletes there what a part's markers mark, such as its decisions
+/// word of a part in it, but deletes there what a part's markers mark, such as its reviews
 /// (ARCH-07).
 const MIGRATION: [&str; 2] = ["docs/inventory/", "docs/MIGRATION.md"];
 

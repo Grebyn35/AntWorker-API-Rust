@@ -52,9 +52,9 @@ pub fn id_tokens(line: &str) -> Vec<Token<'_>> {
     tokens
 }
 
-/// The decisions that `line` cites by `D` and a number, as the records were numbered before
-/// each became an ADR: each `D` and all the digits that follow it, with no ASCII letter, digit
-/// or `_` right before the `D` or after the digits.
+/// The decisions that `line` cites in the inventory's form, `D` and a number (DOC-13): each `D`
+/// and all the digits that follow it, with no ASCII letter, digit or `_` right before the `D` or
+/// after the digits.
 pub fn decision_citations(line: &str) -> Vec<&str> {
     let bytes = line.as_bytes();
     line.match_indices('D')
@@ -288,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn doc_12_a_decision_is_cited_as_a_word_of_its_own() {
+    fn doc_13_a_decision_is_cited_as_a_word_of_its_own() {
         assert_eq!(
             decision_citations("As D2 says, and D20 (D3); not XD2, D2x or D."),
             ["D2", "D20", "D3"]

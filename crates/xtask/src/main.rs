@@ -188,7 +188,7 @@ enum Command {
     /// a file that a part owns, outside a block of a part that marks the behavior's row, and, for
     /// each run that `crates/xtask/parts.yaml` lists and for each part alone, on a Rust file that
     /// removing the parts leaves unparseable, a line or path it keeps that names one of them, and a
-    /// line it keeps that cites a decision, a behavior or a rule, or links to a file or a heading,
+    /// line it keeps that cites a behavior, a rule or an ADR, or links to a file or a heading,
     /// that it deletes, or names a module's export that only lines it deletes give, removing them
     /// in memory.
     #[command(name = "check-parts")]

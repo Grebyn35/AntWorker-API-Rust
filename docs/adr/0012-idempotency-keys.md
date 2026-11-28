@@ -11,6 +11,7 @@ The alternatives were a key on every `POST`, the routes that issue tokens among 
 - `POST` routes that their module's spec marks idempotent take `Idempotency-Key`, as the IETF draft defines it, and the routes of `auth` that issue tokens never take one (API-12).
 - A key belongs to its authenticated user, across their sessions, and is compared exactly as sent (PLATFORM-037, the platform spec's "Idempotency").
 - The fingerprint covers the method, the path, the query and a digest of the body. The same key with the same fingerprint answers the stored result of the first request, another fingerprint answers 422, and a key whose first request is still running answers 409 (API-12, PLATFORM-036).
+- On an upload route, the fingerprint covers the `Content-Disposition` too (API-12). <!-- part: files -->
 - The record is written by the operation's own unit of work, so a committed operation always has its result, and one that rolled back has none (PLATFORM-036).
 - A record older than 24 hours counts as absent when it is read, whatever the sweep that deletes it has done (PLATFORM-036, PLATFORM-019).
 - An oversized body gets the 413 problem before it is buffered (API-08).

@@ -2,7 +2,7 @@
 
 ## Context
 
-The untrusted client fetches URLs that a third party gives, and its resolver keeps a name's public addresses alone (SEC-10). Of IPv6, it refuses 6to4's `2002::/16`, whatever its addresses carry, since each carries an IPv4 address that may be private. That raised whether `192.88.99.0/24`, the anycast range of 6to4's relays, should go too.
+The untrusted client fetches URLs that a third party gives, and its resolver keeps a name's public addresses alone (SEC-10). Of IPv6, it refuses `2002::/16`, the addresses of 6to4, which carries IPv6 over IPv4, whatever they carry, since each carries an IPv4 address that may be private. That raised whether `192.88.99.0/24` should go too: the anycast range of 6to4's relays, the hosts that pass its packets between IPv4 and IPv6, a range that many of them announce, so that a request reaches the nearest.
 
 The alternative was to refuse that range as well. None of the categories of IPv4 addresses that the platform spec refuses names it, and a request to it reaches a relay on the internet, not a host behind the server.
 

@@ -2,8 +2,9 @@
 //! but its status (DOC-10).
 //! - `docs/adr/` holds only ADRs, each in a file named `NNNN-<slug>.md`: four digits, then
 //!   lowercase ASCII letters and digits in words joined by `-`.
-//! - An ADR's first line is `# ADR-NNNN: ` and its title, with the file's number. Outside code
-//!   blocks, the other lines that start with `#` are `## Context`, `## Decision`,
+//! - An ADR's first line is `# ADR-NNNN: `, with the file's number and one space, then its title,
+//!   which starts with a character other than whitespace. Outside code blocks, the other lines
+//!   that start with `#`, without the blanks at their end, are `## Context`, `## Decision`,
 //!   `## Consequences` and `## Status`, in that order, and no others.
 //! - Its status, the lines after its first `## Status` outside code blocks that aren't blank, is
 //!   one line: `Accepted.`, or `Superseded by ADR-NNNN.`, which names an ADR that exists with a
@@ -16,9 +17,10 @@
 //!   release doesn't hold.
 //!
 //! An ADR that the release holds, whose text before its status is as the release holds it, is
-//! one that [`frozen`] returns: the other checks of `check-docs` read no line of it, since it
+//! one that [`frozen`] returns: no other check of `check-docs` finds anything in it, since it
 //! records what held when it was accepted, and the IDs and links that it cites may have gone
-//! since (DOC-12).
+//! since (DOC-10). The catalog still reads its first line for its ID, and a link of another
+//! document into it still resolves against its headings.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -211,7 +213,10 @@ fn format(path: &str, number: &str, text: &str, catalog: &Catalog) -> Vec<Findin
     let finding = |line: usize, message: String| Finding::new(path, line, message);
     let first = text.lines().next().unwrap_or_default();
     let titled = adr_heading(first).filter(|token| token.number == number);
-    if titled.is_none() || first[format!("# ADR-{number}:").len()..].trim().is_empty() {
+    let title = first.strip_prefix(&format!("# ADR-{number}: "));
+    if titled.is_none()
+        || !title.is_some_and(|title| title.starts_with(|c: char| !c.is_whitespace()))
+    {
         findings.push(finding(
             1,
             format!("an ADR's first line is `# ADR-{number}: ` and its title (DOC-10)"),
@@ -220,7 +225,7 @@ fn format(path: &str, number: &str, text: &str, catalog: &Catalog) -> Vec<Findin
     let mut sections = Vec::new();
     for (line, heading) in markdown::outside_code(text).filter(|(_, line)| line.starts_with('#')) {
         match heading.strip_prefix("## ") {
-            Some(section) if line > 1 => sections.push((line, section.trim())),
+            Some(section) if line > 1 => sections.push((line, section.trim_end())),
             _ if line == 1 => {}
             _ => findings.push(finding(
                 line,
@@ -390,6 +395,8 @@ mod tests {
             "docs/adr/0001-A-title.md",
             "docs/adr/0001-a--title.md",
             "docs/adr/0001.md",
+            "docs/adr/00001-a-title.md",
+            "docs/adr/000a-a-title.md",
             "docs/adr/0001-a-title.txt",
             "docs/adr/old/0001-a-title.md",
         ] {
@@ -406,6 +413,9 @@ mod tests {
             "# ADR-0003: Another's number",
             "# ADR-0002:",
             "# ADR-0002:   ",
+            "# ADR-0002:A title",
+            "# ADR-0002:\tA title",
+            "# ADR-0002:  A title",
             "# ADR-0002 A title",
             "## ADR-0002: A title",
             "A title",
@@ -432,6 +442,8 @@ mod tests {
             ),
             good.replace("## Consequences\n\nWhat follows.\n\n", ""),
             good.replace("## Status", "## Notes\n\nMore.\n\n## Status"),
+            good.replace("## Context", "##  Context"),
+            good.replace("## Context", "## context"),
         ] {
             let found = messages(&[(path, &text)], None);
             assert_eq!(found, [format!("{path}:3: {sections}")], "{text}");
@@ -445,6 +457,8 @@ mod tests {
         );
         let fenced = good.replace("What.", "What.\n\n```\n## Not a heading\n```");
         assert!(messages(&[(path, &fenced)], None).is_empty());
+        let blanks = good.replace("## Context", "## Context  ");
+        assert!(messages(&[(path, &blanks)], None).is_empty());
     }
 
     #[test]
@@ -592,17 +606,23 @@ mod tests {
             run(&["add", "."]);
         };
         run(&["init", "--quiet"]);
+        write("0004-four.md", "# ADR-0004: Four\n");
+        run(&["commit", "--quiet", "-m", "an older release"]);
+        run(&["tag", "v1.9.0"]);
+        run(&["rm", "--quiet", "docs/adr/0004-four.md"]);
         write("0001-one.md", "# ADR-0001: One\n\nAn é, and a line\n");
         write("0002-two.md", "");
         run(&["commit", "--quiet", "-m", "first"]);
-        run(&["tag", "v1.0.0"]);
+        run(&["tag", "v1.10.0"]);
         write("0003-three.md", "# ADR-0003: Three\n");
         run(&["commit", "--quiet", "-m", "second"]);
-        run(&["tag", "v1.1.0-rc.1"]);
+        run(&["tag", "v2.0.0-rc.1"]);
 
         let released = released(&root).unwrap().unwrap();
 
-        assert_eq!(released.tag, "v1.0.0");
+        // v1.10.0 comes after v1.9.0 by semantic versioning, before it by the text's order, and a
+        // prerelease doesn't count.
+        assert_eq!(released.tag, "v1.10.0");
         let files: Vec<(&str, &str)> = released
             .files
             .iter()

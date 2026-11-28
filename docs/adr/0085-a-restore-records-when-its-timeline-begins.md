@@ -13,7 +13,7 @@ The alternatives were:
 
 ## Decision
 
-- Before it stops Postgres, once nothing commits on the database it replaces, a restore records in the bucket when its timeline begins, by the server's clock, to the microsecond, as an annotation of the newest full backup (OPS-15, [backups.md](../operations/backups.md#restoring)).
+- Before it stops Postgres, once nothing commits on the database it replaces, a restore records in the bucket when its timeline begins, by the server's clock, to the microsecond, as an annotation of the newest full backup (OPS-15, [backups.md](../operations/backups.md#restoring)). A restore from the backups as their bucket held them at a time records none (ADR-0203).
 - A restore's plan reads from those records which timeline was live at a moment. A timeline whose record no backup holds any longer began, for the plan, before every backup the bucket holds. A moment while an earlier restore ran, before the beginning it recorded, belongs to the timeline that restore replaced, and is restored as ADR-0060 says.
 - A restore whose record fails, as when the bucket stops answering, refuses, whatever its options, and starts again what it stopped when Postgres runs the database it found: without the record, a later restore would put the moments before this one on its timeline.
 

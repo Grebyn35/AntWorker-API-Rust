@@ -10,7 +10,7 @@ Two alternatives were considered, each built for those requests alone:
 
 ## Decision
 
-A request that the API's own HTTP server refuses before the router keeps that server's answer, a 400, a 431 or a 414 with no body, which the request log writes no line for and the IP limit's bucket doesn't count (PLATFORM-099). The rules and the behaviors that speak of every response, every error or every request name the exception, as API-07, API-16, SEC-12 and OBS-06 do.
+A request that the API's own HTTP server refuses before the router keeps that server's answer, a 400, a 431 or a 414 with no body, which the request log writes no line for and the IP limit's bucket doesn't count (PLATFORM-099). The statements of the rules and of the behaviors that speak of every response, every error or every request name the exception, as those of API-07, API-16, SEC-12 and OBS-06 do.
 
 ## Consequences
 

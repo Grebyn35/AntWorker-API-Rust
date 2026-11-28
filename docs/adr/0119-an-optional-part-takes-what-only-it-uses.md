@@ -16,14 +16,14 @@ The alternatives were:
 - A part takes the items of `platform` and of other modules that only it uses, in files that it owns whole where an item is one, and otherwise on marked lines (ARCH-07). A part that adds routes of its own to a module owns their handlers, and the service functions and queries that only those handlers call, in files of their own (ARCH-03).
 - A behavior of another module's spec that exists only for a part carries the part's marker, so a test of it may live in the part's files, and `check-parts` refuses such a test whose behavior's row the part doesn't mark (ARCH-07's Check).
 - A part's dashboard panels go in a dashboard that it owns whole, which the overview reaches by the tag `area` that each area's dashboard carries (OBS-13).
-- What exists only for a part in the migration workspace, such as its decisions and its reviews, carries its marker, so a removal deletes it with its links and IDs, while the search for the part's words leaves the workspace out (ARCH-07).
+- While the migration that builds the template runs, what exists only for a part in its workspace, such as its reviews, carries the part's marker, so a removal deletes it with its links and IDs, while the search for the part's words leaves the workspace out (ARCH-07).
 
 ## Consequences
 
 - A fork without a part keeps no code, setting or service that exists only for it.
 - What several parts use is the core's (ARCH-07), so a mechanism that a second part or module comes to use moves out of the first part's files.
 - The overview links to the areas' dashboards by their tag, naming none of them, so it leaves no link behind when a part's dashboard goes.
-- The docs check resolves the links and the IDs of the migration workspace where DOC-12 says, in the template and in each removal's copy.
+- While the migration runs, the docs check resolves the links and the IDs of its workspace where DOC-12 says, in the template and in each removal's copy.
 
 ## Status
 

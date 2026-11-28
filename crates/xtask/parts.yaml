@@ -1,8 +1,8 @@
 # The optional parts that `just remove` and `just keep` delete (ARCH-07), and the runs of
 # `check-removable`.
 #
-# `removal` holds what makes the other parts removable: this file, the tooling that reads it, and
-# the lines that carry its marker (ARCH-07). `just keep` removes it, with the parts that a
+# `removal` holds what makes the other parts removable: this file, the tooling that reads it, the
+# ADRs of the decisions that only it needs, and the lines that carry its marker (ARCH-07). `just keep` removes it, with the parts that a
 # fork doesn't keep, then takes the other parts' markers out, and `just remove` never removes it.
 # A part that creates workspaces says so, since a fork keeps one at least.
 #

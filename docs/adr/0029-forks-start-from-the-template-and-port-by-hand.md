@@ -7,7 +7,7 @@ The template exists to be forked. Each product starts from it, takes a name of i
 Two alternatives were set aside:
 
 - Forks that follow the template by merging its commits: once a fork's code diverges, as a product's does, each merge conflicts where the fork changed the code.
-- Cargo feature flags that select modules: a product would carry the code of the features it never uses, and the template would build and test each combination of flags.
+- Cargo feature flags that select modules: a product would carry the code of the features it never uses, and the template would build and test each combination of flags. <!-- part: removal -->
 
 ## Decision
 
