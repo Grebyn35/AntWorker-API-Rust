@@ -167,11 +167,11 @@ Each pass of each review, run with the `conformance-review` skill in `.claude/sk
 | c3fb265..e5d777c: the arm64 end-to-end tests on an arm64 runner, the runners that `check-pins` reads from a matrix, and the close of the review before | 1 | 2 (2, 0, 0 shared) | 0 | 0 | `clean`: eccac06 |
 | f0d75e5..a7f2c02: each managed deployment of the end-to-end tests on a Postgres server of its own, with no roles lock on its deploys, and a managed Postgres server that holds no other deployment's database | 1 | 3 (2, 1, 0 shared) | 0 | 0 | `clean`: 09fc97e |
 | 43773a5..b77e414: each platform's end-to-end tests split between two CI jobs | 1 | 3 (3, 0, 0 shared) | 0 | 0 | `clean`: 6997584 |
-| 4e7c633..cef3b30: decisions ADR-0061 to ADR-0063, and step 2.1: accounts, auth, the audit writer, authentication, client IP, rate limits, browsers and request bodies, their deployment, metrics and load test, and its CI checks | 1 | 28 (26, 8, 6 shared) | 18 | 0 | `next pass`: 8a121a2 |
+| 4e7c633..cef3b30: the decisions of ADR-0061 to ADR-0063, and step 2.1: accounts, auth, the audit writer, authentication, client IP, rate limits, browsers and request bodies, their deployment, metrics and load test, and its CI checks | 1 | 28 (26, 8, 6 shared) | 18 | 0 | `next pass`: 8a121a2 |
 | 4e7c633..eac8668: as above | 2 | 9 (7, 4, 2 shared) | 5 | 1 | `stopped: no progress`: 290c430 |
 | bd2d1fd..5330bf9: the decisions on the setup subcommand and on a superadmin's workspaces, and step 2.2: access, workspaces, authorization, idempotency, publishing events, lists with search, `check-tenancy` and the list shapes of `check-openapi` | 1 | 30 (27, 11, 8 shared) | 13 | 0 | `next pass`: ec21099 |
 | bd2d1fd..ec21099: as above | 2 | 13 (11, 4, 2 shared) | 5 | 2 | `stopped: no progress`: ebdfdc7 |
-| d678a43..4eedca6: decision ADR-0067, and step 2.3's first part: jobs, `mail` and `invitations`, their deployment, alerts and end-to-end scenario, and the 0BSD license | 1 | 26 (24, 8, 6 shared) | 18 | 0 | `next pass`: 364d2e9 |
+| d678a43..4eedca6: the decision of ADR-0067, and step 2.3's first part: jobs, `mail` and `invitations`, their deployment, alerts and end-to-end scenario, and the 0BSD license | 1 | 26 (24, 8, 6 shared) | 18 | 0 | `next pass`: 364d2e9 |
 | d678a43..364d2e9: as above | 2 | 10 (9, 5, 4 shared) | 2 | 2 | `stopped: no progress`: 5bdf7a5 |
 | 317909b..259b888: step 2.3's second part: sending email in `platform`, emails in their modules, `just remove` and `check-removable`, with `invitations` as the first part | 1 | 8 (4, 4, 0 shared) | 2 | 0 | `next pass`: 34b65f5 |
 | 317909b..34b65f5: as above | 2 | 3 (2, 2, 1 shared) | 1 | 1 | `stopped: no progress`: 500b68d |
@@ -344,3 +344,20 @@ The review of the whole codebase stops area by area (ADR-0223). Its areas are th
 | B36-specs-modules | every other file of `docs/spec/` but its `README.md` | 4 | 1 | 1 | 2 | 1 | 1 | `stopped: six passes` |
 | B37-operations-documents | `docs/operations/backups.md`, `docs/operations/ci.md`, `docs/operations/deploy.md`, `docs/operations/observability.md`, `docs/operations/release.md`, `docs/operations/runbooks.md` | 0 | 0 | n/a | n/a | n/a | n/a | `clean` |
 
+### The areas of the review of the ADRs
+
+The review of step 6.4 reads its scope in areas (ADR-0223): the ADRs in ten ranges, as their batches were written, and what else the step changed. A script replaced each citation of a decision, `D` and its number, with its ADR's ID in 170 other files; those replacements are left out of the scope, since each names the record of the decision that the line cited, `check-docs` resolves every ID and refuses each `D` and number left, and `check-parts` holds the citations of a part's ADRs. The table holds each area's `must-fix` findings in each pass that read it, and its state after the last of them.
+
+| Area | Files | `must-fix`, pass 1 | `must-fix`, pass 2 | `must-fix`, pass 3 | `must-fix`, pass 4 | `must-fix`, pass 5 | `must-fix`, pass 6 | State |
+|---|---|---|---|---|---|---|---|---|
+| R01-adr-0001-0018 | the files of `docs/adr/` from `0001-` to `0018-` | | | | | | | `next pass` |
+| R02-adr-0019-0036 | the files of `docs/adr/` from `0019-` to `0036-` | | | | | | | `next pass` |
+| R03-adr-0037-0064 | the files of `docs/adr/` from `0037-` to `0064-` | | | | | | | `next pass` |
+| R04-adr-0065-0092 | the files of `docs/adr/` from `0065-` to `0092-` | | | | | | | `next pass` |
+| R05-adr-0093-0121 | the files of `docs/adr/` from `0093-` to `0121-` | | | | | | | `next pass` |
+| R06-adr-0122-0150 | the files of `docs/adr/` from `0122-` to `0150-` | | | | | | | `next pass` |
+| R07-adr-0151-0180 | the files of `docs/adr/` from `0151-` to `0180-` | | | | | | | `next pass` |
+| R08-adr-0181-0209 | the files of `docs/adr/` from `0181-` to `0209-` | | | | | | | `next pass` |
+| R09-adr-0210-0235 | the files of `docs/adr/` from `0210-` to `0235-` | | | | | | | `next pass` |
+| R10-adr-0236-0262 | the files of `docs/adr/` from `0236-` to `0262-` | | | | | | | `next pass` |
+| R11-the-change | what the step changed but the ADRs and the script's replacements: `crates/xtask/src/docs/adrs.rs`, and the step's hunks of `crates/xtask/src/catalog.rs`, `crates/xtask/src/docs/mod.rs`, `crates/xtask/src/text.rs`, `crates/xtask/src/repo.rs`, `crates/xtask/src/main.rs`, `crates/xtask/src/acronyms.rs`, `crates/xtask/src/tenancy/mod.rs`, `crates/xtask/src/parts/`, `crates/xtask/parts.yaml`, `docs/standards/docs.md`, `docs/standards/architecture.md`, `docs/standards/security.md`, `docs/architecture.md`, `docs/coverage.md`, `docs/spec/README.md`, `docs/guides/starting-a-product.md`, `README.md`, `docs/operations/ci.md`, `docs/inventory/decision-trace.md` and `.claude/skills/handoff/SKILL.md` | | | | | | | `next pass` |
