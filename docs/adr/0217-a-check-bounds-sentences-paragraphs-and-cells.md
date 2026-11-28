@@ -21,7 +21,7 @@ The operations documents and the guides were each read once by a reader new to t
 
 ## Consequences
 
-- Every place over a bound is found and split, the same way in every document and in every fork, and the work ends when the check passes.
+- Every place over a bound is found and split, the same way in every document that DOC-15 binds and in every fork, and the work ends when the check passes.
 - A rule keeps its ID and its citations, however long its statement grows, while a behavior's tests follow the split of its cell.
 - A text that would read best whole is split all the same.
 - How well a document serves a new reader, beyond its bounds, is left to review and to the reading done once.

@@ -268,6 +268,11 @@ mod tests {
                 "docs/standards/docs.md",
                 "The inventory, docs/inventory/, describes the old codebase.\n",
             ),
+            // Not among the places that DOC-13 lists.
+            (
+                "docs/architecture.md",
+                "See [the synthesis](inventory/SYNTHESIS.md).\n",
+            ),
         ]);
         let catalog = Catalog::read(&repo);
         let mut found: Vec<String> = check(&repo, &catalog)
@@ -318,6 +323,7 @@ mod tests {
             &[
                 "deploy/tasks/old.sh:`AntWorker-API` names the old codebase",
                 "deploy/tasks/old.sh:a path into the inventory",
+                "docs/architecture.md:a path into the inventory",
                 "docs/guide.md:\"the old API\" names the old codebase",
                 "docs/guide.md:`AntWorker-API` names the old codebase",
                 "docs/guide.md:a path into the inventory",

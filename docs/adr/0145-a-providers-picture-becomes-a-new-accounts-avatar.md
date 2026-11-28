@@ -11,7 +11,7 @@ The alternatives lost:
 
 ## Decision
 
-A registration through a provider that gives its user's picture enqueues the job `accounts.copy_picture` in its unit of work (ACCOUNTS-028, AUTH-092). The job fetches the picture through the untrusted client, from the hosts alone that the providers name for their users' pictures (AUTH-097, SEC-10), and stores it as an avatar's upload is stored, only while the account has no avatar (ACCOUNTS-028, ACCOUNTS-030). It gives the picture up after its fifth attempt, with no dead letter (ACCOUNTS-029).
+A registration through a provider that gives its user's picture enqueues the job `accounts.copy_picture` in its unit of work (ACCOUNTS-028, AUTH-092). The job fetches the picture through the untrusted client, from the hosts alone that the providers name for their users' pictures (AUTH-097, SEC-10), and stores it as an avatar's upload is stored, only while the account has no avatar (ACCOUNTS-028, ACCOUNTS-030). It gives the picture up after its fifth attempt, with no dead letter, the failed job that an operator is told of (ACCOUNTS-029).
 
 ## Consequences
 

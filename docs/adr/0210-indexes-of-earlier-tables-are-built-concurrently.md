@@ -2,7 +2,7 @@
 
 ## Context
 
-Each migration runs in a transaction, so one that fails leaves no trace (PLATFORM-005). A transaction keeps every lock it takes until it ends, and building an index takes a lock that keeps the table's writes waiting for as long as the build lasts. During a deploy the previous release's replicas still serve, so an index built in its migration's transaction holds up every write of a table that holds data, in the middle of the deploy. Postgres builds an index `CONCURRENTLY` without holding up writes, but only outside a transaction, and a build that fails then leaves an index that can't be used.
+A migration that runs in a transaction, as every other kind does, leaves no trace when it fails (PLATFORM-005). A transaction keeps every lock it takes until it ends, and building an index takes a lock that keeps the table's writes waiting for as long as the build lasts. During a deploy the previous release's replicas still serve, so an index built in its migration's transaction holds up every write of a table that holds data, in the middle of the deploy. Postgres builds an index `CONCURRENTLY` without holding up writes, but only outside a transaction, and a build that fails then leaves an index that can't be used.
 
 Two alternatives were considered:
 - Every index built inside its migration's transaction. It keeps every migration's failure without a trace, and the table's writes wait for the build.

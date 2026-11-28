@@ -8,7 +8,7 @@ The addresses could also come from the provider's discovery document, which it s
 
 ## Decision
 
-A deployment may name an OpenID Connect provider of its own in its settings, with no file of a fork's: one client, a name, an issuer, and the addresses of the provider's three endpoints (AUTH-084). Its subject holds its issuer, so a sign-in under another issuer reaches no account of the first's users, and it proves no address (AUTH-103, ADR-0140).
+A deployment may name an OpenID Connect provider of its own in its settings, with no file of a fork's: one client, a name, an issuer, and the addresses of the provider's three endpoints (AUTH-084). Its subject, the provider's ID for the user, holds its issuer, so a sign-in under another issuer reaches no account of the first's users, and it proves no address (AUTH-103, ADR-0140).
 
 ## Consequences
 

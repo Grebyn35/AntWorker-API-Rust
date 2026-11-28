@@ -14,7 +14,7 @@ The periodic job `auth.expire_sessions` deletes, every hour, across every user, 
 
 - A session's row, with its device's name, goes within about an hour after the session stops lasting, but for a row that a request holds locked, which the job leaves for its next run, so it never waits for a request (AUTH-047, DATA-20).
 - A client meets an expired token's answer only until the job runs; either way, it signs in again.
-- The job records, publishes and signals nothing: the hub's re-check closed the session's streams once it stopped lasting (AUTH-047).
+- The job records, publishes and signals nothing: the re-check of the hub, which delivers events to each replica's streams, closed the session's streams once it stopped lasting (AUTH-047).
 
 ## Status
 

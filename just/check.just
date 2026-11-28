@@ -259,7 +259,7 @@ check-schema: bound-build services
 # item, on a marker before more of its line outside a table row, and, for each run that
 # crates/xtask/parts.yaml lists and for each part alone, on a Rust file that removing the parts
 # leaves unparseable, a kept line or path that names one of them, or a kept line that cites a
-# decision, a behavior or a rule, or links to a file or a heading, that it deletes, or names a
+# behavior, a rule or an ADR, or links to a file or a heading, that it deletes, or names a
 # Rust file of which it deletes every one, or a module's export that only lines it deletes give,
 # removing them in memory.
 [doc("Fails on a wrong marker of an optional part, or a removal that leaves broken Rust, a line or path naming the part, or a line pointing at what it deleted")]

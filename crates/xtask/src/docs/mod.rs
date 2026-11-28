@@ -8,8 +8,10 @@
 //! matches `openapi.json` (DOC-08, in `routes`); the accounts spec's tables of the personal data
 //! contracts match the contracts that the composition root registers (DOC-07, in `contracts`);
 //! and test prefixes, paths to Rust files, the name of a codebase this one replaces, and paths
-//! into the inventory are named only where they resolve or DOC-13 allows (`references`); and two
-//! lists that documents keep of the code hold what the code holds (DOC-01, in `listings`).
+//! into the inventory are named only where they resolve or DOC-13 allows (`references`), and no
+//! document or comment cites a decision in the inventory's form (DOC-13); two lists that
+//! documents keep of the code hold what the code holds (DOC-01, in `listings`); and the ADRs keep
+//! their format, and those that the newest final release holds their text (DOC-10, in `adrs`).
 
 mod adrs;
 mod enforced;
@@ -52,9 +54,14 @@ const DOCUMENT: &str = "openapi.json";
 /// that `adrs::frozen` returns, only the check of the ADRs finds anything, while the catalog
 /// reads each one's first line for its ID, and a link into one resolves against its headings.
 pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&adrs::Released>) -> Outcome {
-    let mut findings = catalog.findings().to_vec();
-    findings.extend(adrs::check(repo, catalog, released));
     let frozen = adrs::frozen(repo, released);
+    let mut findings: Vec<Finding> = catalog
+        .findings()
+        .iter()
+        .filter(|finding| !frozen.contains(&finding.path))
+        .cloned()
+        .collect();
+    findings.extend(adrs::check(repo, catalog, released));
     let all = repo;
     let unfrozen = (!frozen.is_empty()).then(|| repo.without(&frozen));
     let repo = unfrozen.as_ref().unwrap_or(repo);
@@ -250,8 +257,9 @@ fn join(directory: &str, relative: &str) -> Option<String> {
 /// Every rule, behavior or ADR ID cited outside the inventory, the query cache in `.sqlx/`, which
 /// sqlx-cli writes from the queries of the code, where the check reads them, and `Cargo.lock`,
 /// which Cargo writes, and outside a check's own tests (`text::citing_lines`), exists (DOC-12).
-/// A token whose prefix no rule or module uses, such as `SHA-256`, isn't an ID. On those lines,
-/// no decision is cited in the inventory's form, as `text::decision_citations` reads it (DOC-13).
+/// A token whose prefix no rule or module uses, such as `SHA-256`, isn't an ID. On those lines, no
+/// document's line and no comment, as `text::comment` finds one, cites a decision in the
+/// inventory's form, as `text::decision_citations` reads it (DOC-13).
 fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
     let mut findings = Vec::new();
     let cited = repo.files().filter(|file| {
@@ -272,7 +280,12 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                     ));
                 }
             }
-            for decision in text::decision_citations(line) {
+            let described = if file.path.ends_with(".md") {
+                Some(line)
+            } else {
+                text::comment(&file.path, line)
+            };
+            for decision in described.map(text::decision_citations).unwrap_or_default() {
                 findings.push(Finding::new(
                     &file.path,
                     index + 1,
@@ -618,11 +631,16 @@ mod tests {
         };
         let source = "/// As D4 says, and D12 (D3x, XD2 and D are none).\nfn f() {}\n\n\
                       #[cfg(test)]\nmod tests {\n    // D5 here.\n}\n";
+        // A line of code, or a value of a file of settings, holds no citation.
+        let code = "const LABEL: &str = \"D9\";\n";
+        let settings = "label: D10 # but D11 here\n";
 
         assert_eq!(
             findings(&[
                 ("crates/widgets/src/lib.rs", source),
                 ("crates/xtask/src/widgets.rs", source),
+                ("crates/widgets/src/label.rs", code),
+                ("deploy/labels.yaml", settings),
                 ("docs/guides/a.md", "As `D7` says.\n"),
                 ("docs/inventory/old.md", "As D8 says.\n"),
             ]),
@@ -632,6 +650,7 @@ mod tests {
                 format!("crates/widgets/src/lib.rs:6: {}", refused("D5")),
                 format!("crates/xtask/src/widgets.rs:1: {}", refused("D4")),
                 format!("crates/xtask/src/widgets.rs:1: {}", refused("D12")),
+                format!("deploy/labels.yaml:1: {}", refused("D11")),
                 format!("docs/guides/a.md:1: {}", refused("D7")),
             ]
         );

@@ -12,7 +12,7 @@ Two alternatives lost:
 ## Decision
 
 - A reset code is 16 characters of Crockford's base32 alphabet, 80 random bits, which lasts 10 minutes and works once (AUTH-036, AUTH-037).
-- A confirmation's checks of the reset code count only per address from each client address, 5 per 15 minutes, and no count of the address from every client address is kept (AUTH-039). With an authenticator app, a confirmation whose reset code matched counts in the bucket of the user's completions of a sign-in too (AUTH-061).
+- A confirmation's checks of the reset code count only per address from each client address, 5 per 15 minutes, and no count of the address from every client address is kept (AUTH-039). With an authenticator app, a confirmation whose reset code matched, and that carries a second factor's code, counts in the bucket of the user's completions of a sign-in too (AUTH-061).
 - Asking for a reset counts 3 per 10 minutes per address, a window at most as long as a code lasts (AUTH-035).
 - Each request's code is its own, beside the account's other codes that last, and a retry of the job that sends one makes a code beside the failed attempt's, rather than in its place, as ADR-0128 lets a module's spec choose (AUTH-036).
 

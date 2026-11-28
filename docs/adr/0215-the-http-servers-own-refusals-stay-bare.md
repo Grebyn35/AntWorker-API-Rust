@@ -10,11 +10,11 @@ Two alternatives were considered, each built for those requests alone:
 
 ## Decision
 
-A request that the API's own HTTP server refuses before the router keeps that server's answer, a 400, a 431 or a 414 with no body, which the request log writes no line for and the IP limit's bucket doesn't count (PLATFORM-099). The statements of the rules and of the behaviors that speak of every response, every error or every request name the exception, as those of API-07, API-16, SEC-12 and OBS-06 do.
+A request that the API's own HTTP server refuses before the router keeps that server's answer, a 400, a 431 or a 414 with no body, which the request log writes no line for and the IP limit's bucket doesn't count (PLATFORM-099). API-07, API-16, SEC-12 and OBS-06, which speak of every response or every request, name the exception in their statements.
 
 ## Consequences
 
-- Such a request gets no problem, no trace ID and no security headers, and leaves no line, no span and no count of the IP limit.
+- Such a request gets no problem and no trace ID, and from the API's server no security headers, which the reference deployment's proxy sets on its way (SEC-12, ADR-0206), and it leaves no line, no span and no count of the IP limit.
 - A rule or a behavior written later that speaks of every request has to name the exception too.
 - The API runs one HTTP server, and no parser of its own reads a request before it.
 

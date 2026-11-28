@@ -2,7 +2,7 @@
 
 ## Context
 
-A response to a request that rate limits counted carries the `RateLimit` and `RateLimit-Policy` headers of one bucket, the one that decided the response: the one that refused the request, or else the one with the fewest requests left (API-15, PLATFORM-056). A request may be counted in several buckets, such as the IP limit's, the user limit's and a per-action limit's, and two of them may each refuse it, or have as few requests left. The code took the one whose window ends last, and no statement said which one a response describes.
+A response other than a 5xx to a request that rate limits counted carries the `RateLimit` and `RateLimit-Policy` headers of one bucket, the one that decided the response: the one that refused the request, or else the one with the fewest requests left (API-15, PLATFORM-056). A request may be counted in several buckets, such as the IP limit's, the user limit's and a per-action limit's, and two of them may each refuse it, or have as few requests left. The code took the one whose window ends last, and no statement said which one a response describes.
 
 The other choices were the other buckets of the tie, such as the one whose window ends first. A client that waited for that window to end could meet the refusal of another bucket of the tie.
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-`seed` fills a development database with demo accounts and workspaces (ADR-0028), as a client of the API's own routes. Its accounts register without an authenticator app, so on a deployment that requires a second factor of every user (ADR-0133), the routes that the seed sends as them would refuse them.
+`seed` fills a development database with demo accounts and workspaces (ADR-0028), as a client of the API's own routes, but for what only an operator does. Its accounts register without an authenticator app, so on a deployment that requires a second factor of every user (ADR-0133), the routes that the seed sends as them would refuse them.
 
 The alternatives lost:
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-Erasing a user (ADR-0031) anonymizes the entries of other logs that name them: a workspace's log keeps what they did there, but not who they were, nor the IP address and the user agent of the entries they acted in. The audit log is also one that the API's database role, `app`, may only add to and read, so that a compromised API process can't rewrite who did what (AUDIT-005).
+Erasing a user (ADR-0031) anonymizes the entries of other logs that name them: a workspace's log keeps what they did there, but not who they were, nor the IP address and the user agent of the entries they acted in. The audit log is also one that the API's database role, `app`, may only add to and read, but for the deletions that a user's or a workspace's deletion carries out and, of an entry recorded more than 90 days ago, the retention's, so that a compromised API process can't rewrite who did what (AUDIT-005).
 
 The alternative was to grant `app` `UPDATE` on the columns of an entry that name a user and hold its client. With it, a compromised API process could erase who did what in every log, without deleting any account.
 
