@@ -1,5 +1,5 @@
 //! `check-docs`, the formats: specs, rules and every table keep the formats DOC-08 gives
-//! them, and the tracker keeps the sections DOC-14 lists. The rules' format is read in `rules`.
+//! them. The rules' format is read in `rules`.
 
 mod rules;
 
@@ -14,42 +14,31 @@ use crate::{
 /// The spec README, which lists a spec's sections and indexes the specs.
 const SPEC_README: &str = "docs/spec/README.md";
 
-/// The documentation rules, where DOC-14 lists the tracker's sections.
-const DOC_RULES: &str = "docs/standards/docs.md";
-
-/// The migration tracker.
-const TRACKER: &str = "docs/MIGRATION.md";
-
 /// The changelog, whose section of unreleased changes is empty after a release (DOC-11).
 const CHANGELOG: &str = "CHANGELOG.md";
 
 /// The columns of a table of behaviors (DOC-08).
 const BEHAVIOR_COLUMNS: [&str; 4] = ["ID", "Behavior", "Rules", "Test prefix"];
 
-/// The most words the tracker's Current work may hold (DOC-14).
-const CURRENT_WORK_WORDS: usize = 200;
-
 /// Runs the check.
 pub fn check(repo: &Repo) -> Vec<Finding> {
     let mut findings = specs(repo);
     findings.extend(rules::check(repo));
-    findings.extend(tracker(repo));
     findings.extend(table_rows(repo));
     findings.extend(shells(repo));
     findings
 }
 
-/// In a document outside the migration workspace, whose tracker keeps an empty table by its
-/// format, the specs, whose sections [`specs`] reads, and the changelog, each table that has a
-/// delimiter row has a row under it, and each heading outside a
-/// code block has a line of text under it, a code block's among them, before the next heading
-/// of its level or a higher one, so a removal that deleted what they held leaves no shell of
-/// them (DOC-08).
+/// In a document of the documentation set outside the specs, whose sections [`specs`] reads, and
+/// the changelog, each table that has a delimiter row has a row under it, and each heading
+/// outside a code block has a line of text under it, a code block's among them, before the next
+/// heading of its level or a higher one, so a removal that deleted what they held leaves no shell
+/// of them (DOC-08).
 fn shells(repo: &Repo) -> Vec<Finding> {
     let mut findings = Vec::new();
     let documents = repo.files().filter(|file| {
         file.path.ends_with(".md")
-            && crate::docs::outside_migration(&file.path)
+            && crate::docs::in_documentation_set(&file.path)
             && document_in(&file.path, "docs/spec/").is_none()
             && file.path != CHANGELOG
     });
@@ -156,16 +145,10 @@ fn cells_noun(count: usize) -> &'static str {
     if count == 1 { "cell" } else { "cells" }
 }
 
-/// The sections a kind of document has, in order, and where that list comes from.
+/// The sections a spec has, in order, as the spec README lists them.
 struct Outline<'a> {
-    /// Each section's name, and whether a document may leave it out.
+    /// Each section's name, and whether a spec may leave it out.
     sections: Vec<(&'a str, bool)>,
-    /// What lists the sections, such as "the spec README".
-    source: &'a str,
-    /// What the document is called in a finding, such as "the spec".
-    document: &'a str,
-    /// The rule that fixes the sections.
-    rule: &'a str,
 }
 
 impl Outline<'_> {
@@ -181,10 +164,7 @@ impl Outline<'_> {
                 findings.push(Finding::new(
                     &file.path,
                     *line,
-                    format!(
-                        "`## {name}` isn't a section {} lists ({})",
-                        self.source, self.rule
-                    ),
+                    format!("`## {name}` isn't a section the spec README lists (DOC-08)"),
                 ));
                 continue;
             };
@@ -192,14 +172,15 @@ impl Outline<'_> {
                 Some(before) if index == before => findings.push(Finding::new(
                     &file.path,
                     *line,
-                    format!("`## {name}` appears more than once ({})", self.rule),
+                    format!("`## {name}` appears more than once (DOC-08)"),
                 )),
                 Some(before) if index < before => findings.push(Finding::new(
                     &file.path,
                     *line,
                     format!(
-                        "`## {name}` is out of order: {} lists it before `## {}` ({})",
-                        self.source, self.sections[before].0, self.rule
+                        "`## {name}` is out of order: the spec README lists it before `## {}` \
+                         (DOC-08)",
+                        self.sections[before].0
                     ),
                 )),
                 _ => furthest = Some(index),
@@ -210,10 +191,7 @@ impl Outline<'_> {
                 findings.push(Finding::new(
                     &file.path,
                     1,
-                    format!(
-                        "{} has no `## {name}` section ({})",
-                        self.document, self.rule
-                    ),
+                    format!("the spec has no `## {name}` section (DOC-08)"),
                 ));
             }
         }
@@ -233,9 +211,6 @@ fn specs(repo: &Repo) -> Vec<Finding> {
             .into_iter()
             .map(|(name, rest)| (name, rest.starts_with("Only")))
             .collect(),
-        source: "the spec README",
-        document: "the spec",
-        rule: "DOC-08",
     };
     let index = markdown::under(&readme.text, "## Specs").map_or_else(String::new, |(_, lines)| {
         lines
@@ -323,57 +298,10 @@ fn is_behavior_id(cell: &str) -> bool {
     })
 }
 
-/// The tracker has the sections DOC-14 lists, in order, and its Current work holds at most
-/// `CURRENT_WORK_WORDS` words (DOC-14).
-fn tracker(repo: &Repo) -> Vec<Finding> {
-    let Some(tracker) = repo.file(TRACKER) else {
-        return Vec::new();
-    };
-    let listed = repo
-        .file(DOC_RULES)
-        .map(|rules| markdown::named_items(&rules.text, "### DOC-14"))
-        .unwrap_or_default();
-    let outline = Outline {
-        sections: listed.into_iter().map(|(name, _)| (name, false)).collect(),
-        source: "DOC-14",
-        document: "the tracker",
-        rule: "DOC-14",
-    };
-    let mut findings = outline.findings(tracker);
-    let mut lines = tracker.text.lines().enumerate();
-    if let Some((index, _)) = lines.find(|(_, line)| line.trim_end() == "## Current work") {
-        // Every word up to the next section counts, in subheadings and code blocks too. A
-        // line inside a code block never starts the next section.
-        let mut in_code = false;
-        let words: usize = lines
-            .take_while(|(_, text)| {
-                if text.trim_start().starts_with("```") {
-                    in_code = !in_code;
-                }
-                in_code || !text.starts_with("## ")
-            })
-            .map(|(_, text)| text.split_whitespace().count())
-            .sum();
-        let line = index + 1;
-        if words > CURRENT_WORK_WORDS {
-            findings.push(Finding::new(
-                TRACKER,
-                line,
-                format!(
-                    "Current work has {words} words, and DOC-14 allows {CURRENT_WORK_WORDS} (DOC-14)"
-                ),
-            ));
-        }
-    }
-    findings
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::catalog::tests::fixture_with;
-
-    const TRACKER: &str = "docs/MIGRATION.md";
 
     fn findings(changes: &[(&'static str, &'static str)]) -> Vec<String> {
         check(&Repo::of(&fixture_with(changes)))
@@ -384,19 +312,16 @@ mod tests {
 
     #[test]
     fn doc_08_the_fixture_keeps_every_format() {
-        let tracker = "# Tracker\n\n## Current work\n\nNext.\n\n## Decisions\n";
-
-        assert_eq!(findings(&[(TRACKER, tracker)]), Vec::<String>::new());
+        assert_eq!(findings(&[]), Vec::<String>::new());
     }
 
     #[test]
     fn doc_08_a_table_with_no_row_or_a_heading_with_nothing_under_it_fails() {
         let notes = "# Notes\n\n## Empty\n\n## Parent\n\n### Child\n\nText.\n\n\
                      ## Code\n\n```\n## not a heading\n```\n\n## Table\n\n| A |\n|---|\n\n## Last\n";
-        let tracker = "# Tracker\n\n## Known gaps\n\n| A |\n|---|\n";
 
         assert_eq!(
-            findings(&[("docs/operations/notes.md", notes), (TRACKER, tracker)])
+            findings(&[("docs/operations/notes.md", notes)])
                 .into_iter()
                 .filter(|finding| finding.contains("nothing under it") || finding.contains("no row"))
                 .collect::<Vec<_>>(),
@@ -534,7 +459,7 @@ mod tests {
 
     #[test]
     fn doc_08_a_rule_file_is_in_the_standards_readme_and_its_rules_use_its_prefix() {
-        let misplaced = "# Style\n\n### DOC-14 Misplaced\nThe statement.\n- Why: a reason.\n- Check: `review`.\n";
+        let misplaced = "# Style\n\n### DOC-02 Misplaced\nThe statement.\n- Why: a reason.\n- Check: `review`.\n";
         let unlisted = "# Shape\n\n### SHAPE-01 A rule\nThe statement.\n- Why: a reason.\n- Check: `review`.\n";
 
         assert_eq!(
@@ -543,70 +468,9 @@ mod tests {
                 ("docs/standards/shape.md", unlisted)
             ]),
             [
-                "docs/standards/style.md:3: DOC-14 is in `style.md`, whose rules start with STYLE- (DOC-08)",
+                "docs/standards/style.md:3: DOC-02 is in `style.md`, whose rules start with STYLE- (DOC-08)",
                 "docs/standards/shape.md:1: the standards README's table of files doesn't list `shape.md` (DOC-08)"
             ]
-        );
-    }
-
-    #[test]
-    fn doc_14_the_tracker_has_the_sections_the_rule_lists_in_order() {
-        let reordered = "# Tracker\n\n## Decisions\n\n## Current work\n\nNext.\n\n## Notes\n";
-        let short = "# Tracker\n\n## Current work\n\nNext.\n";
-
-        assert_eq!(
-            findings(&[(TRACKER, reordered)]),
-            [
-                "docs/MIGRATION.md:5: `## Current work` is out of order: DOC-14 lists it before `## Decisions` (DOC-14)",
-                "docs/MIGRATION.md:9: `## Notes` isn't a section DOC-14 lists (DOC-14)"
-            ]
-        );
-        assert_eq!(
-            findings(&[(TRACKER, short)]),
-            ["docs/MIGRATION.md:1: the tracker has no `## Decisions` section (DOC-14)"]
-        );
-    }
-
-    #[test]
-    fn doc_14_current_work_holds_at_most_200_words() {
-        let tracker = |words: usize| {
-            let text = format!(
-                "# Tracker\n\n## Current work\n\n{}\n\n## Decisions\n",
-                vec!["word"; words].join(" ")
-            );
-            &*Box::leak(text.into_boxed_str())
-        };
-
-        assert_eq!(findings(&[(TRACKER, tracker(200))]), Vec::<String>::new());
-        assert_eq!(
-            findings(&[(TRACKER, tracker(201))]),
-            ["docs/MIGRATION.md:3: Current work has 201 words, and DOC-14 allows 200 (DOC-14)"]
-        );
-    }
-
-    #[test]
-    fn doc_14_current_work_counts_every_word_up_to_the_next_section() {
-        let words = vec!["word"; 100].join(" ");
-        let text = format!(
-            "# Tracker\n\n## Current work\n\n{words}\n\n### More\n\n```\n{words}\n```\n\n## Decisions\n"
-        );
-
-        assert_eq!(
-            findings(&[(TRACKER, Box::leak(text.into_boxed_str()))]),
-            ["docs/MIGRATION.md:3: Current work has 204 words, and DOC-14 allows 200 (DOC-14)"]
-        );
-    }
-
-    #[test]
-    fn doc_14_a_heading_inside_a_code_block_doesnt_end_current_work() {
-        let words = vec!["word"; 100].join(" ");
-        let text = format!(
-            "# Tracker\n\n## Current work\n\n{words}\n\n```\n## a shell comment\n{words}\n```\n\n## Decisions\n"
-        );
-
-        assert_eq!(
-            findings(&[(TRACKER, Box::leak(text.into_boxed_str()))]),
-            ["docs/MIGRATION.md:3: Current work has 206 words, and DOC-14 allows 200 (DOC-14)"]
         );
     }
 

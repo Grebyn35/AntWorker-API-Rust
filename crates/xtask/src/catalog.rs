@@ -328,8 +328,7 @@ pub mod tests {
             ),
             (
                 "docs/standards/docs.md",
-                "# Docs\n\n### DOC-14 The tracker\nIts sections:\n\
-                 1. **Current work.** The next step.\n2. **Decisions.** The index.\n\
+                "# Docs\n\n### DOC-01 A rule of documents\nThe statement.\n\
                  - Why: a reason.\n- Check: `review`.\n",
             ),
             (

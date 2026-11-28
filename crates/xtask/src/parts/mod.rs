@@ -33,11 +33,6 @@ const SPECS: &str = "docs/spec/";
 /// The list of the optional parts and of `check-removable`'s runs, from the repository root.
 const LIST: &str = "crates/xtask/parts.yaml";
 
-/// The migration workspace (DOC-13), which the migration's close deletes, so a removal reads no
-/// word of a part in it, but deletes there what a part's markers mark, such as its reviews
-/// (ARCH-07).
-const MIGRATION: [&str; 2] = ["docs/inventory/", "docs/MIGRATION.md"];
-
 /// The part that holds what makes the others removable, which `just keep` removes with the parts
 /// that a fork doesn't keep, and `just remove` never removes.
 const REMOVAL: &str = "removal";
@@ -173,11 +168,6 @@ fn strings(entry: &Value, key: &str, of: &str) -> Result<Vec<String>, String> {
         .collect()
 }
 
-/// Whether `path` is one of the migration's own documents.
-fn is_migration(path: &str) -> bool {
-    MIGRATION.iter().any(|kept| path.starts_with(kept))
-}
-
 /// The files that `part` owns whole, text or not: its paths, and its module's migrations.
 fn owned(repo: &Repo, part: &Part) -> Vec<String> {
     let under = |path: &str, owner: &str| {
@@ -202,9 +192,8 @@ fn owned(repo: &Repo, part: &Part) -> Vec<String> {
 /// file, counted from 1.
 type Kept<'a> = (&'a str, Vec<(usize, &'a str)>);
 
-/// Each of `files`' lines that a removal kept, outside the migration's documents, that holds a
-/// word of a removed part, or ends one that the line before began, and each of the kept `paths`
-/// that holds one, text or not. A line break divides a word between two kept lines, as a sentence
+/// Each of `files`' lines that a removal kept that holds a word of a removed part, or ends one
+/// that the line before began, and each of the kept `paths` that holds one, text or not. A line break divides a word between two kept lines, as a sentence
 /// that the break divides reads, where it stands for one of the word's spaces: the word's text
 /// before that space ends the first line, without the white space that ends it, and its text
 /// after the space begins the next, as [`continued`] gives it.
@@ -222,7 +211,7 @@ fn leftovers<'a>(
         })
         .collect();
     let mut findings = Vec::new();
-    for path in paths.filter(|path| !is_migration(path)) {
+    for path in paths {
         for (part, word) in &words {
             if path.to_ascii_lowercase().contains(word) {
                 findings.push(Finding::new(
@@ -242,7 +231,7 @@ fn leftovers<'a>(
                 .map(move |(at, _)| (*part, word.as_str(), &word[..at], &word[at + 1..]))
         })
         .collect();
-    for (path, lines) in files.filter(|(path, _)| !is_migration(path)) {
+    for (path, lines) in files {
         let mut before = String::new();
         for (number, line) in lines {
             let line = line.to_ascii_lowercase();
@@ -731,33 +720,6 @@ mod tests {
         let places = leftover_places(&repo);
 
         assert_eq!(places, [("src/offers_test.rs".to_owned(), 1)]);
-    }
-
-    #[test]
-    fn arch_07_a_removal_reads_no_word_in_the_migration_s_documents() {
-        let repo = Repo::of(&[("docs/inventory/old.md", "The offers of the old API.")]);
-
-        let places = leftover_places(&repo);
-
-        assert!(places.is_empty(), "{places:?}");
-    }
-
-    #[test]
-    fn arch_07_the_migration_s_documents_hold_markers_that_name_parts() {
-        // The markers are built, so the source of these tests holds none.
-        let tracker = format!(
-            "| D1 | An offer's decision. <!-- {0} offers --> |\n| D2 | Another. <!-- {0} gone --> |\n",
-            "part:"
-        );
-        let repo = Repo::of(&[(LIST, "parts:\n"), ("docs/MIGRATION.md", tracker.as_str())]);
-
-        let findings = validate(&repo, &[offers()]);
-        let owners = markers::owners(&tracker, &["offers", "gone"]).unwrap();
-        let kept = markers::kept(&tracker, &owners, &["offers"]);
-
-        let places: Vec<usize> = findings.iter().map(|finding| finding.line).collect();
-        assert_eq!(places, [2]);
-        assert_eq!(kept.len(), 1, "{kept:?}");
     }
 
     #[test]

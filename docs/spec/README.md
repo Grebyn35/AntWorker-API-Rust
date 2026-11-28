@@ -19,7 +19,7 @@ A spec has these sections, in this order:
    - the IDs of the rules, or of the architecture decision records (ADRs), that it satisfies
    - the test prefix, such as `workspaces_005_`, that every test proving it starts with (TEST-01)
 6. **Design.** How the behaviors are met, where the code alone wouldn't make it clear. The tests named in Behaviors verify it. If this section and the code disagree, the code and its tests win, and this section is corrected.
-7. **Open design questions.** Questions only building will settle, each with what will settle it: a test, or the spec of the build step that decides it. When a question is settled, its answer moves into Design or Behaviors.
+7. **Open design questions.** Questions only building will settle, each with what will settle it, such as a test or a measurement. When a question is settled, its answer moves into Design or Behaviors.
 
 A section with nothing in it reads "None.", which a sentence that says why may follow, such as "None. No other module uses `system`."
 

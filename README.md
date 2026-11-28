@@ -1,6 +1,6 @@
 # AntWorker API
 
-A Rust API for workspace-based products, built as a template to fork. It is built module by module: [docs/spec/](docs/spec/README.md) states what each module guarantees, and [docs/MIGRATION.md](docs/MIGRATION.md) tracks what exists so far.
+A Rust API for workspace-based products, built as a template to fork. [docs/spec/](docs/spec/README.md) states what each module guarantees.
 
 ## Quickstart
 

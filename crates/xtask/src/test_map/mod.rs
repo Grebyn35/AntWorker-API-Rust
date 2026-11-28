@@ -3,11 +3,8 @@
 //! none but one of `xtask` under a `ci:` item and an end-to-end one under `ci: e2e`, as `rules.rs`
 //! says. The tests name what `named.rs` says of the modules' declarations (SEC-18, SEC-19), no
 //! test's wait counts its polls as `waits.rs` reads one (TEST-06), no two files of the tests
-//! define a function of one body, as `copies.rs` reads one (TEST-09), and the report shows which
-//! behaviors tests prove (DOC-09).
-//!
-//! While `docs/MIGRATION.md` exists, specs are written ahead of their code, so a behavior that
-//! no test proves is reported. Once the migration closes, it fails the check.
+//! define a function of one body, as `copies.rs` reads one (TEST-09), and a test proves every
+//! behavior of the specs, which the report counts by module (DOC-09).
 
 mod copies;
 mod named;
@@ -28,9 +25,6 @@ use crate::{
 /// The tests that each ID names, by the ID: each test's path, line and name.
 type Named = BTreeMap<String, Vec<(String, usize, String)>>;
 
-/// The migration tracker. While it exists, unproven behaviors are reported, not failed.
-const TRACKER: &str = "docs/MIGRATION.md";
-
 /// Runs the check.
 pub fn check(repo: &Repo, catalog: &Catalog) -> Outcome {
     let mut outcome = Outcome::default();
@@ -39,7 +33,6 @@ pub fn check(repo: &Repo, catalog: &Catalog) -> Outcome {
     outcome.findings.extend(rules::check(repo, &proven));
     outcome.findings.extend(waits::check(repo));
     outcome.findings.extend(copies::check(repo));
-    let strict = repo.file(TRACKER).is_none();
     let (mut proven_count, mut total) = (0, 0);
     for (prefix, behaviors) in catalog.behaviors() {
         let unproven: Vec<&Behavior> = behaviors
@@ -51,15 +44,13 @@ pub fn check(repo: &Repo, catalog: &Catalog) -> Outcome {
         outcome
             .report
             .push(module_line(prefix, behaviors.len(), &unproven));
-        if strict {
-            outcome.findings.extend(unproven.iter().map(|behavior| {
-                Finding::new(
-                    &behavior.path,
-                    behavior.line,
-                    format!("no test proves {} (DOC-09)", behavior.id),
-                )
-            }));
-        }
+        outcome.findings.extend(unproven.iter().map(|behavior| {
+            Finding::new(
+                &behavior.path,
+                behavior.line,
+                format!("no test proves {} (DOC-09)", behavior.id),
+            )
+        }));
     }
     outcome.report.insert(
         0,
@@ -183,14 +174,6 @@ mod tests {
     use super::*;
     use crate::catalog::tests::fixture_with;
 
-    /// What the check finds in the catalog's fixture with the files `extra`, during the
-    /// migration.
-    pub(super) fn run_with(extra: &[(&'static str, &'static str)]) -> Outcome {
-        let mut files = extra.to_vec();
-        files.push((TRACKER, ""));
-        run(&files)
-    }
-
     const TESTS: &str = "#[cfg(test)]
 mod tests {
     #[test]
@@ -209,21 +192,22 @@ mod tests {
 }
 ";
 
-    fn run(extra: &[(&'static str, &'static str)]) -> Outcome {
+    /// What the check finds in the catalog's fixture with the files `extra`.
+    pub(super) fn run(extra: &[(&'static str, &'static str)]) -> Outcome {
         let repo = Repo::of(&fixture_with(extra));
         check(&repo, &Catalog::read(&repo))
     }
 
     #[test]
     fn test_01_a_test_must_start_with_an_id_that_exists() {
-        let outcome = run(&[("crates/widgets/src/lib.rs", TESTS), (TRACKER, "")]);
+        let outcome = run(&[("crates/widgets/src/lib.rs", TESTS)]);
 
         // The fixture's STYLE-01 gives `test` nothing, which `rules.rs`'s own test reads.
         let findings: Vec<String> = outcome
             .findings
             .iter()
             .map(ToString::to_string)
-            .filter(|finding| !finding.contains("is named by"))
+            .filter(|finding| finding.ends_with("(TEST-01)") && !finding.contains("is named by"))
             .collect();
         assert_eq!(
             findings,
@@ -236,7 +220,7 @@ mod tests {
 
     #[test]
     fn doc_09_the_report_shows_which_behaviors_tests_prove() {
-        let outcome = run(&[("crates/widgets/src/lib.rs", TESTS), (TRACKER, "")]);
+        let outcome = run(&[("crates/widgets/src/lib.rs", TESTS)]);
 
         let widgets = format!("  WIDGETS{}1 of 2  unproven: WIDGETS-002", " ".repeat(14));
         assert_eq!(
@@ -249,18 +233,24 @@ mod tests {
     }
 
     #[test]
-    fn doc_09_an_unproven_behavior_fails_once_the_migration_closes() {
-        let during = run(&[(TRACKER, "")]);
-        let after = run(&[]);
+    fn doc_09_a_behavior_that_no_test_proves_fails() {
+        let unproven = |outcome: Outcome| -> Vec<String> {
+            let findings = outcome.findings.iter().map(ToString::to_string);
+            findings
+                .filter(|finding| finding.ends_with("(DOC-09)"))
+                .collect()
+        };
 
-        assert!(during.findings.is_empty());
-        let findings: Vec<String> = after.findings.iter().map(ToString::to_string).collect();
         assert_eq!(
-            findings,
+            unproven(run(&[])),
             [
                 "docs/spec/widgets.md:11: no test proves WIDGETS-001 (DOC-09)",
                 "docs/spec/widgets.md:12: no test proves WIDGETS-002 (DOC-09)"
             ]
+        );
+        assert_eq!(
+            unproven(run(&[("crates/widgets/src/lib.rs", TESTS)])),
+            ["docs/spec/widgets.md:12: no test proves WIDGETS-002 (DOC-09)"]
         );
     }
 

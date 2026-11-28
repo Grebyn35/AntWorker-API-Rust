@@ -9,9 +9,6 @@ use std::collections::{BTreeSet, HashMap};
 use super::dry_run::{Removal, is_rewritten};
 use crate::{Finding, catalog, docs, markdown, references, repo::Repo, text};
 
-/// The inventory, whose IDs are its own (DOC-12).
-const INVENTORY: &str = "docs/inventory/";
-
 /// What a line that defines an ID is.
 #[derive(Clone, Copy)]
 enum Definition {
@@ -51,12 +48,11 @@ impl<'a> Index<'a> {
     /// Reads `repo`: the behaviors that the specs' rows define, the rules that the headings of
     /// the standards define, and the ADRs that the first lines of their files define, as
     /// `check-docs` reads them (DOC-12); the behaviors, the rules and the ADRs that each line
-    /// cites, outside the inventory and the tests of the checks, as `check-docs` reads them: an
-    /// ID-shaped token that stands as a word of its own, and the test prefix, such as
-    /// `workspaces_005`, of a document's line or of a comment; the links of
-    /// each document, and of each Rust file's doc comments, that `check-docs` resolves; and the
-    /// Rust files that each document's line and each comment names, outside the inventory, by
-    /// the paths and the names that `check-docs` reads there (DOC-01).
+    /// cites, outside the tests of the checks, as `check-docs` reads them: an ID-shaped token
+    /// that stands as a word of its own, and the test prefix, such as `workspaces_005`, of a
+    /// document's line or of a comment; the links of each document, and of each Rust file's doc
+    /// comments, that `check-docs` resolves; and the Rust files that each document's line and
+    /// each comment names, by the paths and the names that `check-docs` reads there (DOC-01).
     pub(super) fn read(repo: &'a Repo) -> Self {
         let mut index = Self {
             defined: Vec::new(),
@@ -70,11 +66,7 @@ impl<'a> Index<'a> {
             let rules = catalog::document_in(path, "docs/standards/").is_some();
             let spec = catalog::document_in(path, "docs/spec/").is_some();
             let adr = catalog::document_in(path, catalog::ADRS).is_some();
-            let citing = if path.starts_with(INVENTORY) {
-                0
-            } else {
-                text::citing_lines(path, &file.text)
-            };
+            let citing = text::citing_lines(path, &file.text);
             for (at, line) in file.text.lines().enumerate() {
                 let number = at + 1;
                 let defined = if rules {
@@ -94,10 +86,8 @@ impl<'a> Index<'a> {
                 } else {
                     text::comment(path, line)
                 };
-                if !path.starts_with(INVENTORY) {
-                    for name in described.map(references::rust_paths).unwrap_or_default() {
-                        index.named.push((path, number, name));
-                    }
+                for name in described.map(references::rust_paths).unwrap_or_default() {
+                    index.named.push((path, number, name));
                 }
                 if at < citing {
                     for token in text::id_tokens(line) {

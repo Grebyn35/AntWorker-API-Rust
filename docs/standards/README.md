@@ -40,15 +40,17 @@ A `Check` line that names several kinds of check, or a check that covers part of
 | `test` | A test fails |
 | `review` | Only a reviewer can check it. Used when nothing above can |
 
-A `ci:` check that isn't listed in [docs/operations/ci.md](../operations/ci.md) doesn't exist yet. Until it is built, its rule is enforced by review.
+[docs/operations/ci.md](../operations/ci.md) lists each `ci:` check that a rule names, with what it enforces (DOC-12).
 
 ## Reviews
 
-A review checks a change, a module or the documents against these rules. It never asks for open-ended improvements. The whole codebase is reviewed once, as the migration's last review (ADR-0227). After it, a review's scope is a change or a module, never the whole codebase again: such a review finds `must-fix` findings and has them fixed as any review does, and a defect that is found outside a review is fixed as a defect, with its test.
+A review checks a change, a module or the documents against these rules. It never asks for open-ended improvements, and its scope is never the whole codebase: a defect that is found outside a review is fixed as a defect, with its test (ADR-0227).
 
 ### Passes
 
 A review runs in passes over its whole scope, or, where it reads the scope in areas, over the areas that haven't ended ([When the review stops](#when-the-review-stops)). Each pass is two independent reviews, by reviewers that use different models, read in different orders (one rule by rule, the other file by file), and don't see each other's findings. A pass's findings are the union of the two, with duplicates merged, and a finding is `must-fix` if either reviewer marks it so. The pass records how many findings each reviewer made and how many both made: when they share few, each one misses much, and more probably remains to find.
+
+A review is recorded in an issue, which it opens with its scope, and with its areas where it reads the scope in areas (ADR-0264). Each pass is written there as it ends, before anything it found is fixed: its number, those counts, how many of its findings are `must-fix`, how many of those are regressions, and its outcome under [When the review stops](#when-the-review-stops). The commits that act on a pass are added to it once they exist, and their messages hold each finding, its verification and its resolution. The issue closes when the review is complete.
 
 ### Findings
 
@@ -73,7 +75,7 @@ The review stops at the first of these:
 
 The second condition ends a review whose fixes bring in more defects than its reviewers still find, since another round of fixes would do the same; a pass with as many findings of the one tag as of the other goes on (ADR-0227). How many `must-fix` findings a pass reports, against the pass before, ends nothing: two reviewers find different defects, so a count can rise while every fix holds. The third condition is the one that ends every review: a scope that still yields new `must-fix` findings after five rounds of fixes points at loose rules more than at its code, and the resolutions below settle what remains.
 
-A review that reads its scope in areas, as the review of the whole codebase does, whose scope no one reviewer's agent holds, applies the three conditions to each area by itself (ADR-0223). The areas are groups of the scope's files, set before the first pass, each file in one area. A finding counts in the area that holds the file its defect is in: the code that breaks a statement, or the document whose statement says other than code that is right. After each pass, an area whose findings hold no `must-fix` one is complete, an area whose `must-fix` findings are more regressions than other defects stops, with the resolutions below for them, and the next pass reads the areas that are left, each to its sixth pass at most. A fix that changes a file of an area that has ended is checked as a changed item, as the last step below checks one. The review is complete once every area has ended.
+A review that reads its scope in areas, since no one reviewer's agent holds the scope, applies the three conditions to each area by itself (ADR-0223). The areas are groups of the scope's files, set before the first pass, each file in one area. A finding counts in the area that holds the file its defect is in: the code that breaks a statement, or the document whose statement says other than code that is right. After each pass, an area whose findings hold no `must-fix` one is complete, an area whose `must-fix` findings are more regressions than other defects stops, with the resolutions below for them, and the next pass reads the areas that are left, each to its sixth pass at most. A fix that changes a file of an area that has ended is checked as a changed item, as the last step below checks one. The review is complete once every area has ended.
 
 If the review stops under 2 or 3, each remaining `must-fix` finding gets exactly one resolution. No further full pass runs.
 - **Fix.** A defect in code is fixed, with a test that fails before the fix wherever a test can show it.
@@ -89,9 +91,9 @@ The changed items are then checked one by one. The documents never state somethi
 2. Decide it:
    - The repository's owner decides a change to what the API guarantees: a capability, a guarantee that a rule or a behavior states, the security bar, the handling of personal data, or the licenses dependencies may use.
    - The developer making the change decides any other change, such as how code is written, tested, checked or documented, or new wording that keeps a rule's meaning. The commit message gives the reason.
-3. Apply an accepted change in the commit that accepts it: rewrite the rule, and every spec and document it affects (DOC-07). Built code that doesn't follow the new rule yet is recorded as a known gap, with the step that brings it in line (DOC-04). No document goes on stating a rule that has been replaced.
+3. Apply an accepted change in the commit that accepts it: rewrite the rule, and every spec and document it affects (DOC-07). Built code that doesn't follow the new rule yet is recorded as an issue (DOC-07). No document goes on stating a rule that has been replaced.
 4. A change that reverses a decision gets a new ADR that supersedes the old one.
 
-A proposal that isn't decided at once waits with the step that decides it: the next step that builds or changes code the rule covers, because that step has the evidence.
+A proposal that isn't decided at once waits as an issue for the next change that builds or changes code the rule covers, because that change has the evidence.
 
 Rule IDs are never reused, so a retired rule leaves a gap in the numbering.

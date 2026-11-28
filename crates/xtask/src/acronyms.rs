@@ -1,7 +1,6 @@
 //! `check-docs`, the acronyms: a document spells out each acronym where it first uses it, unless
 //! the glossary lists it among those a developer is assumed to know, or among the names written
-//! in capitals (DOC-06). The migration workspace isn't checked, as DOC-06's Check line says, and
-//! a marker of unfinished work is DOC-04's to report.
+//! in capitals (DOC-06). A marker of unfinished work is DOC-04's to report.
 //!
 //! Each word that the glossary lists so is one that a line of a document other than the
 //! glossary's lists uses, in its prose ([`unused`]).
@@ -50,7 +49,7 @@ pub fn check(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
         }
     }
     for file in repo.files() {
-        if file.path.ends_with(".md") && docs::outside_migration(&file.path) {
+        if file.path.ends_with(".md") && docs::in_documentation_set(&file.path) {
             findings.extend(first_uses(&file.path, &file.text, &known, catalog));
         }
     }
@@ -66,7 +65,7 @@ pub fn unused(repo: &Repo) -> Vec<Finding> {
     };
     let mut used = BTreeSet::new();
     for file in repo.files() {
-        if !file.path.ends_with(".md") || !docs::outside_migration(&file.path) {
+        if !file.path.ends_with(".md") || !docs::in_documentation_set(&file.path) {
             continue;
         }
         for (_, line) in markdown::outside_code(&file.text) {
@@ -257,7 +256,7 @@ mod tests {
 
     #[test]
     fn doc_06_spelled_out_and_listed_acronyms_pass() {
-        let document = "Email goes over the Simple Mail Transfer Protocol (SMTP), then SMTP again.\nADRs (architecture decision records), and an HTTP API. SHA-256 is a name, and SCRAM-SHA-256 (Salted Challenge Response Authentication Mechanism) is spelled out. See [the inventory](inventory/SYNTHESIS.md) and `ERROR`. D12 and Q1 are IDs, and so is factor IV.\n";
+        let document = "Email goes over the Simple Mail Transfer Protocol (SMTP), then SMTP again.\nADRs (architecture decision records), and an HTTP API. SHA-256 is a name, and SCRAM-SHA-256 (Salted Challenge Response Authentication Mechanism) is spelled out. See [the summary](notes/SUMMARY.md) and `ERROR`. D12 and Q1 are IDs, and so is factor IV.\n";
         assert_eq!(findings(document), Vec::<String>::new());
     }
 

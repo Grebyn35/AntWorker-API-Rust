@@ -135,8 +135,8 @@ deny: advisories
     cargo deny --locked --target x86_64-apple-darwin check licenses
     cargo deny --locked --target aarch64-apple-darwin check licenses
 
-# Reports which spec behaviors tests prove, and fails on a test whose name doesn't start with a
-# behavior or rule ID that exists.
+# Reports which spec behaviors tests prove, and fails on a behavior that no test proves, and on a
+# test whose name doesn't start with a behavior or rule ID that exists.
 [doc("Reports which spec behaviors tests prove")]
 [group('check')]
 check-test-map:
@@ -186,9 +186,8 @@ alert-rules:
 
 # Fails on a link, ID or named CI check that doesn't resolve, a history marker, an unfinished-work
 # marker, a document outside the documentation set, an acronym not spelled out where a document
-# first uses it, a sentence, paragraph or cell of more words than DOC-15 allows, a spec, rule or
-# tracker whose format breaks DOC-08 or DOC-14, or a spec's Routes table that doesn't match
-# openapi.json.
+# first uses it, a sentence, paragraph or cell of more words than DOC-15 allows, a spec or a rule
+# whose format breaks DOC-08, or a spec's Routes table that doesn't match openapi.json.
 [doc("Fails on a document whose links, IDs or format break the rules")]
 [group('check')]
 check-docs:

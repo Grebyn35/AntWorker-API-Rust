@@ -1,57 +1,23 @@
 //! `check-docs`, for what documents and comments name besides links and IDs:
 //! - a behavior's or rule's test prefix, such as `workspaces_005`, names an ID that exists
 //!   (DOC-12);
-//! - a path to a Rust file, such as `events/hub.rs`, names a file that exists (DOC-01);
-//! - no document or comment names a codebase this one replaces, by its name or by a phrase, and
-//!   only the places DOC-13 lists point into the inventory (DOC-13).
+//! - a path to a Rust file, such as `events/hub.rs`, names a file that exists (DOC-01).
 //!
-//! It reads every Markdown document, and every comment of a file whose comments `text` can find,
-//! but the inventory's, whose IDs are its own, for test prefixes and Rust paths. It reads every
-//! text file but the migration workspace's, whose tracker and inventory record the codebase this
-//! one replaces, for its name, and those files but the other places that DOC-13 lists, in
-//! [`INVENTORY_POINTERS`], for the phrases that name it and the inventory's paths: of a Rust
-//! file, its comments, and of any other file, every line.
+//! It reads every line of a Markdown document, and every comment of another file whose comments
+//! `text` can find.
 
 use crate::{Finding, catalog::Catalog, repo::Repo, text};
 
-/// The inventory, whose IDs are its own (DOC-12).
-const INVENTORY: &str = "docs/inventory/";
-
-/// The migration workspace (DOC-13).
-const WORKSPACE: [&str; 2] = [INVENTORY, "docs/MIGRATION.md"];
-
-/// The places besides the workspace that may point into the inventory (DOC-13).
-const INVENTORY_POINTERS: [&str; 3] = [
-    "CLAUDE.md",
-    ".claude/skills/conformance-review/SKILL.md",
-    "docs/standards/docs.md",
-];
-
-/// The names of the codebases this one replaces (DOC-13).
-pub const OLD_NAMES: [&str; 1] = ["AntWorker-API"];
-
-/// The phrases that name the codebases this one replaces without their names (DOC-13). The
-/// places that may point into the inventory may say what it describes.
-const OLD_PHRASES: [&str; 3] = ["the old API", "the old client", "the old codebase"];
-
-/// Every test prefix, Rust path, old name and inventory path that the documents and comments name
-/// wrongly.
+/// Every test prefix and Rust path that the documents and comments name wrongly.
 pub fn check(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
     let rust_files: Vec<&str> = repo.paths().filter(|path| path.ends_with(".rs")).collect();
     let mut findings = Vec::new();
     for file in repo.files() {
         let path = file.path.as_str();
-        if path.starts_with(INVENTORY) {
-            continue;
-        }
-        let workspace = WORKSPACE.iter().any(|place| path.starts_with(place));
         let markdown = path.ends_with(".md");
-        let rust = path.ends_with(".rs");
         let citing = text::citing_lines(path, &file.text);
         for (index, line) in file.text.lines().enumerate() {
             let mut found = |message: String| findings.push(Finding::new(path, index + 1, message));
-            // A Rust file's code names what it checks, such as the inventory's path; its comments
-            // describe it, as every other file's comments do.
             let comment = text::comment(path, line);
             let described = if markdown { Some(line) } else { comment };
             let cites = index < citing;
@@ -73,36 +39,6 @@ pub fn check(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                         "`{cited}` names no file of the repository (DOC-01)"
                     ));
                 }
-            }
-            if workspace {
-                continue;
-            }
-            let Some(text) = (if rust { comment } else { Some(line) }) else {
-                continue;
-            };
-            for name in OLD_NAMES {
-                let named = text.match_indices(name).any(|(start, _)| {
-                    !text[start + name.len()..]
-                        .starts_with(|c: char| c.is_alphanumeric() || c == '-')
-                });
-                if named {
-                    found(format!(
-                        "`{name}` names the old codebase, which a fork never saw (DOC-13)"
-                    ));
-                }
-            }
-            for phrase in OLD_PHRASES {
-                if text::has_phrase(text, phrase) && !INVENTORY_POINTERS.contains(&path) {
-                    found(format!(
-                        "\"{phrase}\" names the old codebase, which a fork never saw (DOC-13)"
-                    ));
-                }
-            }
-            if text.contains("inventory/") && !INVENTORY_POINTERS.contains(&path) {
-                found(
-                    "a path into the inventory, which only the places DOC-13 lists hold (DOC-13)"
-                        .to_owned(),
-                );
             }
         }
     }
@@ -239,39 +175,17 @@ mod tests {
             ("crates/platform/src/events/hub.rs", "// The hub.\n"),
             (
                 "docs/guide.md",
-                "Proven by `things_001_` and `things_002_`, in events/hub.rs and events/gone.rs.\n\
-                 The old AntWorker-API did it; AntWorker-API-Rust does it.\n\
-                 See [the trace](inventory/decision-trace.md).\nThe old API never did.\n",
+                "Proven by `things_001_` and `things_002_`, in events/hub.rs and events/gone.rs.\n",
             ),
+            // A Rust file's code describes nothing: its comments do, as every other file's.
             (
                 "crates/app/src/lib.rs",
-                "let path = \"docs/inventory/\";\n// things_009_ proves it.\n",
+                "let prefix = \"things_010_\";\nlet path = \"gone/code.rs\";\n// things_009_ proves it.\n",
             ),
-            (
-                "docs/MIGRATION.md",
-                "AntWorker-API, things_005_, gone/old.rs, inventory/x.md, things_001_\n",
-            ),
-            ("docs/inventory/old.md", "things_007_ in old/file.rs\n"),
-            (
-                "deploy/tasks/old.sh",
-                "# As AntWorker-API did.\n. ./docs/inventory/x.sh\n",
-            ),
+            ("docs/notes.md", "things_005_, gone/old.rs, things_001_\n"),
             (
                 "justfile",
                 "# things_008_ is read here, as every comment is.\n",
-            ),
-            (
-                "CLAUDE.md",
-                "The old API is described in docs/inventory/.\n",
-            ),
-            (
-                "docs/standards/docs.md",
-                "The inventory, docs/inventory/, describes the old codebase.\n",
-            ),
-            // Not among the places that DOC-13 lists.
-            (
-                "docs/architecture.md",
-                "See [the synthesis](inventory/SYNTHESIS.md).\n",
             ),
         ]);
         let catalog = Catalog::read(&repo);
@@ -298,8 +212,8 @@ mod tests {
             &found("DOC-12"),
             &[
                 "crates/app/src/lib.rs:`things_009` is the test prefix",
-                "docs/MIGRATION.md:`things_005` is the test prefix",
                 "docs/guide.md:`things_002` is the test prefix of THINGS-002",
+                "docs/notes.md:`things_005` is the test prefix",
                 "justfile:`things_008` is the test prefix",
             ],
         );
@@ -310,23 +224,8 @@ mod tests {
         assert_starts(
             &found("DOC-01"),
             &[
-                "docs/MIGRATION.md:`gone/old.rs` names no file",
                 "docs/guide.md:`events/gone.rs` names no file",
-            ],
-        );
-    }
-
-    #[test]
-    fn doc_13_only_the_places_it_lists_name_the_old_codebase_or_point_into_the_inventory() {
-        assert_starts(
-            &found("DOC-13"),
-            &[
-                "deploy/tasks/old.sh:`AntWorker-API` names the old codebase",
-                "deploy/tasks/old.sh:a path into the inventory",
-                "docs/architecture.md:a path into the inventory",
-                "docs/guide.md:\"the old API\" names the old codebase",
-                "docs/guide.md:`AntWorker-API` names the old codebase",
-                "docs/guide.md:a path into the inventory",
+                "docs/notes.md:`gone/old.rs` names no file",
             ],
         );
     }

@@ -120,7 +120,7 @@ fn untested(id: &str, line: &str, proven: &Named) -> Vec<Finding> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::run_with;
+    use super::super::tests::run;
 
     #[test]
     fn test_01_a_rule_whose_check_names_test_needs_a_test_or_a_cited_id_with_one() {
@@ -132,7 +132,7 @@ mod tests {
                      ### STYLE-04 Cites nothing\nIt holds, as STYLE-01 does.\n- Check: `test`.\n\n\
                      ### STYLE-05 Left to review\nIt holds.\n- Check: `review` of each test.\n";
         let tests = "#[test]\nfn widgets_001_works() {}\n#[test]\nfn style_01_holds() {}\n";
-        let outcome = run_with(&[
+        let outcome = run(&[
             ("docs/standards/style.md", rules),
             ("crates/widgets/src/lib.rs", tests),
         ]);
@@ -166,7 +166,7 @@ mod tests {
                      ### STYLE-05 Left to a check alone\nIt holds.\n- Check: `ci: check-style`.\n";
         let named = "#[test]\nfn style_01_holds() {}\n#[test]\nfn style_02_holds() {}\n";
         let unchecked = "#[test]\nfn style_03_is_checked() {}\n";
-        let outcome = run_with(&[
+        let outcome = run(&[
             ("docs/standards/style.md", rules),
             ("crates/widgets/src/lib.rs", named),
             (
@@ -231,7 +231,7 @@ mod tests {
                      - `test` (WIDGETS-001): the first half.\n  - `review`: the rest.\n\
                      Not the list's, `test`.\n";
         let tests = "#[test]\nfn widgets_001_works() {}\n#[test]\nfn style_01_holds() {}\n";
-        let outcome = run_with(&[
+        let outcome = run(&[
             ("docs/standards/style.md", rules),
             ("crates/widgets/src/lib.rs", tests),
         ]);

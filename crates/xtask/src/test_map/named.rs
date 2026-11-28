@@ -176,7 +176,7 @@ fn holds(text: &str, name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::run_with;
+    use super::super::tests::run;
 
     #[test]
     fn sec_19_a_workspace_event_that_no_sec_19_test_names_fails() {
@@ -196,7 +196,7 @@ mod tests {
                      \x20   \"thing.gone\"\n\
                      }\n\
                      }\n";
-        let outcome = run_with(&[
+        let outcome = run(&[
             ("crates/app/src/modules/things/events.rs", declared),
             ("crates/app/tests/integration/things.rs", tests),
         ]);
@@ -225,7 +225,7 @@ mod tests {
                      \x20   assert_eq!(event.name(), Some(\"thing.made\"));\n\
                      }\n";
 
-        let outcome = run_with(&[
+        let outcome = run(&[
             ("crates/app/src/modules/things/events.rs", declared),
             ("crates/app/tests/integration/things.rs", tests),
         ]);
@@ -256,7 +256,7 @@ mod tests {
                      \x20   let _ = (\"thing.sent_at\", \"a_thing.sent\", \"thing.sent.twice\");\n\
                      }\n";
         let unit = "#[test]\nfn things_001_names_it() {\n    let _ = \"thing.gone\";\n}\n";
-        let outcome = run_with(&[
+        let outcome = run(&[
             ("crates/app/src/modules/things/audit.rs", declared),
             ("crates/app/tests/integration/things.rs", tests),
             ("crates/app/src/modules/things/service.rs", unit),

@@ -1,6 +1,7 @@
 //! `check-docs`, the bounds on words: no sentence of a document holds more than 100 words, no
 //! cell of a table more than 200, and no other block below, such as a paragraph of a list's
-//! item, more than 300 (DOC-15). The migration workspace isn't checked, as DOC-15 says.
+//! item, more than 300 (DOC-15). The check reads the documents of the documentation set
+//! (DOC-05).
 //!
 //! What the check reads, through the Markdown parser:
 //! - A block is a paragraph, a heading, which is held to a paragraph's bound, a cell of a
@@ -29,7 +30,7 @@ const CELL: usize = 200;
 /// Runs the check.
 pub fn check(repo: &Repo) -> Vec<Finding> {
     repo.files()
-        .filter(|file| file.path.ends_with(".md") && docs::outside_migration(&file.path))
+        .filter(|file| file.path.ends_with(".md") && docs::in_documentation_set(&file.path))
         .flat_map(|file| over(&file.path, &file.text))
         .collect()
 }
@@ -427,11 +428,10 @@ mod tests {
     // end part: removal
 
     #[test]
-    fn doc_15_the_migration_workspace_is_not_read() {
+    fn doc_15_a_markdown_file_outside_the_documentation_set_is_not_read() {
         let long = format!("{}.\n", words(101));
         let repo = Repo::of(&[
-            ("docs/MIGRATION.md", long.as_str()),
-            ("docs/inventory/old.md", long.as_str()),
+            ("crates/widgets/NOTES.md", long.as_str()),
             ("docs/spec/widgets.md", long.as_str()),
         ]);
 

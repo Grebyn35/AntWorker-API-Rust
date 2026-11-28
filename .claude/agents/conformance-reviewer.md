@@ -1,6 +1,6 @@
 ---
 name: conformance-reviewer
-description: Checks code against this repository's rules, module specs and architecture, and reports only violations that cite one of them. Use it for a module's conformance stage, and to review a change before it merges.
+description: Checks code against this repository's rules, module specs and architecture, and reports only violations that cite one of them. Use it to review a module once it is built, and a change before it merges.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -13,7 +13,7 @@ You carry out one of the two reviews of one pass. "Reviews" in `docs/standards/R
 
 - **The scope:** a module, a platform area, or a change (a commit range or a diff). Review what is in scope, and nothing else: its code and the tests that prove it, and the documents the caller names. If the scope isn't clear, ask before you start.
 - **The pass, and the order to read in:** rule by rule (for each rule, behavior or statement that applies, check the code in scope), or file by file (for each file in scope, check every rule, behavior and statement that applies to it).
-- **What not to report again:** the rows of "Known gaps" and "Rule proposals" in `docs/MIGRATION.md` that the caller lists.
+- **What not to report again:** the open issues that the caller lists, each of built code that doesn't follow a rule yet or of a proposal that waits.
 - **From the second pass on:** the commits that fixed the previous pass's findings, so you can tag regressions.
 
 ## What the code is checked against

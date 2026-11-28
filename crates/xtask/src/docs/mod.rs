@@ -3,13 +3,11 @@
 //! `enforced`); prose and comments hold no history markers (DOC-01) and no unfinished-work
 //! markers (DOC-04); every document belongs to the documentation set (DOC-05); documents spell
 //! out acronyms where they first use them (DOC-06, in `acronyms`), and hold no sentence,
-//! paragraph or cell of more words than its bound (DOC-15, in `words`); specs, rules, tables and
-//! the tracker keep their formats (DOC-08 and DOC-14, in `formats`); each spec's Routes table
-//! matches `openapi.json` (DOC-08, in `routes`); the accounts spec's tables of the personal data
-//! contracts match the contracts that the composition root registers (DOC-07, in `contracts`);
-//! and test prefixes, paths to Rust files, the name of a codebase this one replaces, and paths
-//! into the inventory are named only where they resolve or DOC-13 allows (`references`), and no
-//! document or comment cites a decision in the inventory's form (DOC-13); two lists that
+//! paragraph or cell of more words than its bound (DOC-15, in `words`); specs, rules and tables
+//! keep their formats (DOC-08, in `formats`); each spec's Routes table matches `openapi.json`
+//! (DOC-08, in `routes`); the accounts spec's tables of the personal data contracts match the
+//! contracts that the composition root registers (DOC-07, in `contracts`); test prefixes and
+//! paths to Rust files name what exists (DOC-12 and DOC-01, in `references`); two lists that
 //! documents keep of the code hold what the code holds (DOC-01, in `listings`); and the ADRs keep
 //! their format, and those that the newest final release holds their text (DOC-10, in `adrs`).
 
@@ -35,13 +33,6 @@ const HISTORY: [&str; 5] = ["previously", "no longer", "used to", "legacy", "now
 
 /// Words that mark unfinished work (DOC-04).
 pub const UNFINISHED: [&str; 3] = ["TODO", "FIXME", "XXX"];
-
-/// The migration workspace's inventory (DOC-13), which numbers its entries with IDs of its own.
-/// No ID, marker or comment in it is checked.
-const INVENTORY: &str = "docs/inventory/";
-
-/// The migration tracker, the other part of the migration workspace (DOC-13).
-const TRACKER: &str = "docs/MIGRATION.md";
 
 /// The release notes for forks, one of history's homes (DOC-01, DOC-11).
 const CHANGELOG: &str = "CHANGELOG.md";
@@ -105,12 +96,12 @@ pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&adrs::Released>) 
 }
 
 /// No two headings of a document share their text, so each anchor names one heading (DOC-12),
-/// but in the inventory and in the changelog, whose sections each repeat the headings of Keep a
-/// Changelog (DOC-11): a link to one of those that [`unresolved`] reads fails instead.
+/// but in the changelog, whose sections each repeat the headings of Keep a Changelog (DOC-11): a
+/// link to one of those that [`unresolved`] reads fails instead.
 fn headings(documents: &BTreeMap<&str, &markdown::Document>) -> Vec<Finding> {
     documents
         .iter()
-        .filter(|(path, _)| !path.starts_with(INVENTORY) && **path != CHANGELOG)
+        .filter(|(path, _)| **path != CHANGELOG)
         .flat_map(|(path, document)| {
             document.repeated_headings.iter().map(|(line, heading)| {
                 Finding::new(
@@ -254,20 +245,16 @@ fn join(directory: &str, relative: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// Every rule, behavior or ADR ID cited outside the inventory, the query cache in `.sqlx/`, which
-/// sqlx-cli writes from the queries of the code, where the check reads them, and `Cargo.lock`,
-/// which Cargo writes, and outside a check's own tests (`text::citing_lines`), exists (DOC-12).
-/// A token whose prefix is `ADR`, or one that a rule or a module uses, is an ID; another, such as
-/// `SHA-256`, isn't. On those lines, no
-/// document's line and no comment, as `text::comment` finds one, cites a decision in the
-/// inventory's form, as `text::decision_citations` reads it (DOC-13).
+/// Every rule, behavior or ADR ID cited outside the query cache in `.sqlx/`, which sqlx-cli
+/// writes from the queries of the code, where the check reads them, and `Cargo.lock`, which Cargo
+/// writes, and outside a check's own tests (`text::citing_lines`), exists (DOC-12). A token whose
+/// prefix is `ADR`, or one that a rule or a module uses, is an ID; another, such as `SHA-256`,
+/// isn't.
 fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
     let mut findings = Vec::new();
-    let cited = repo.files().filter(|file| {
-        !file.path.starts_with(INVENTORY)
-            && !file.path.starts_with(".sqlx/")
-            && file.path != "Cargo.lock"
-    });
+    let cited = repo
+        .files()
+        .filter(|file| !file.path.starts_with(".sqlx/") && file.path != "Cargo.lock");
     for file in cited {
         let citing = text::citing_lines(&file.path, &file.text);
         for (index, line) in file.text.lines().take(citing).enumerate() {
@@ -281,39 +268,18 @@ fn ids(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                     ));
                 }
             }
-            let described = if file.path.ends_with(".md") {
-                Some(line)
-            } else {
-                text::comment(&file.path, line)
-            };
-            for decision in described.map(text::decision_citations).unwrap_or_default() {
-                findings.push(Finding::new(
-                    &file.path,
-                    index + 1,
-                    format!(
-                        "{decision} cites a decision in the inventory's form: cite its ADR, \
-                         `ADR-` and four digits (DOC-13)"
-                    ),
-                ));
-            }
         }
     }
     findings
 }
 
-/// Every CI check a rule names is listed: in the task column of the table of checks in
-/// `docs/operations/ci.md` once it is built, and in the first column of the tracker's table of
-/// CI checks until then (DOC-12).
+/// Every CI check a rule names is listed in the task column of the table of checks in
+/// `docs/operations/ci.md` (DOC-12).
 fn named_checks(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
     let mut listed = BTreeSet::new();
     if let Some(ci) = repo.file("docs/operations/ci.md") {
         listed.extend(column(&ci.text, "Checks that exist", |header| {
             header.contains("task")
-        }));
-    }
-    if let Some(tracker) = repo.file(TRACKER) {
-        listed.extend(column(&tracker.text, "CI checks", |header| {
-            header == "Check"
         }));
     }
     catalog
@@ -325,7 +291,7 @@ fn named_checks(repo: &Repo, catalog: &Catalog) -> Vec<Finding> {
                 &check.path,
                 check.line,
                 format!(
-                    "`ci: {}` names a check that neither docs/operations/ci.md nor the CI checks in {TRACKER} list (DOC-12)",
+                    "`ci: {}` names a check that docs/operations/ci.md doesn't list (DOC-12)",
                     check.name
                 ),
             )
@@ -353,15 +319,12 @@ fn column(text: &str, section: &str, chooses: impl Fn(&str) -> bool) -> Vec<Stri
     spans
 }
 
-/// Prose outside the inventory holds no unfinished-work markers (DOC-04), and no history markers
-/// (DOC-01) outside the documents that are history's homes, the changelog and the ADRs. Code
-/// spans and code blocks aren't prose, so a document can name a marker in one.
+/// Prose holds no unfinished-work markers (DOC-04), and no history markers (DOC-01) outside the
+/// documents that are history's homes, the changelog and the ADRs. Code spans and code blocks
+/// aren't prose, so a document can name a marker in one.
 fn prose_markers(documents: &BTreeMap<&str, &markdown::Document>) -> Vec<Finding> {
     let mut findings = Vec::new();
     for (path, document) in documents {
-        if path.starts_with(INVENTORY) {
-            continue;
-        }
         let records_history = *path == CHANGELOG || path.starts_with(ADRS);
         for (line, prose) in &document.prose {
             if !records_history {
@@ -450,32 +413,24 @@ fn locations(repo: &Repo) -> Vec<Finding> {
         .collect()
 }
 
-/// Whether `path` is a document of the documentation set outside the migration workspace,
-/// which DOC-06's check of acronyms and DOC-15's of words read.
-pub fn outside_migration(path: &str) -> bool {
-    in_documentation_set(path) && !path.starts_with(INVENTORY) && path != TRACKER
-}
-
-/// Whether `path` belongs to the documentation set (DOC-05), or to the migration workspace
-/// (DOC-13).
-fn in_documentation_set(path: &str) -> bool {
-    const FILES: [&str; 7] = [
+/// Whether `path` belongs to the documentation set (DOC-05), whose documents DOC-06's check of
+/// acronyms and DOC-15's of words read.
+pub fn in_documentation_set(path: &str) -> bool {
+    const FILES: [&str; 6] = [
         "README.md",
         "CLAUDE.md",
         "SECURITY.md",
         CHANGELOG,
         "docs/architecture.md",
         "docs/coverage.md",
-        TRACKER,
     ];
-    const DIRECTORIES: [&str; 7] = [
+    const DIRECTORIES: [&str; 6] = [
         "docs/standards/",
         "docs/spec/",
         ADRS,
         "docs/operations/",
         "docs/guides/",
         ".claude/",
-        INVENTORY,
     ];
     FILES.contains(&path)
         || DIRECTORIES
@@ -577,13 +532,9 @@ mod tests {
     fn doc_12_two_headings_of_one_text_are_reported_linked_or_not() {
         let guide =
             "# Guide\n\n## Notes\n\nText.\n\n## Steps\nSteps.\n## Notes\n\n```\n## Notes\n```\n";
-        let inventory = "# Old\n\n## Notes\n\n## Notes\n";
 
         assert_eq!(
-            findings(&[
-                ("docs/guides/guide.md", guide),
-                ("docs/inventory/old.md", inventory)
-            ]),
+            findings(&[("docs/guides/guide.md", guide)]),
             [
                 "docs/guides/guide.md:9: an earlier heading also reads `Notes`, so their anchors \
                  follow their order: give each heading a text of its own (DOC-12)"
@@ -623,41 +574,6 @@ mod tests {
     }
 
     #[test]
-    fn doc_13_a_decision_cited_in_the_inventory_s_form_is_reported() {
-        let refused = |decision: &str| {
-            format!(
-                "{decision} cites a decision in the inventory's form: cite its ADR, `ADR-` and \
-                 four digits (DOC-13)"
-            )
-        };
-        let source = "/// As D4 says, and D12 (D3x, XD2 and D are none).\nfn f() {}\n\n\
-                      #[cfg(test)]\nmod tests {\n    // D5 here.\n}\n";
-        // A line of code, or a value of a file of settings, holds no citation.
-        let code = "const LABEL: &str = \"D9\";\n";
-        let settings = "label: D10 # but D11 here\n";
-
-        assert_eq!(
-            findings(&[
-                ("crates/widgets/src/lib.rs", source),
-                ("crates/xtask/src/widgets.rs", source),
-                ("crates/widgets/src/label.rs", code),
-                ("deploy/labels.yaml", settings),
-                ("docs/guides/a.md", "As `D7` says.\n"),
-                ("docs/inventory/old.md", "As D8 says.\n"),
-            ]),
-            [
-                format!("crates/widgets/src/lib.rs:1: {}", refused("D4")),
-                format!("crates/widgets/src/lib.rs:1: {}", refused("D12")),
-                format!("crates/widgets/src/lib.rs:6: {}", refused("D5")),
-                format!("crates/xtask/src/widgets.rs:1: {}", refused("D4")),
-                format!("crates/xtask/src/widgets.rs:1: {}", refused("D12")),
-                format!("deploy/labels.yaml:1: {}", refused("D11")),
-                format!("docs/guides/a.md:1: {}", refused("D7")),
-            ]
-        );
-    }
-
-    #[test]
     fn doc_12_a_doc_comment_s_link_that_doesn_t_resolve_is_reported() {
         let source = "//! The module ([spec](../../docs/spec/widgets.md)).\n\
                       /// See [the gone spec](../../docs/spec/gadgets.md), [`Item`], \
@@ -688,27 +604,22 @@ mod tests {
     #[test]
     fn doc_12_a_named_check_that_no_list_includes_is_reported() {
         let rules = "# Style\n\n### STYLE-01 A rule\nThe statement.\n- Why: a reason.\n\
-                     - Check: `ci: check-shape`, `ci: check-style` and `ci: check-later`.\n";
+                     - Check: `ci: check-shape` and `ci: check-style`.\n";
         let ci = "# CI\n\nThe prose names `check-shape`, which lists nothing.\n\n\
                   ## Checks that exist\n\n| Check | `just` task | Enforces |\n|---|---|---|\n\
                   | Style | `check-style` | STYLE-01 |\n";
-        let tracker = "# Tracker\n\n## Current work\n\nNext, `check-shape`.\n\n## Decisions\n\n\
-                       ## CI checks\n\n| Check | Step |\n|---|---|\n| `check-later` | 2 |\n";
 
         let found = findings(&[
             ("docs/standards/style.md", rules),
             ("docs/operations/ci.md", ci),
-            (TRACKER, tracker),
         ]);
 
         assert!(
-            found.contains(&"docs/standards/style.md:6: `ci: check-shape` names a check that neither docs/operations/ci.md nor the CI checks in docs/MIGRATION.md list (DOC-12)".to_owned()),
+            found.contains(&"docs/standards/style.md:6: `ci: check-shape` names a check that docs/operations/ci.md doesn't list (DOC-12)".to_owned()),
             "{found:?}"
         );
         assert!(
-            !found
-                .iter()
-                .any(|finding| finding.contains("check-style") || finding.contains("check-later")),
+            !found.iter().any(|finding| finding.contains("check-style")),
             "{found:?}"
         );
     }
@@ -716,18 +627,18 @@ mod tests {
     #[test]
     fn doc_01_history_markers_in_prose_and_comments_are_reported() {
         let spec = "# Widgets\n\nIt previously used `legacy` names.\n\n```\nused to\n```\n";
-        let tracker = "# Tracker\n\n## Current work\n\nThis no longer applies.\n\n## Decisions\n";
+        let notes = "# Notes\n\nThis no longer applies.\n";
         let config = "name = \"a\" # set on 2026-01-02\n";
 
         assert_eq!(
             findings(&[
                 ("docs/guides/history.md", spec),
-                (TRACKER, tracker),
+                ("docs/operations/notes.md", notes),
                 ("Cargo.toml", config),
             ]),
             [
-                "docs/MIGRATION.md:5: \"no longer\" describes history; describe the current state (DOC-01)",
                 "docs/guides/history.md:3: \"previously\" describes history; describe the current state (DOC-01)",
+                "docs/operations/notes.md:3: \"no longer\" describes history; describe the current state (DOC-01)",
                 "Cargo.toml:1: a date in a comment records when something was written; describe the current state (DOC-01)"
             ]
         );

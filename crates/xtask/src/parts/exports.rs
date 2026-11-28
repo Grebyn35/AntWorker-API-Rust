@@ -7,10 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use syn::{Item, UseTree, Visibility};
 
-use super::{
-    dry_run::{Removal, is_rewritten},
-    is_migration,
-};
+use super::dry_run::{Removal, is_rewritten};
 use crate::{Finding, repo::Repo, text};
 
 /// The directory of the modules, each of which gives the others what its `mod.rs` exports.
@@ -27,9 +24,8 @@ struct Export<'a> {
 }
 
 /// The modules' exports, and each `<module>::<name>` that a line holds where `<module>` is a
-/// module, outside the migration's documents, the files a removal writes again and the tests of
-/// the checks, whose code is made up for a check to read (DOC-12): the line's file, its number,
-/// the module and the name.
+/// module, outside the files a removal writes again and the tests of the checks, whose code is
+/// made up for a check to read (DOC-12): the line's file, its number, the module and the name.
 pub(super) struct Exports<'a> {
     exported: Vec<Export<'a>>,
     named: Vec<(&'a str, usize, &'a str, &'a str)>,
@@ -72,10 +68,7 @@ impl<'a> Exports<'a> {
         }
         let modules: HashSet<&str> = exported.iter().map(|export| export.module).collect();
         let mut named = Vec::new();
-        for file in repo
-            .files()
-            .filter(|file| !is_migration(&file.path) && !is_rewritten(&file.path))
-        {
+        for file in repo.files().filter(|file| !is_rewritten(&file.path)) {
             let citing = text::citing_lines(&file.path, &file.text);
             for (at, line) in file.text.lines().take(citing).enumerate() {
                 for (module, name) in paths(line) {

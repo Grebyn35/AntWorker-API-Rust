@@ -6,8 +6,8 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{
-    LIST, Part, REMOVAL, Run, asvs, citations, exports, imports, is_migration, leftovers, list,
-    markers, matrix, owned, validate,
+    LIST, Part, REMOVAL, Run, asvs, citations, exports, imports, leftovers, list, markers, matrix,
+    owned, validate,
 };
 use crate::{
     Finding, Outcome, metrics,
@@ -32,10 +32,7 @@ pub fn check(repo: &Repo) -> Outcome {
         }
     };
     let mut findings = validate(repo, &parts);
-    for file in repo
-        .files()
-        .filter(|file| file.path.ends_with(".rs") && !is_migration(&file.path))
-    {
+    for file in repo.files().filter(|file| file.path.ends_with(".rs")) {
         for line in markers::misplaced_in_rust(&file.text) {
             findings.push(Finding::new(
                 &file.path,
@@ -531,7 +528,6 @@ mod tests {
             ),
             ("docs/standards/style.md", &rules),
             ("docs/a.md", &doc),
-            ("docs/inventory/old.md", "THINGS-002 of the old codebase.\n"),
             ("crates/xtask/src/a.rs", code),
             ("src/shop/a.rs", ""),
         ]);
@@ -624,7 +620,6 @@ mod tests {
         let repo = Repo::of(&[
             (LIST, &list),
             ("docs/a.md", &doc),
-            ("docs/inventory/old.md", "See `prices.rs`.\n"),
             ("src/a.rs", code),
             ("src/jobs.rs", ""),
             ("src/shop/jobs.rs", ""),
@@ -670,7 +665,6 @@ mod tests {
             ),
             ("docs/a.md", doc),
             ("src/b.rs", "use crate::modules::shop::Gone;\n"),
-            ("docs/MIGRATION.md", "`shop::Gone` goes.\n"),
             ("crates/xtask/src/c.rs", tests),
             ("src/offers.rs", ""),
         ]);

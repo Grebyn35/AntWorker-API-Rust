@@ -17,18 +17,15 @@
 //! after them. The character right after a backslash that no backslash escapes is an escape's,
 //! such as the `t` that follows the backslash of a tab in a string, and counts as no letter or
 //! digit before a form or an occurrence. The task reads every text file of the repository and
-//! `.env`, but the files of the migration workspace (DOC-13), which the migration's close
-//! deletes, and this file, which reads the product's name from [`NAMED`], and whose names are
-//! examples, those that `check-rename` chooses from among them. In the files it reads, it leaves
-//! the names of the codebases this one replaces as they are, which the close deletes too. A
-//! refusal names each line that keeps it from renaming, by its file and its number, and shows
-//! the line's text, but none of a line of `.env`, whose values may be secrets.
+//! `.env`, but this file, which reads the product's name from [`NAMED`], and whose names are
+//! examples, those that `check-rename` chooses from among them. A refusal names each line that
+//! keeps it from renaming, by its file and its number, and shows the line's text, but none of a
+//! line of `.env`, whose values may be secrets.
 
 use std::{io, ops::Range, process::ExitCode};
 
 use crate::{
     copy::{self, Check, Copy},
-    references::OLD_NAMES,
     repo::{self, Repo},
 };
 
@@ -37,9 +34,6 @@ const NAMED: &str = "crates/app/src/modules/mod.rs";
 
 /// What stands before the product's name in [`NAMED`], on the line that declares it.
 const DECLARATION: &str = "pub(crate) const PRODUCT: &str = \"";
-
-/// The migration workspace, which records the codebase this one replaces (DOC-13).
-const MIGRATION: [&str; 2] = ["docs/inventory/", "docs/MIGRATION.md"];
 
 /// This file, whose names are examples.
 const OWN: &str = "crates/xtask/src/rename.rs";
@@ -154,41 +148,13 @@ fn ends(text: &str, at: usize) -> bool {
         .is_none_or(|byte| !byte.is_ascii_alphanumeric())
 }
 
-/// The parts of `text` that name a codebase this one replaces, which the task leaves as they are.
-fn old_codebases(text: &str) -> Vec<Range<usize>> {
-    let mut spans: Vec<Range<usize>> = OLD_NAMES
-        .iter()
-        .flat_map(|name| {
-            text.match_indices(name)
-                .map(|(start, found)| start..start + found.len())
-        })
-        .collect();
-    spans.sort_by_key(|span| span.start);
-    spans
-}
-
-/// The occurrences of `name` in `text` outside what names a codebase this one replaces.
-fn occurrences_outside_old(name: &Name, text: &str) -> Vec<Range<usize>> {
-    let old = old_codebases(text);
-    name.occurrences(text)
-        .into_iter()
-        .filter(|found| !old.iter().any(|span| span.contains(&found.start)))
-        .collect()
-}
-
 /// `text` with each form of `old` replaced by the same form of `new`, where no ASCII letter or
-/// digit stands right before or after it, outside what names a codebase this one replaces.
+/// digit stands right before or after it.
 fn replaced(text: &str, old: &Name, new: &Name) -> String {
     let forms = [(old.display(), new.display()), (old.slug(), new.slug())];
-    let spans = old_codebases(text);
     let mut out = String::with_capacity(text.len());
     let mut at = 0;
     while at < text.len() {
-        if let Some(span) = spans.iter().find(|span| span.start == at) {
-            out.push_str(&text[span.clone()]);
-            at = span.end;
-            continue;
-        }
         let rest = &text[at..];
         let form = forms.iter().find(|(from, _)| {
             rest.starts_with(from.as_str()) && starts(text, at) && ends(text, at + from.len())
@@ -217,14 +183,15 @@ fn current(text: &str) -> Result<Name, String> {
 
 /// Whether the task reads the file at `path`.
 fn read(path: &str) -> bool {
-    path != OWN && !MIGRATION.iter().any(|kept| path.starts_with(kept))
+    path != OWN
 }
 
 /// Each line of `text`, the file at `path`, that holds an occurrence of `name`, as
 /// `<path>:<line>: <the line>`, or, for a line of `.env`, whose values may be secrets, as
 /// `<path>:<line>`, with none of its text.
 fn lines_naming(name: &Name, path: &str, text: &str) -> Vec<String> {
-    let mut lines: Vec<String> = occurrences_outside_old(name, text)
+    let mut lines: Vec<String> = name
+        .occurrences(text)
         .iter()
         .map(|found| {
             let number = text[..found.start].matches('\n').count() + 1;
@@ -550,25 +517,6 @@ mod tests {
     }
 
     #[test]
-    fn arch_15_what_names_a_codebase_this_one_replaces_stays_as_it_is() {
-        for codebase in OLD_NAMES {
-            // A product named as the codebase's name begins, such as `Name` for `Name-API`.
-            let first = codebase
-                .split(|c: char| !c.is_ascii_alphanumeric())
-                .next()
-                .unwrap();
-            let (old, new) = (name(first), name("Order Desk"));
-            let text = format!("As {codebase} did, and {codebase}-Rust does. {first} API");
-            assert_eq!(
-                replaced(&text, &old, &new),
-                format!("As {codebase} did, and {codebase}-Rust does. Order Desk API")
-            );
-            assert!(occurrences_outside_old(&old, codebase).is_empty());
-            assert_eq!(occurrences_outside_old(&old, &text).len(), 1);
-        }
-    }
-
-    #[test]
     fn arch_15_the_current_name_is_the_value_of_product() {
         let text = "/// The name.\npub(crate) const PRODUCT: &str = \"Order Desk\";\n";
         assert_eq!(current(text).unwrap(), name("Order Desk"));
@@ -577,13 +525,12 @@ mod tests {
     }
 
     #[test]
-    fn arch_15_renaming_changes_the_files_that_hold_a_form_and_leaves_the_workspace() {
+    fn arch_15_renaming_changes_the_files_that_hold_a_form_and_leaves_its_own() {
         let (old, new) = (name("Ledger"), name("Order Desk"));
         let files = [
             ("README.md", "# Ledger API\n"),
             ("Cargo.toml", "name = \"ledger-api\"\n"),
-            ("docs/MIGRATION.md", "From Ledger to here.\n"),
-            ("docs/inventory/emails.md", "Your Ledger account\n"),
+            (OWN, "// Ledger and LEDGER are examples.\n"),
             ("src/lib.rs", "fn main() {}\n"),
         ];
         let paths: Vec<&str> = files.iter().map(|(path, _)| *path).collect();
@@ -621,14 +568,9 @@ mod tests {
         let files = [
             ("README.md", "# Ledger API\n"),
             ("docs/x.md", "An order-desk app.\n"),
-            ("docs/MIGRATION.md", "Order Desk\n"),
+            (OWN, "Order Desk\n"),
         ];
-        let paths = [
-            "README.md",
-            "docs/x.md",
-            "docs/MIGRATION.md",
-            "art/orderdesk.png",
-        ];
+        let paths = ["README.md", "docs/x.md", OWN, "art/orderdesk.png"];
         let error = renamed(&old, &new, &files, &paths).unwrap_err();
         assert!(
             error.ends_with(":\n  docs/x.md:1: An order-desk app.\n  art/orderdesk.png"),
