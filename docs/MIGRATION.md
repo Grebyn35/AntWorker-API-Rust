@@ -4,7 +4,7 @@ Tracks the rewrite from `AntWorker-API` (commit `0210895`) to this repository. I
 
 ## Current work
 
-**Now:** step 6.4, the ADRs ([Build order](#build-order)). ADR-0001 to ADR-0263 are written and accepted, and every citation of a decision names its ADR. The step's review stopped after its fourth pass: ten areas ended `clean`, and the change to the checks stopped on regressions, whose findings ADR-0263 and two fixes resolved. Next: the known gap below, closed by a test on a Postgres of its own, then step 6.5. Nothing awaits the owner. Each development database is recreated, since five migrations' comments changed ([the guide](guides/adding-a-module.md#migrations-and-the-query-cache)), and each `.env` sets `SHUTDOWN_DRAIN_SECONDS` to 70 or more, or leaves it out (ADR-0226), and `SIGN_IN_ATTEMPTS` to at most half `SIGN_IN_EMAIL_ATTEMPTS` (AUTH-006). This repository turns private, as the template, once the migration closes, and its `SECURITY.md` then names an address the owner gives (ADR-0208). The weekly rescan fails until the next release. The trial server runs 0.1.0-rc.11; its Grafana Cloud alerts reach no contact point. Its next release needs a B2 files bucket as [deploy.md](operations/deploy.md) asks, then `just server-setup` and `--allow-restart`, and first proves on B2 the buckets' check, the scanner's start, Caddy's certificates, a signed upload, `just restore-files`, a restore's downtime, and a second restore.
+**Now:** step 6.4, the ADRs ([Build order](#build-order)). ADR-0001 to ADR-0263 are written and accepted, and every citation of a decision names its ADR. The step's review stopped after its fourth pass: ten areas ended `clean`, and the change to the checks stopped on regressions, whose findings ADR-0263 and two fixes resolved. Next: step 6.5, the close, since no known gap or proposal is left. Nothing awaits the owner. Each development database is recreated, since five migrations' comments changed ([the guide](guides/adding-a-module.md#migrations-and-the-query-cache)), and each `.env` sets `SHUTDOWN_DRAIN_SECONDS` to 70 or more, or leaves it out (ADR-0226), and `SIGN_IN_ATTEMPTS` to at most half `SIGN_IN_EMAIL_ATTEMPTS` (AUTH-006). This repository turns private, as the template, once the migration closes, and its `SECURITY.md` then names an address the owner gives (ADR-0208). The weekly rescan fails until the next release. The trial server runs 0.1.0-rc.11; its Grafana Cloud alerts reach no contact point. Its next release needs a B2 files bucket as [deploy.md](operations/deploy.md) asks, then `just server-setup` and `--allow-restart`, and first proves on B2 the buckets' check, the scanner's start, Caddy's certificates, a signed upload, `just restore-files`, a restore's downtime, and a second restore.
 
 ## Build order
 
@@ -111,9 +111,7 @@ Every check a rule names, and the step that builds it. [operations/ci.md](operat
 
 Built code that doesn't follow a rule or a behavior yet ([Changing a rule](standards/README.md#changing-a-rule)).
 
-| Rule or behavior | Built code that doesn't follow it | Closed by |
-|---|---|---|
-| TEST-01, PLATFORM-003 | No test holds PLATFORM-003's case of a database that `app` owns: one on the tests' Postgres makes each connection as `app` there fail its check of the role, which reads what `app` owns anywhere on the server, so the tests that run beside it fail, as CI run 46142297970's `platform_100_` test did | 6.4, by a test on a Postgres that no other test uses at the same time, such as the end-to-end server's |
+None.
 
 ## Rule proposals
 

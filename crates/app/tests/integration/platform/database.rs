@@ -421,7 +421,8 @@ async fn platform_003_in_production_bootstrap_refuses_a_server_with_a_database_i
     let db = TestDatabase::migrated().await;
     // A database that `owner` owns, with no grant on it, which the refusal names (OWNED). One that
     // `app` owns would make every connection as `app` on the server fail its check of the role,
-    // which reads what `app` owns anywhere on it, so the tests that run beside this one would fail.
+    // which reads what `app` owns anywhere on it, so the tests that run beside this one would fail:
+    // the end-to-end test of PLATFORM-003 holds that case, on a server of its own.
     let owned = OWNED;
     let production = platform::config::BootstrapConfig {
         environment: platform::config::Environment::Production,

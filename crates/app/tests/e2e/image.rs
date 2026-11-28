@@ -6,7 +6,7 @@ use std::process::{Command, Output};
 use serde_json::Value;
 
 use crate::{
-    docker::{Container, lossy, postgres_network},
+    docker::{Container, compose, docker, lossy, postgres_network},
     images::Pushed,
     support::{TestDatabase, http_request},
 };
@@ -75,6 +75,12 @@ impl Image {
 /// shares, with the port it binds, an HMAC key and an encryption key that only the tests use,
 /// each 32 bytes of 7, and the database's.
 pub fn settings(database: &TestDatabase) -> Vec<String> {
+    settings_on("postgres-tests", database.name())
+}
+
+/// `settings`'s, for the database `name` on the Postgres server that Compose's network names
+/// `host`.
+fn settings_on(host: &str, name: &str) -> Vec<String> {
     let mut settings: Vec<String> = include_str!("image.env")
         .lines()
         .map(str::trim)
@@ -88,9 +94,9 @@ pub fn settings(database: &TestDatabase) -> Vec<String> {
     ]);
     for setting in ["DATABASE_ADMIN_URL", "DATABASE_OWNER_URL", "DATABASE_URL"] {
         let mut url = url::Url::parse(&std::env::var(setting).expect(setting)).expect(setting);
-        url.set_host(Some("postgres-tests")).expect("a host");
+        url.set_host(Some(host)).expect("a host");
         url.set_port(Some(5432)).expect("a port");
-        url.set_path(database.name());
+        url.set_path(name);
         settings.push(format!("{setting}={url}"));
     }
     settings
@@ -135,6 +141,71 @@ async fn ops_13_bootstrap_migrate_and_serve_run_from_one_image_as_a_non_root_use
     assert!(capabilities.starts_with("HTTP/1.1 200 "), "{capabilities}");
     assert_eq!(server.inspect("{{.Config.User}}"), "65532:65532");
     assert_eq!(server.inspect("{{.HostConfig.ReadonlyRootfs}}"), "true");
+}
+
+#[tokio::test]
+async fn platform_003_in_production_bootstrap_refuses_a_server_with_a_database_that_app_owns() {
+    let image = Image::pushed();
+    let network = postgres_network();
+    // A Postgres server of the test's own, which no other test's database shares: on the tests'
+    // server, a database that `app` owns would fail each connection there as `app`, whose check
+    // of the role reads what it owns anywhere on the server (DATA-13).
+    let host = format!("platform-003-{}", std::process::id());
+    let password = "platform-003";
+    let server = Container::start(&[
+        "--network",
+        &network,
+        "--network-alias",
+        &host,
+        "--memory",
+        "512m",
+        "--env",
+        &format!("POSTGRES_PASSWORD={password}"),
+        "--env",
+        "POSTGRES_DB=api",
+        // Over TCP, which the image's first start, as it creates the database, doesn't listen on.
+        "--health-cmd",
+        "pg_isready --host 127.0.0.1 --username postgres --dbname api",
+        "--health-interval",
+        "1s",
+        "--health-retries",
+        "60",
+        &compose(&["config", "--images", "postgres-tests"]),
+    ]);
+    assert_eq!(server.health(), "healthy", "{}", server.logs());
+    let admin = format!("DATABASE_ADMIN_URL=postgres://postgres:{password}@{host}:5432/api");
+    let settings: Vec<String> = settings_on(&host, "api")
+        .into_iter()
+        .map(|setting| {
+            if setting.starts_with("DATABASE_ADMIN_URL=") {
+                admin.clone()
+            } else {
+                setting
+            }
+        })
+        .collect();
+    let first = image.run(&network, &settings, "bootstrap");
+    assert!(first.status.success(), "{}", lossy(&first));
+    docker(&[
+        "exec",
+        server.id(),
+        "psql",
+        "--username",
+        "postgres",
+        "--dbname",
+        "api",
+        "--command",
+        "CREATE DATABASE app_owns OWNER app",
+    ]);
+
+    let refused = image.run(&network, &settings, "bootstrap");
+
+    assert!(!refused.status.success(), "{}", lossy(&refused));
+    assert!(
+        lossy(&refused).contains("the database server holds app_owns,"),
+        "{}",
+        lossy(&refused)
+    );
 }
 
 #[tokio::test]
