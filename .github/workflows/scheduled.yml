@@ -1,7 +1,7 @@
 # Checks whose result can change without a change to the repository, such as an advisory
 # published against a locked dependency or a published image; the list of the third-party
-# images' vulnerabilities; the smoke test on Windows, whose runners take twice the minutes of
-# Linux's on a private repository; and the registry's upkeep (OPS-10).
+# images' vulnerabilities; the smoke test on Windows, a minute of whose runners costs a private
+# repository more than one of Linux's; and the registry's upkeep (OPS-10).
 name: scheduled
 
 on:

@@ -9,7 +9,7 @@
 //!   `## Context`, `## Decision`, `## Consequences` and `## Status`, in that order, and no others.
 //! - Its status, the lines after its first `## Status` outside those blocks that aren't blank, is
 //!   one line: `Proposed.`, `Accepted.`, or `Superseded by ADR-NNNN.`, which names an ADR that
-//!   exists with a higher number.
+//!   exists with a higher number, and whose own status is `Accepted.` or `Superseded by`.
 //! - The newest final release is the tag `v*` of the highest version without a prerelease, by
 //!   semantic versioning. Each ADR that it holds, as a file at a path under `docs/adr/`, the
 //!   repository holds at the same path, with the same text before that `## Status`, and with the
@@ -159,6 +159,7 @@ pub fn check(repo: &Repo, catalog: &Catalog, released: Option<&Released>) -> Vec
         }
     }
     findings.extend(shared_numbers(repo));
+    findings.extend(superseded_early(repo));
     for path in repo.paths().filter(|path| path.starts_with(ADRS)) {
         let Some(number) = number(path) else {
             findings.push(Finding::new(
@@ -205,6 +206,35 @@ fn shared_numbers(repo: &Repo) -> Vec<Finding> {
                 format!(
                     "another file of docs/adr/ holds ADR-{number}: a new decision takes the \
                      number after the highest (DOC-10)"
+                ),
+            ));
+        }
+    }
+    findings
+}
+
+/// A finding for each ADR whose status names, as the one that supersedes it, an ADR whose own
+/// status isn't an accepted ADR's: an ADR is superseded once the ADR that replaces it is accepted.
+fn superseded_early(repo: &Repo) -> Vec<Finding> {
+    let exempt = exempt(repo);
+    let proposed: BTreeSet<&str> = repo
+        .paths()
+        .filter(|path| !exempt.contains(*path))
+        .filter_map(number)
+        .collect();
+    let mut findings = Vec::new();
+    for file in repo.files().filter(|file| number(&file.path).is_some()) {
+        let (line, written) = status(&file.text);
+        let successor = written
+            .strip_prefix(SUPERSEDED)
+            .and_then(|rest| rest.strip_suffix('.'));
+        if let Some(successor) = successor.filter(|successor| proposed.contains(successor)) {
+            findings.push(Finding::new(
+                &file.path,
+                line,
+                format!(
+                    "ADR-{successor} isn't accepted: an ADR is superseded once the ADR that \
+                     replaces it is accepted (DOC-10)"
                 ),
             ));
         }
@@ -548,6 +578,33 @@ mod tests {
                 "{written:?}"
             );
         }
+    }
+
+    #[test]
+    fn doc_10_an_adr_is_superseded_once_the_adr_that_replaces_it_is_accepted() {
+        let old = adr("0002", "Superseded by ADR-0003.");
+        let last = adr("0004", "Accepted.");
+        let with = |status: &str| {
+            messages(
+                &[
+                    ("docs/adr/0002-two.md", &old),
+                    ("docs/adr/0003-three.md", &adr("0003", status)),
+                    ("docs/adr/0004-four.md", &last),
+                ],
+                None,
+            )
+        };
+        assert_eq!(with("Accepted."), Vec::<String>::new());
+        assert_eq!(with("Superseded by ADR-0004."), Vec::<String>::new());
+        // A status that is neither is no accepted ADR's, and is refused at its own ADR too.
+        assert_eq!(with("Accepted").len(), 2, "{:?}", with("Accepted"));
+        assert_eq!(
+            with("Proposed."),
+            [
+                "docs/adr/0002-two.md:17: ADR-0003 isn't accepted: an ADR is superseded once the \
+                 ADR that replaces it is accepted (DOC-10)"
+            ]
+        );
     }
 
     #[test]

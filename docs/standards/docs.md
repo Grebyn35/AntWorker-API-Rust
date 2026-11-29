@@ -31,7 +31,7 @@ Comments don't appeal to authority ("industry standard", "best practice", "SOC 2
 
 ### DOC-05 The documentation set is closed
 These are the only documents:
-- `README.md`: what the template is, and a quickstart.
+- `README.md`: what the template is and holds, how a product starts, a quickstart, where each document is, and the template's license.
 - `CLAUDE.md`: the working rules for Claude Code.
 - `SECURITY.md`: the disclosure policy.
 - `CHANGELOG.md`: the release notes for forks.
@@ -104,7 +104,7 @@ Each behavior in `docs/spec/<module>.md` has an ID (for example `WORKSPACES-005`
 - Check: `ci: check-test-map`.
 
 ### DOC-10 ADRs are immutable once accepted
-An architecture decision record (ADR) records one decision between valid designs: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. Its status reads `Proposed.` while its text is reviewed, which is when it is corrected as any document is, then `Accepted.`, or, once a later ADR replaces it, `Superseded by ADR-NNNN.`, with that ADR's number. Once accepted, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since, and a bound on its words may have changed (ADR-0263).
+An architecture decision record (ADR) records one decision between valid designs: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. Its status reads `Proposed.` while its text is reviewed, which is when it is corrected as any document is, then `Accepted.`, or, once a later ADR that replaces it is accepted, `Superseded by ADR-NNNN.`, with that ADR's number. Once accepted, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since, and a bound on its words may have changed (ADR-0263).
 - Why: the decision record stays a true record of what was decided and why. Its status is in its file, so a repository made from the template, which holds none of its history, reads the same records as accepted as the template does.
 - Check: `ci: check-docs` (the format, and that each ADR that the newest final release holds keeps its text and its status there, but for a change from `Accepted.` to superseded, as the doc of [`adrs.rs`](../../crates/xtask/src/docs/adrs.rs) says), plus `review` (what each section holds, that a new ADR takes the next number, and that an accepted ADR that no final release holds changes only its status).
 

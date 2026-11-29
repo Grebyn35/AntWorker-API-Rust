@@ -22,7 +22,7 @@ Around the API, the repository holds a reference deployment on one server, with 
 
 ## Starting a product
 
-A product starts from a copy of the template, which GitHub's "Use this template" makes, takes a name of its own, and adds its modules: [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md) and [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md) walk through each.
+A product starts from a copy of the template, which GitHub's "Use this template" makes, takes a name of its own, and adds its modules: [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md) and [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md) walk through each. Who may start one follows from the template's license ([License and suggestions](#license-and-suggestions)).
 
 ## Quickstart
 
@@ -34,7 +34,7 @@ just setup        # checks the tools, and writes .env from .env.example, with ge
 just dev          # starts Postgres, migrates, and runs the API, restarting it when the code changes
 just dev observe  # the same, with the observability stack (docs/operations/observability.md)
 just seed         # fills the development database with demo accounts and workspaces, and prints how to sign in
-just ci           # runs the checks CI runs before it publishes, but setup-smoke, building the image too
+just ci           # runs the checks CI runs before it publishes, but setup-smoke, the image's on this platform
 just release      # shows the versions that can come next; `just release 1.0.0` releases main as 1.0.0 (docs/operations/release.md)
 ```
 
