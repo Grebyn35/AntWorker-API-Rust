@@ -42,6 +42,6 @@ deny = [
 unknown-registry = "deny"
 unknown-git = "deny"
 
-# The workspace's own crates are unpublished, and their license is chosen before the first public release.
+# The workspace's own crates are unpublished, and have no license (ADR-0265).
 [licenses.private]
 ignore = true

@@ -25,4 +25,4 @@ This repository is the template repository. It is public while the template is b
 
 ## Status
 
-Accepted.
+Superseded by ADR-0265.

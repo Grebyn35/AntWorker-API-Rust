@@ -110,4 +110,4 @@ Each of these is on record in an ADR:
 
 | ID | Question |
 |---|---|
-| Q1 | Which license does the template ship under? Deferred: it blocks the first public release, not the build. Until then the repository has none: it is public, so anyone may read it and nobody else may build on it, until the owner makes it private (ADR-0208). `cargo-deny` allows only permissive dependency licenses (CODE-13), so selling the template and open-sourcing it both stay possible. |
+| Q1 | Which license does the template ship under? None so far (ADR-0265). `cargo-deny` allows only permissive dependency licenses (CODE-13), so selling the template and open-sourcing it both stay possible. |

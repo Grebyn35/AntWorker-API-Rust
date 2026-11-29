@@ -1,6 +1,28 @@
 # AntWorker API
 
-A Rust API for workspace-based products, built as a template to fork. [docs/spec/](docs/spec/README.md) states what each module guarantees.
+A Rust API for workspace-based products, built as a template: a product starts from a copy of it, and adds its own modules. [docs/spec/](docs/spec/README.md) states what each module guarantees.
+
+## What the template holds
+
+Each module has a spec, and [docs/architecture.md](docs/architecture.md) says how they fit together:
+
+- [accounts](docs/spec/accounts.md): the user record, and a user's export and deletion of their data.
+- [auth](docs/spec/auth.md): registration, signing in, and sessions.
+- [workspaces](docs/spec/workspaces.md) and [access](docs/spec/access.md): workspaces, their members, and the roles and permissions that decide what a member may do.
+- [audit](docs/spec/audit.md): who did what, in a log of each workspace and of each user.
+- [realtime](docs/spec/realtime.md): one stream of events for each signed-in client.
+- [system](docs/spec/system.md): what the running deployment offers its clients, and demo data for development.
+- [platform](docs/spec/platform.md): the mechanisms every module uses, such as the unit of work, background jobs, sending email, events and telemetry.
+- [invitations](docs/spec/invitations.md): inviting someone to a workspace by email. <!-- part: invitations -->
+- [files](docs/spec/files.md): the files that users upload, a workspace's and a user's own. <!-- part: files -->
+- [superadmins](docs/spec/superadmins.md): a deployment's superadmins, who list every workspace, and create and delete workspaces. <!-- part: superadmins -->
+- [client_telemetry](docs/spec/client_telemetry.md): the telemetry that a consenting user's clients send to the deployment. <!-- part: client_telemetry -->
+
+Around the API, the repository holds a reference deployment on one server, with its backups, an observability stack, and the pipeline that builds, checks and releases the images: [Documentation](#documentation) lists where each is described.
+
+## Starting a product
+
+A product starts from a copy of the template, which GitHub's "Use this template" makes, takes a name of its own, and adds its modules: [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md) and [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md) walk through each.
 
 ## Quickstart
 
@@ -24,9 +46,19 @@ While `just dev` runs, http://127.0.0.1:8080/docs shows the API reference of the
 - [docs/standards/](docs/standards/README.md): the rules every change follows.
 - [docs/spec/](docs/spec/README.md): what each module guarantees.
 - [docs/adr/](docs/adr/): the architecture decision records (ADRs), each decision with why it was made.
+- [docs/coverage.md](docs/coverage.md): every foundational area of the API, and where it is decided.
 - [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md): starting a product from the template, under a name of its own.
   It says how the product chooses the parts of the template that it keeps, too. <!-- part: removal -->
 - [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md): adding a module with `just new-module`, and adding a route to one.
-- [docs/operations/observability.md](docs/operations/observability.md): the logs, traces, metrics, dashboards and alerts, and how to follow a request from its trace ID.
+- [docs/operations/deploy.md](docs/operations/deploy.md) and [docs/operations/backups.md](docs/operations/backups.md): the reference deployment on one server, how to set it up, deploy a release and roll one back, and the database's backups and restores.
+- [docs/operations/observability.md](docs/operations/observability.md): the logs, traces, metrics, dashboards and alerts, and how to follow a request from its trace ID, with the [metric catalog](docs/operations/metrics.md).
+- [docs/operations/runbooks.md](docs/operations/runbooks.md): what to do when an alert fires.
 - [docs/operations/ci.md](docs/operations/ci.md) and [docs/operations/release.md](docs/operations/release.md): the pipeline, the image, and releases.
+- [docs/operations/threat-model.md](docs/operations/threat-model.md) and [docs/operations/asvs.md](docs/operations/asvs.md): what the API and its reference deployment protect, and from whom, and how they stand against each requirement of the security bar.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability.
 - [CHANGELOG.md](CHANGELOG.md): what each release changes, and what a fork ports from it.
+- [CLAUDE.md](CLAUDE.md): the working rules for Claude Code sessions.
+
+## License and suggestions
+
+The template has no license, as ADR-0265 records: anyone may read it, and nobody but its owner may build on it. An issue or a pull request that suggests a change is read as time allows, and none is promised an answer or a merge.
