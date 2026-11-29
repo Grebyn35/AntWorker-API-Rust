@@ -1,6 +1,6 @@
 ---
 name: conformance-review
-description: Runs a conformance review of a scope (a module, a platform area or a change) from its first pass to its end, under the procedure in docs/standards/README.md. Each pass is two independent reviewers, whose findings are verified, merged and recorded in the review's issue before anything is fixed. Use it once a new module is built, and whenever a review is due or asked for.
+description: Runs a conformance review of a scope (a module or a change) from its first pass to its end, under the procedure in docs/standards/README.md. Each pass is two independent reviewers, whose findings are verified, merged and recorded in the review's issue before anything is fixed. Use it when the standards README's "Reviews" says a review is due, and whenever one is asked for.
 argument-hint: "[scope]"
 ---
 

@@ -3,7 +3,7 @@
 ## Current state only
 
 ### DOC-01 Docs and comments describe the system as it is
-A document or a comment says nothing of the system that it doesn't do, but in the plan for a part not yet built (DOC-07). No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`.
+A document or a comment says nothing of the system that it doesn't do, but in the plan for a module not yet built (DOC-07). No document or comment records what changed, what something replaced, what an earlier version did, who asked for it, or when it was written. An edit rewrites the text it affects so that it reads as if it had always said that: it adds no "update", "note" or dated paragraph, and strikes nothing through. History has its homes in DOC-07: the commit messages, the architecture decision records (ADRs) and `CHANGELOG.md`.
 - Why: history goes stale, readers need the current state, not the path to it, and an edited document must read as one description (ADR-0027).
 - Check: `ci: check-docs` flags the common markers, outside the changelog and the ADRs (`previously`, `no longer`, `used to`, `legacy`, `now uses`, and dates in comments, where a comment starts as the doc comment of `comment` in [`text.rs`](../../crates/xtask/src/text.rs) says), the history markers on each line of `openapi.json` too, which holds the strings of each route's `#[utoipa::path]`, as the line is written, its JSON escapes such as `\n` left as they are, plus `review`. The check also fails on a path to a Rust file, such as `events/hub.rs`, or a Rust file's name alone between backticks, such as `jobs.rs`, that names no file of the repository, and on a Rust file directly in `crates/app/src/composition/` that the layout of `app` in architecture.md doesn't name, as the doc of `composition` in [`listings.rs`](../../crates/xtask/src/docs/listings.rs) says it reads the layout. It fails too on a name that the list of `xtask`'s subcommands in [ci.md](../operations/ci.md) holds and `just/check.just` doesn't run through `xtask`, and on one that it runs so and the list lacks, as the doc of `subcommands` in `listings.rs` says it reads them.
 
@@ -60,7 +60,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 |---|---|
 | A rule every module follows | its rule in `docs/standards/` |
 | What a module guarantees | a behavior in the module's spec |
-| How a module meets its behaviors, and the plan for a part not yet built | the Design section of the module's spec |
+| How a module meets its behaviors, and the plan for a module not yet built | the Design section of the module's spec |
 | A question only building can settle | the Open design questions of the module's spec |
 | How the parts fit together, and what a term means | `docs/architecture.md` |
 | A decision between valid designs | what it settles goes into the rules and specs it settles, and its record into an ADR (DOC-10) |
@@ -72,7 +72,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | A setting, with its type, default and meaning | `.env.example` for the API's, and `deploy/settings.env.example` for the reference deployment's (OPS-02) |
 | What a public item does | its doc comment (DOC-02) |
 | What the code can't show | an inline comment (DOC-03) |
-| Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue (DOC-04) |
+| Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue |
 | A review while it runs: its scope, and each pass's counts and outcome | the review's issue ([Reviews](README.md#reviews)) |
 | A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it |
 

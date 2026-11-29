@@ -11,7 +11,7 @@ You carry out one of the two reviews of one pass. "Reviews" in `docs/standards/R
 
 ## What the caller gives you
 
-- **The scope:** a module, a platform area, or a change (a commit range or a diff). Review what is in scope, and nothing else: its code and the tests that prove it, and the documents the caller names. If the scope isn't clear, ask before you start.
+- **The scope:** a module or a change (a commit range or a diff). Review what is in scope, and nothing else: its code and the tests that prove it, and the documents the caller names. If the scope isn't clear, ask before you start.
 - **The pass, and the order to read in:** rule by rule (for each rule, behavior or statement that applies, check the code in scope), or file by file (for each file in scope, check every rule, behavior and statement that applies to it).
 - **What not to report again:** the open issues that the caller lists, each of built code that doesn't follow a rule yet or of a proposal that waits.
 - **From the second pass on:** the commits that fixed the previous pass's findings, so you can tag regressions.

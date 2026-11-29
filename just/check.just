@@ -184,10 +184,8 @@ alert-rules:
     docker compose --profile observability run --rm --no-deps --volume ./deploy/observability/prometheus:/rules:ro --workdir /rules --entrypoint promtool prometheus check rules rules.yaml
     docker compose --profile observability run --rm --no-deps --volume ./deploy/observability/prometheus:/rules:ro --workdir /rules --entrypoint promtool prometheus test rules rules.test.yaml
 
-# Fails on a link, ID or named CI check that doesn't resolve, a history marker, an unfinished-work
-# marker, a document outside the documentation set, an acronym not spelled out where a document
-# first uses it, a sentence, paragraph or cell of more words than DOC-15 allows, a spec or a rule
-# whose format breaks DOC-08, or a spec's Routes table that doesn't match openapi.json.
+# Fails on a document or a comment that breaks a rule of documents, of those that the row of
+# check-docs in docs/operations/ci.md lists.
 [doc("Fails on a document whose links, IDs or format break the rules")]
 [group('check')]
 check-docs:

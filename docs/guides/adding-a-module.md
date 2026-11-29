@@ -44,7 +44,7 @@ Then it rewrites `.sqlx/` and `openapi.json`, and formats the code. Before it wr
 
 ## Making it the module you need
 
-Work in this order, and run `just ci` once you are done:
+Work in this order, and run `just ci` once you are done. The module is then reviewed, as the standards' [Reviews](../standards/README.md#reviews) says:
 
 1. **The spec first.** Rewrite its Purpose and its table's columns for what the module is for ([spec README](../spec/README.md#sections)), and the module's row in architecture.md. Its routes and its behaviors change piece by piece, in step 3, since `just checks` fails on a behavior that no test proves (DOC-09), on a test whose name starts with an ID that no spec or rule holds (TEST-01), and, now that the module's directory holds files, on a `/v1` route of its spec's Routes table that `openapi.json` doesn't document (DOC-08). Each behavior keeps an ID and a test prefix (DOC-08, TEST-01); an ID you delete is never reused, and goes in the spec's line of retired IDs ([spec README](../spec/README.md#ids)).
 2. **The table.** Edit the migration for the columns you need, while no release holds it (DATA-09), then run `just migrate` before you write a query that needs them, as [Migrations and the query cache](#migrations-and-the-query-cache) explains.

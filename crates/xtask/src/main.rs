@@ -84,11 +84,8 @@ enum Command {
         /// The file that `SENT_ROUTES` named for the tests.
         file: std::path::PathBuf,
     },
-    /// Fails on a link, ID or named CI check that doesn't resolve, a history marker, an
-    /// unfinished-work marker, a document outside the documentation set, an acronym not spelled out
-    /// where a document first uses it, a sentence, paragraph or cell of more words than DOC-15
-    /// allows, a spec or a rule whose format breaks DOC-08, or a spec's Routes table that doesn't
-    /// match `openapi.json`.
+    /// Fails on a document or a comment that breaks a rule of documents, of those that the row of
+    /// `check-docs` in docs/operations/ci.md lists.
     #[command(name = "check-docs")]
     Docs,
     /// Fails on a part of the committed `openapi.json` that breaks the rules for the HTTP contract,

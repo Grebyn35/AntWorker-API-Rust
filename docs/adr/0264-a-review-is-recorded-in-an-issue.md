@@ -2,7 +2,7 @@
 
 ## Context
 
-A review runs in passes, and each pass's counts and outcome decide whether another follows (standards README, "When the review stops"). A pass is written down before anything it found is fixed, so that no fix changes what the pass counted. A review may outlast the session that started it, so the session that takes it over needs the passes that ran. While the template was built, a document that recorded its building held them in a table, and that document was deleted once the template was built. A document can't take the table's place: it would record what happened, which the documents leave to history's homes (DOC-01).
+A review runs in passes, and each pass's counts and outcome decide whether another follows (standards README, "When the review stops"). A pass is written down before anything it found is fixed, so that no fix changes what the pass counted. A review may outlast the session that started it, so the session that takes it over needs the passes that ran. While the template was built, a document that recorded its building held them in a table, and that document was deleted once the template was built. No document can take the table's place: a table of passes records what happened, which DOC-01 leaves to the commit messages, the ADRs and the changelog, and it is neither a decision's record nor a release's notes.
 
 Two alternatives were considered:
 - The messages of the commits that act on a pass, alone. They already hold each finding, its verification and its resolution. But a pass that finds nothing has no commit, a message is written once the fixes are made, and a review's passes would be gathered from the log, commit by commit.
@@ -19,8 +19,8 @@ Built code that doesn't follow a rule yet, and a proposal that waits, are issues
 - A pass's counts stand as they were written while its fixes are made, and a session that takes a review over reads its passes in one place.
 - A review needs the repository's issues: a session that can't write one can't record a pass, and so runs no review.
 - A repository made from the template starts with no issues, and so with no review's record, as it starts with none of the template's history.
-- The documents hold no record of a review, so none goes stale.
+- No document is written as a review runs, so none has to be kept up with it.
 
 ## Status
 
-Proposed.
+Accepted.

@@ -412,8 +412,7 @@ fn locations(repo: &Repo) -> Vec<Finding> {
         .collect()
 }
 
-/// Whether `path` belongs to the documentation set (DOC-05), whose documents DOC-06's check of
-/// acronyms and DOC-15's of words read.
+/// Whether `path` belongs to the documentation set (DOC-05).
 pub fn in_documentation_set(path: &str) -> bool {
     const FILES: [&str; 6] = [
         "README.md",
