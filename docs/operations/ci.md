@@ -167,7 +167,7 @@ GitHub offers both for a private repository only on a paid plan, and a fork does
 
 ## A private repository's runner time
 
-GitHub runs a public repository's jobs on its standard runners for free. A private repository's jobs draw on an amount that the plan of its account includes each month, at a rate for each minute of each kind of runner: GitHub's pages on the billing of Actions give the amounts and the rates. A product made from the template may be private, and its runs then count.
+GitHub runs a public repository's jobs for free on the runners that the workflows name. A private repository's jobs draw on an amount that the plan of its account includes each month, at a rate for each minute of each kind of runner: GitHub's pages on the billing of Actions give the amounts and the rates. A product made from the template may be private, and its runs then count.
 
 A push to `main` runs every job of `ci.yml`, and a pull request the seven that [Checks required for merging](#checks-required-for-merging) lists. The page of a run on GitHub shows the time that each of its jobs took, and ADR-0265 records what one run of the template's took.
 

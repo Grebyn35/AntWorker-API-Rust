@@ -1,6 +1,6 @@
 # AntWorker API
 
-A Rust API for workspace-based products, built as a template: a product starts from a copy of it, and adds its own modules. [docs/spec/](docs/spec/README.md) states what each module guarantees.
+A Rust API for workspace-based products, built as a template: a product starts from a repository made from it, and adds its own modules. [docs/spec/](docs/spec/README.md) states what each module guarantees.
 
 ## What the template holds
 
@@ -22,7 +22,7 @@ Around the API, the repository holds a reference deployment on one server, with 
 
 ## Starting a product
 
-A product starts from a copy of the template, which GitHub's "Use this template" makes, takes a name of its own, and adds its modules: [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md) and [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md) walk through each. Who may start one follows from the template's license ([License and suggestions](#license-and-suggestions)).
+A product starts from a repository that GitHub's "Use this template" makes from the template, takes a name of its own, and adds its modules: [docs/guides/starting-a-product.md](docs/guides/starting-a-product.md) and [docs/guides/adding-a-module.md](docs/guides/adding-a-module.md) walk through each. Who may start one follows from the template's license ([License and suggestions](#license-and-suggestions)).
 
 ## Quickstart
 
@@ -58,6 +58,7 @@ While `just dev` runs, http://127.0.0.1:8080/docs shows the API reference of the
 - [SECURITY.md](SECURITY.md): how to report a vulnerability.
 - [CHANGELOG.md](CHANGELOG.md): what each release changes, and what a fork ports from it.
 - [CLAUDE.md](CLAUDE.md): the working rules for Claude Code sessions.
+- [.claude/](.claude/): the Claude Code agent and skill definitions, with the conformance reviewer.
 
 ## License and suggestions
 

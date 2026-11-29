@@ -31,7 +31,7 @@ Comments don't appeal to authority ("industry standard", "best practice", "SOC 2
 
 ### DOC-05 The documentation set is closed
 These are the only documents:
-- `README.md`: what the template is and holds, how a product starts, a quickstart, where each document is, and the template's license.
+- `README.md`: what the template is and holds, how a product starts, a quickstart, where each document is, the template's license, and what a suggested change gets.
 - `CLAUDE.md`: the working rules for Claude Code.
 - `SECURITY.md`: the disclosure policy.
 - `CHANGELOG.md`: the release notes for forks.
@@ -54,7 +54,7 @@ Each technical term is defined in the glossary or in the sentence where it first
 - Check: `ci: check-docs` (where each acronym is first used, and that a line of a document other than the glossary's list uses each word that the list names, as the doc of `crates/xtask/src/acronyms.rs` says), plus `review`.
 
 ### DOC-07 A fact lives in one place
-Each kind of fact has one home, listed below. A fact is written in its home as soon as it is known, and every other mention links to it or cites its ID instead of restating it. The threat model restates a behavior's number beside the ID that holds it, where a row says how large a mitigation is. A rule may restate one beside its ID too, as DATA-19 restates AUDIT-005's 90 days. A spec may give a setting's range and default beside its name, where they bound what the spec states, as PLATFORM-014 gives `JOB_DEAD_LETTER_RETENTION_DAYS` (1 to 365, default 14).
+Each kind of fact has one home, listed below. A fact is written in its home as soon as it is known, and every other mention links to it or cites its ID instead of restating it. The threat model restates a behavior's number beside the ID that holds it, where a row says how large a mitigation is. A rule may restate one beside its ID too, as DATA-19 restates AUDIT-005's 90 days. A spec may give a setting's range and default beside its name, where they bound what the spec states, as PLATFORM-014 gives `JOB_DEAD_LETTER_RETENTION_DAYS` (1 to 365, default 14). The README says in a line what each module and each document is for, beside the link to it.
 
 | Fact | Home |
 |---|---|
@@ -74,7 +74,7 @@ Each kind of fact has one home, listed below. A fact is written in its home as s
 | What the code can't show | an inline comment (DOC-03) |
 | Known work, built code that doesn't follow a rule yet, a proposal that waits, and the state of a decision that is open | an issue |
 | A review while it runs: its scope, and each pass's counts and outcome | the review's issue ([Reviews](README.md#reviews)) |
-| A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it |
+| A number a tool computes, such as how many tests prove behaviors | no document: the tool reports it. An ADR may record what such a number was when its decision was made (DOC-10) |
 
 - Why: a fact written in two places drifts apart, and a reader can't tell which copy is true. A fact written anywhere but its home is missed by whoever reads the home (ADR-0027).
 - Check: `ci: check-docs` (the formats that DOC-08 fixes, and a row in each of the accounts spec's two tables of the personal data contracts for each contract that the composition root registers, and for no other), plus `review`.
@@ -106,7 +106,7 @@ Each behavior in `docs/spec/<module>.md` has an ID (for example `WORKSPACES-005`
 ### DOC-10 ADRs are immutable once accepted
 An architecture decision record (ADR) records one decision between valid designs: why it was needed, what was decided, and what follows from it. `ADR-NNNN` is the file `docs/adr/NNNN-<slug>.md`, whose first line is `# ADR-NNNN: ` and its title, and whose sections are Context, Decision, Consequences and Status, in that order. A new decision takes the number after the highest that an ADR has, and documents and comments cite it by its ID, `ADR-` and that number's four digits. Its status reads `Proposed.` while its text is reviewed, which is when it is corrected as any document is, then `Accepted.`, or, once a later ADR that replaces it is accepted, `Superseded by ADR-NNNN.`, with that ADR's number. Once accepted, only its status changes, and only from `Accepted.` to superseded, and the ADR is neither deleted nor renamed. It then records what held when it was accepted, so the other rules of this file bind it no more: the IDs and links that it cites may have gone since, and a bound on its words may have changed (ADR-0263).
 - Why: the decision record stays a true record of what was decided and why. Its status is in its file, so a repository made from the template, which holds none of its history, reads the same records as accepted as the template does.
-- Check: `ci: check-docs` (the format, and that each ADR that the newest final release holds keeps its text and its status there, but for a change from `Accepted.` to superseded, as the doc of [`adrs.rs`](../../crates/xtask/src/docs/adrs.rs) says), plus `review` (what each section holds, that a new ADR takes the next number, and that an accepted ADR that no final release holds changes only its status).
+- Check: `ci: check-docs` (the format, by which a `Superseded by` names an ADR that is accepted, and that each ADR that the newest final release holds keeps its text and its status there, but for a change from `Accepted.` to superseded, as the doc of [`adrs.rs`](../../crates/xtask/src/docs/adrs.rs) says), plus `review` (what each section holds, that a new ADR takes the next number, and that an accepted ADR that no final release holds changes only its status).
 
 ### DOC-11 The changelog serves forks
 `CHANGELOG.md` follows the Keep a Changelog format. Each final release has a section, whose upgrade notes tell a fork what to port, and in which security fixes are marked. What a prerelease holds stays under the changelog's `Unreleased` until the final release of its number. `just release`, and the run that releases, refuse a final release whose section, upgrade notes or capacity (OPS-16) the changelog lacks; the doc comment of `lacks` in [`notes.rs`](../../crates/xtask/src/release/notes.rs) says what they read of it.

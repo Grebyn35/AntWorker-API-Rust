@@ -51,7 +51,7 @@ Until then, `just remove <part>...` removes parts and keeps what makes the other
 ## The files the template speaks in
 
 - `SECURITY.md` is the template's disclosure policy. The product replaces it with its own: where its users report a vulnerability, and how soon it answers a report, fixes a vulnerability and updates a component that has one.
-- `README.md` says what the template is, and that it has no license. The product says what it is, keeps the quickstart, and writes its own section in place of "License and suggestions".
+- `README.md` says what the template is and holds, how a product starts from it, and that it has no license. The product says those of itself, and keeps the quickstart and the list of the documents.
 - `CHANGELOG.md` holds what the template's releases change. The product keeps its explanation and empties `Unreleased`, which then gathers what the product's own first release brings, since `just release` asks each of the product's final releases for its section ([release.md](../operations/release.md#before-you-release)). What a later release of the template changes, the product reads in the template's changelog, and ports.
 
 ## Next

@@ -51,11 +51,12 @@ The review is complete once every area has ended. Its last comment then reads `c
 ## When the review is complete
 
 1. The last pass's comment reads `clean` or `stopped`. A review never ends on `next pass`.
-2. Report to the owner:
+2. For a change that proposes an architecture decision record (ADR), set the ADR's status to `Accepted.`, and the status of each ADR that it replaces to `Superseded by` it, in one commit (DOC-10).
+3. Report to the owner:
    - each pass's counts;
    - each `must-fix` finding and its resolution;
    - the decisions that need the owner;
    - an estimate of the problems still unfound, from the last pass: (A + 1) × (B + 1) / (both + 1) − 1, minus the A + B − both findings made.
 
    A review that stopped without a clean pass says so plainly.
-3. Run `just checks`, commit and push, and watch the CI run to its end. Then close the review's issue.
+4. Run `just checks`, commit and push, and watch the CI run to its end. Then close the review's issue.
