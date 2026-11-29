@@ -73,7 +73,12 @@ enum Place {
     /// email address needs (AUTH-025).
     Verified,
     /// On every operation that authenticates its caller, but those that proving the caller's
-    /// email address needs and those that setting up a second factor needs (AUTH-070).
+    /// email address needs, and those that reading or accepting the terms of service, or leaving,
+    /// needs (AUTH-106).
+    Accepted,
+    /// On every operation that authenticates its caller, but those that proving the caller's
+    /// email address needs, those that setting up a second factor needs, and those that reading or
+    /// accepting the terms of service needs (AUTH-070).
     Enrolled,
     /// On every operation that takes a body (PLATFORM-049, PLATFORM-051).
     Body,
@@ -106,6 +111,7 @@ fn place(error: &RequestError) -> Place {
         RequestError::PreconditionFailed => Place::Conditional,
         RequestError::Unauthenticated | RequestError::AccessTokenExpired => Place::Authenticated,
         RequestError::EmailUnverified => Place::Verified,
+        RequestError::TermsAcceptanceRequired => Place::Accepted,
         RequestError::SecondFactorSetupRequired => Place::Enrolled,
         RequestError::FeatureDisabled | RequestError::ReauthenticationRequired => Place::Listed,
         // part: files
@@ -127,8 +133,9 @@ fn applies(place: &Place, method: &Method, access: Access, operation: &Operation
     match place {
         // part: superadmins
         // A superadmin's route refuses what a workspace's does: an account that must still prove
-        // its address or set up a second factor, and a caller who may not call it.
-        Place::Verified | Place::Enrolled | Place::Workspace
+        // its address, accept the terms or set up a second factor, and a caller who may not call
+        // it.
+        Place::Verified | Place::Accepted | Place::Enrolled | Place::Workspace
             if matches!(access, Access::Superadmin) =>
         {
             true
@@ -139,9 +146,20 @@ fn applies(place: &Place, method: &Method, access: Access, operation: &Operation
         Place::Authenticated => !matches!(access, Access::Public),
         Place::Verified => matches!(
             access,
+            Access::User
+                | Access::Enrolling
+                | Access::Accepting
+                | Access::Leaving
+                | Access::Workspace(_)
+        ),
+        Place::Accepted => matches!(
+            access,
             Access::User | Access::Enrolling | Access::Workspace(_)
         ),
-        Place::Enrolled => matches!(access, Access::User | Access::Workspace(_)),
+        Place::Enrolled => matches!(
+            access,
+            Access::User | Access::Leaving | Access::Workspace(_)
+        ),
         Place::Body => operation.request_body.is_some(),
         Place::Workspace => matches!(access, Access::Workspace(_)),
         Place::Keyed => takes_header(operation, IDEMPOTENCY_KEY),

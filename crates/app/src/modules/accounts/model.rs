@@ -176,6 +176,109 @@ pub(super) struct ExportedProfile {
     pub(super) updated_at: Timestamp,
 }
 
+/// The most characters a version of the terms of service has (ACCOUNTS-031).
+const TERMS_VERSION_MAX_CHARS: usize = 64;
+
+/// A version of the deployment's terms of service, which names one text of them: 1 to 64
+/// characters, each an ASCII letter, a digit, `.`, `-` or `_`, such as `v3` (ACCOUNTS-031).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(transparent)]
+pub(crate) struct TermsVersion(String);
+
+impl TermsVersion {
+    /// The version in `value`, or why it isn't one: `invalid_version`.
+    pub(crate) fn parse(value: &str) -> Result<Self, Invalid> {
+        let characters =
+            |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_');
+        if (1..=TERMS_VERSION_MAX_CHARS).contains(&value.len()) && value.bytes().all(characters) {
+            Ok(Self(value.to_owned()))
+        } else {
+            Err(Invalid::new(
+                "invalid_version",
+                "A version has 1 to 64 characters, each an ASCII letter, a digit, '.', '-' or '_'.",
+            ))
+        }
+    }
+
+    /// A version the database holds, which was parsed when it was stored.
+    pub(super) fn from_stored(version: String) -> Self {
+        Self(version)
+    }
+
+    /// The version.
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl PartialSchema for TermsVersion {
+    fn schema() -> RefOr<Schema> {
+        ObjectBuilder::new()
+            .schema_type(Type::String)
+            .min_length(Some(1))
+            .max_length(Some(TERMS_VERSION_MAX_CHARS))
+            .pattern(Some("^[A-Za-z0-9._-]+$"))
+            .into()
+    }
+}
+
+impl ToSchema for TermsVersion {}
+
+/// The deployment's terms of service: the version in force, and where a user reads them, an
+/// `https` URL with a host and no user or password, as the URL Standard serializes it
+/// (ACCOUNTS-031).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Terms {
+    version: TermsVersion,
+    url: String,
+}
+
+impl Terms {
+    /// The terms of `version`, which a user reads at `url`, or `None` when `url` isn't such a
+    /// URL.
+    pub(crate) fn new(version: TermsVersion, url: &str) -> Option<Self> {
+        let url = url::Url::parse(url).ok()?;
+        let readable = url.scheme() == "https"
+            && url.host().is_some()
+            && url.username().is_empty()
+            && url.password().is_none();
+        readable.then(|| Self {
+            version,
+            url: url.into(),
+        })
+    }
+
+    /// The version in force.
+    pub(crate) fn version(&self) -> &TermsVersion {
+        &self.version
+    }
+
+    /// Where a user reads them, as the URL Standard serializes it.
+    pub(crate) fn url(&self) -> &str {
+        &self.url
+    }
+}
+
+/// The deployment's terms of service, and the caller's acceptance of the version in force
+/// (ACCOUNTS-032).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub(crate) struct UserTerms {
+    /// The version in force, which an acceptance names.
+    pub(crate) version: TermsVersion,
+    /// Where a user reads them.
+    pub(crate) url: String,
+    /// When the caller accepted the version in force, or null while they haven't, which every
+    /// request of theirs but those that accepting it and leaving need waits for (AUTH-106).
+    pub(crate) accepted_at: Option<Timestamp>,
+}
+
+/// A version of the terms that the user accepted, as their export holds it (ACCOUNTS-034).
+#[derive(Clone, Debug, Serialize)]
+pub(super) struct ExportedAcceptance {
+    pub(super) version: TermsVersion,
+    pub(super) created_at: Timestamp,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -230,5 +333,49 @@ mod tests {
             DisplayName::parse(&padded).unwrap().as_str(),
             format!("{} {}", "a".repeat(48), "b".repeat(48))
         );
+    }
+
+    #[test]
+    fn accounts_031_a_version_of_the_terms_has_1_to_64_letters_digits_dots_hyphens_or_underscores()
+    {
+        for version in ["2027-01-15", "v3", "A.b_c-9", &"a".repeat(64)] {
+            assert_eq!(TermsVersion::parse(version).unwrap().as_str(), version);
+        }
+        for version in [
+            "",
+            &"a".repeat(65),
+            "2027 01",
+            "2027/01",
+            " v3",
+            "v3\n",
+            "versión",
+        ] {
+            assert_eq!(
+                TermsVersion::parse(version).unwrap_err().code,
+                "invalid_version",
+                "{version:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn accounts_031_the_terms_are_read_at_an_https_url_with_a_host_and_no_user_or_password() {
+        let version = || TermsVersion::parse("2027-01-15").unwrap();
+        // As the URL Standard serializes it: the host lowercased, the empty path a slash.
+        let terms = Terms::new(version(), "https://Example.COM").unwrap();
+        assert_eq!(terms.url(), "https://example.com/");
+        let terms = Terms::new(version(), "https://example.com/legal/terms?lang=en#use").unwrap();
+        assert_eq!(terms.url(), "https://example.com/legal/terms?lang=en#use");
+        for url in [
+            "http://example.com/terms",
+            "https://ada@example.com/terms",
+            "https://:secret@example.com/terms",
+            "javascript:alert(1)",
+            "file:///etc/terms",
+            "/terms",
+            "",
+        ] {
+            assert!(Terms::new(version(), url).is_none(), "{url:?}");
+        }
     }
 }

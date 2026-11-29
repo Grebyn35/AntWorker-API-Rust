@@ -95,6 +95,8 @@ const ACCOUNT_DATA: &[&str] = &[
     // The documents of a user's export, reached through its export's row, whose user they are.
     "export_entries",
     "export_chunks",
+    // Each version of the terms of service that a user accepted, each row a user's own.
+    "terms_acceptances",
     // part: files
     "user_files",
     "avatars",
@@ -517,6 +519,7 @@ CREATE TABLE notes (id uuid PRIMARY KEY, body text);
              CREATE TABLE exports (id uuid, user_id uuid);\n\
              CREATE TABLE export_entries (id uuid, export_id uuid);\n\
              CREATE TABLE export_chunks (id uuid, export_id uuid);\n\
+             CREATE TABLE terms_acceptances (id uuid, user_id uuid);\n\
              CREATE TABLE rate_limit_buckets (id uuid);\n\
              CREATE TABLE idempotency_records (id uuid);\nCREATE TABLE workspaces (id uuid);\n\
              CREATE TABLE jobs (id uuid, workspace_id uuid, user_id uuid);\n\

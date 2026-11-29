@@ -26,4 +26,5 @@ mod required;
 mod second_factors;
 mod sessions;
 mod sign_in;
+mod terms;
 mod verification;

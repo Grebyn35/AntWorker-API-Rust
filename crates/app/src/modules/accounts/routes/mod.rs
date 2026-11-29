@@ -1,5 +1,5 @@
 //! The caller's own record, and renaming oneself (the accounts spec's Routes). Exports are in
-//! `exports.rs`.
+//! `exports.rs`, and the terms of service in `terms.rs`.
 // part: files
 //! Setting and removing an avatar are in `avatar.rs`.
 // end part: files
@@ -8,6 +8,7 @@
 mod avatar;
 // end part: files
 mod exports;
+mod terms;
 
 use axum::extract::State;
 use platform::{
@@ -32,6 +33,7 @@ use super::{
 pub(crate) use avatar::avatar_routes;
 // end part: files
 pub(crate) use exports::export_routes;
+pub(crate) use terms::{TermsRoutes, terms_routes};
 
 /// The module's routes, which take the database as their state, and the events they publish.
 pub(crate) fn routes() -> Routes<Database> {

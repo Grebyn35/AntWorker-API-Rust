@@ -40,7 +40,7 @@ use super::batch::BatchTurns;
 use super::{signed::TakesSignedUrl, upload::UploadTurns};
 // end part: files
 use crate::{
-    authn::{Authenticator, Enrolling, Verifying},
+    authn::{Accepting, Authenticator, Enrolling, Leaving, Verifying},
     authz::Authorizer,
     clock::SharedClock,
     db::ACQUIRE_TIMEOUT,
@@ -233,6 +233,26 @@ where
     S: Clone + Send + Sync + 'static,
 {
     route_group(route, queries).layer(Extension(Enrolling))
+}
+
+/// The layers of a route that reading or accepting the terms of service needs: a route group's,
+/// and the marker that lets `Principal` prove a caller whose account hasn't accepted the version
+/// in force, or has no second factor while the deployment requires one (AUTH-106, AUTH-070).
+pub(super) fn accepting_group<S>(route: MethodRouter<S>, queries: QueryNames) -> MethodRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    route_group(route, queries).layer(Extension(Accepting))
+}
+
+/// The layers of a route that leaving needs: a route group's, and the marker that lets
+/// `Principal` prove a caller whose account hasn't accepted the terms of service in force
+/// (AUTH-106).
+pub(super) fn leaving_group<S>(route: MethodRouter<S>, queries: QueryNames) -> MethodRouter<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    route_group(route, queries).layer(Extension(Leaving))
 }
 
 // part: files

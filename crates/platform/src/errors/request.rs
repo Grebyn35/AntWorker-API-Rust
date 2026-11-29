@@ -58,6 +58,11 @@ pub enum RequestError {
     // end part: superadmins
     #[error("the caller's account has no second factor")]
     SecondFactorSetupRequired,
+    /// The caller's account hasn't accepted the version of the terms of service in force, while
+    /// the deployment names its terms, and the route isn't one that accepting them or leaving
+    /// needs (AUTH-106).
+    #[error("the caller's account hasn't accepted the terms of service in force")]
+    TermsAcceptanceRequired,
     /// A request that changes something comes from an origin that isn't listed, or a cookie
     /// authenticates it and it names no origin (PLATFORM-059).
     #[error("the request's origin isn't allowed")]
@@ -147,6 +152,7 @@ impl ErrorCode for RequestError {
             // end part: files
             Self::EmailUnverified => "request.email_unverified",
             Self::SecondFactorSetupRequired => "request.second_factor_setup_required",
+            Self::TermsAcceptanceRequired => "request.terms_acceptance_required",
             Self::OriginNotAllowed => "request.origin_not_allowed",
             Self::PermissionDenied => "request.permission_denied",
             Self::ReauthenticationRequired => "request.reauthentication_required",
@@ -178,6 +184,7 @@ impl ErrorCode for RequestError {
             // end part: files
             Self::EmailUnverified => "Email address not verified",
             Self::SecondFactorSetupRequired => "Second factor required",
+            Self::TermsAcceptanceRequired => "Terms of service not accepted",
             Self::OriginNotAllowed => "Origin not allowed",
             Self::PermissionDenied => "Permission denied",
             Self::ReauthenticationRequired => "Re-authentication required",
@@ -209,6 +216,7 @@ impl ErrorCode for RequestError {
             // end part: files
             Self::EmailUnverified
             | Self::SecondFactorSetupRequired
+            | Self::TermsAcceptanceRequired
             | Self::OriginNotAllowed
             | Self::PermissionDenied
             | Self::ReauthenticationRequired => Category::Forbidden,
@@ -246,6 +254,9 @@ impl ErrorCode for RequestError {
                 "A second factor is required: set up an authenticator app first."
                     .to_owned(),
             ),
+            Self::TermsAcceptanceRequired => {
+                Some("Accept the terms of service in force first.".to_owned())
+            }
             Self::ReauthenticationRequired => {
                 Some("Prove who you are again, then send the request again.".to_owned())
             }
@@ -376,6 +387,7 @@ impl RequestError {
         every.extend([
             Self::EmailUnverified,
             Self::SecondFactorSetupRequired,
+            Self::TermsAcceptanceRequired,
             Self::OriginNotAllowed,
             Self::PermissionDenied,
             Self::ReauthenticationRequired,

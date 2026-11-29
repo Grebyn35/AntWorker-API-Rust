@@ -1,6 +1,7 @@
 //! The request pipeline: the route builders, the OpenAPI document they produce, and the
 //! middleware stack ([architecture §6](../../../../docs/architecture.md#6-request-lifecycle)).
 
+mod access;
 // part: client_telemetry
 mod batch;
 // end part: client_telemetry
@@ -67,48 +68,11 @@ use crate::{
     telemetry::Service,
 };
 use ipnet::IpNet;
+
+use access::Access;
 // part: files
 use crate::signed_urls::SignedUrls;
 // end part: files
-
-/// Who may call a route (API-14).
-#[derive(Clone, Copy, Debug)]
-enum Access {
-    /// Anyone, without authentication.
-    Public,
-    /// A caller whom a `Principal` proves, whose account has proved its email address while the
-    /// deployment sends email (AUTH-025), and has a second factor while the deployment requires
-    /// one (AUTH-070).
-    User,
-    /// A caller whom a `Principal` proves, whose account may still have to prove its email
-    /// address: a route that proving it needs (AUTH-025).
-    Verifying,
-    /// A caller whom a `Principal` proves, whose account has proved its email address while the
-    /// deployment sends email, and may have no second factor while the deployment requires one: a
-    /// route that setting one up needs (AUTH-070).
-    Enrolling,
-    /// A member of the workspace in the path whom `Authorized<P>` proves, for the permission
-    /// of this name.
-    Workspace(&'static str),
-    // part: superadmins
-    /// A superadmin of the deployment, whom `Superadmin` proves (ADR-0062).
-    Superadmin,
-    // end part: superadmins
-}
-
-impl Access {
-    /// The value of the operation's `x-access` extension.
-    fn name(self) -> &'static str {
-        match self {
-            Self::Public => "public",
-            Self::User | Self::Verifying | Self::Enrolling => "user",
-            Self::Workspace(_) => "workspace",
-            // part: superadmins
-            Self::Superadmin => "superadmin",
-            // end part: superadmins
-        }
-    }
-}
 
 /// A module's routes, each registered with its documentation. Every route is added through a
 /// builder that states its access level (API-14), and registers the route at the paths its
@@ -164,6 +128,21 @@ where
         self.add_with(Access::Enrolling, route, errors, stack::enrolling_group)
     }
 
+    /// Adds a route that a signed-in user calls, as [`Routes::user`] does, but whose account may
+    /// not have accepted the terms of service in force, or may have no second factor while the
+    /// deployment requires one: one that reading or accepting the terms needs (AUTH-106). It can
+    /// answer `errors` besides the pipeline's own (ERR-13).
+    pub fn accepting(self, route: UtoipaMethodRouter<S>, errors: &[&dyn ErrorCode]) -> Self {
+        self.add_with(Access::Accepting, route, errors, stack::accepting_group)
+    }
+
+    /// Adds a route that a signed-in user calls, as [`Routes::user`] does, but whose account may
+    /// not have accepted the terms of service in force: one that leaving needs, such as deleting
+    /// the account (AUTH-106). It can answer `errors` besides the pipeline's own (ERR-13).
+    pub fn leaving(self, route: UtoipaMethodRouter<S>, errors: &[&dyn ErrorCode]) -> Self {
+        self.add_with(Access::Leaving, route, errors, stack::leaving_group)
+    }
+
     /// Adds a route that a member of the workspace in the path calls, whose handler extracts
     /// `Authorize<P>`, and which can answer `errors` besides the pipeline's own (ERR-13).
     pub fn workspace<P: Permission>(
@@ -183,16 +162,16 @@ where
     }
     // end part: superadmins
 
-    /// Adds a download route that a signed-in user calls, as [`Routes::user`] does, which
-    /// documents what a download serves beside its handler's 200, and can answer `errors` besides
-    /// the pipeline's own (PLATFORM-081, ERR-13).
-    pub fn user_download(
+    /// Adds a download route that leaving needs, as [`Routes::leaving`] does, such as an export's
+    /// archive, which documents what a download serves beside its handler's 200, and can answer
+    /// `errors` besides the pipeline's own (PLATFORM-081, AUTH-106, ERR-13).
+    pub fn leaving_download(
         self,
         mut route: UtoipaMethodRouter<S>,
         errors: &[&dyn ErrorCode],
     ) -> Self {
         docs::download(&mut route.1);
-        self.add(Access::User, route, errors)
+        self.add_with(Access::Leaving, route, errors, stack::leaving_group)
     }
 
     // part: files

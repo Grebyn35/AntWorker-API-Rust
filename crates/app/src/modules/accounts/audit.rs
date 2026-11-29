@@ -5,6 +5,10 @@
     reason = "a module declares its audit actions and resources here (the audit spec)"
 )]
 
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use super::model::TermsVersion;
 use crate::modules::audit::{Action, Catalogued, Resource};
 
 /// The user renamed themselves (ACCOUNTS-007).
@@ -13,6 +17,21 @@ pub(super) const USER_RENAMED: Action =
 
 /// A user.
 pub(super) const USER: Resource = Resource::new("user");
+
+/// The user accepted a version of the deployment's terms of service (ACCOUNTS-033).
+pub(super) const TERMS_ACCEPTED: Action<TermsAcceptance> = Action::new(
+    "terms.accepted",
+    "The user accepted a version of the deployment's terms of service.",
+    &[USER],
+)
+.in_own_log();
+
+/// The details of `terms.accepted`: the version that the user accepted.
+#[derive(Clone, Debug, Serialize, ToSchema)]
+pub(super) struct TermsAcceptance {
+    /// The version, as the deployment named it.
+    pub(super) version: TermsVersion,
+}
 
 /// The user requested an export of their data (ACCOUNTS-020).
 pub(super) const EXPORT_REQUESTED: Action = Action::new(
@@ -72,6 +91,7 @@ pub(super) const AVATAR: Resource = Resource::new("avatar");
 /// Every action `accounts` records, which the action catalog lists (AUDIT-012).
 pub(crate) const ACTIONS: &[&dyn Catalogued] = &[
     &USER_RENAMED,
+    &TERMS_ACCEPTED,
     &EXPORT_REQUESTED,
     &EXPORT_COMPLETED,
     &EXPORT_FAILED,

@@ -833,6 +833,7 @@ async fn accounts_024_the_archive_holds_the_user_s_data_and_only_the_content_of_
         "audit/log.json",
         "audit/workspace_logs.json",
         "accounts/profile.json",
+        "accounts/terms_acceptances.json",
     ] {
         assert!(
             paths.iter().any(|name| name == path),

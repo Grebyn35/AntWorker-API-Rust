@@ -56,9 +56,13 @@ pub(crate) struct SessionResponse {
     /// proving it (AUTH-025, AUTH-026).
     email_verification_required: bool,
     /// Whether its account must set up an authenticator app before the API serves it anything
-    /// but that and proving its address: true while the deployment requires a second factor and
-    /// the account has none (AUTH-070).
+    /// but that, proving its address and accepting the terms of service: true while the
+    /// deployment requires a second factor and the account has none (AUTH-070).
     second_factor_setup_required: bool,
+    /// Whether its account must accept the terms of service in force before the API serves it
+    /// anything but that, proving its address and leaving: true while the deployment names its
+    /// terms and the account hasn't accepted the version in force (AUTH-106).
+    terms_acceptance_required: bool,
     /// The access token, unless the tokens went in cookies.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
@@ -91,6 +95,7 @@ impl SessionResponse {
             authenticated_at: session.authenticated_at,
             email_verification_required: session.email_verification_required,
             second_factor_setup_required: session.second_factor_setup_required,
+            terms_acceptance_required: session.terms_acceptance_required,
             access_token: tokens.map(|tokens| tokens.access.expose().clone()),
             refresh_token: tokens.map(|tokens| tokens.refresh.expose().clone()),
             device_token: device.map(|device| device.token.expose().clone()),

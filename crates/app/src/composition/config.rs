@@ -11,7 +11,7 @@ use platform::{
 use platform::telemetry::OtlpEndpoint;
 // end part: client_telemetry
 
-use crate::modules::{audit, auth};
+use crate::modules::{accounts, audit, auth};
 // part: client_telemetry
 use crate::modules::client_telemetry;
 // end part: client_telemetry
@@ -25,6 +25,8 @@ use crate::modules::invitations;
 /// The settings of the modules, which `serve` reads before its async runtime starts (OPS-01).
 pub struct Config {
     pub(super) audit: audit::Settings,
+    /// The deployment's terms of service, or `None` while it names none (ACCOUNTS-031).
+    pub(super) terms: Option<accounts::Terms>,
     pub(super) auth: auth::Settings,
     /// The OAuth providers that the deployment configures (AUTH-081).
     pub(super) providers: auth::Providers,
@@ -92,6 +94,40 @@ where
             .parse()
             .map_err(|_| ConfigError::invalid(name, "true or false"))
     })
+}
+
+/// The deployment's terms of service, from `TERMS_VERSION` and `TERMS_URL`, which it sets both or
+/// neither of, or `None` while it sets neither (ACCOUNTS-031).
+fn terms<E, F>(settings: &Settings<E, F>) -> Result<Option<accounts::Terms>, ConfigError>
+where
+    E: Fn(&str) -> Option<OsString>,
+    F: Fn(&Path) -> io::Result<String>,
+{
+    let (version_name, url_name) = ("TERMS_VERSION", "TERMS_URL");
+    match (
+        settings.text_setting(version_name)?,
+        settings.text_setting(url_name)?,
+    ) {
+        (None, None) => Ok(None),
+        (Some(_), None) => Err(ConfigError::invalid(version_name, "set with TERMS_URL")),
+        (None, Some(_)) => Err(ConfigError::invalid(url_name, "set with TERMS_VERSION")),
+        (Some(version), Some(url)) => {
+            let version = accounts::TermsVersion::parse(&version).map_err(|_| {
+                ConfigError::invalid(
+                    version_name,
+                    "1 to 64 characters, each an ASCII letter, a digit, '.', '-' or '_'",
+                )
+            })?;
+            accounts::Terms::new(version, &url)
+                .map(Some)
+                .ok_or_else(|| {
+                    ConfigError::invalid(
+                        url_name,
+                        "an https URL with a host, and no user or password",
+                    )
+                })
+        }
+    }
 }
 
 // part: client_telemetry
@@ -202,6 +238,7 @@ impl Config {
         F: Fn(&Path) -> io::Result<String>,
     {
         let day: u32 = 86_400;
+        let terms = terms(settings)?;
         let [sign_in, sign_in_email, sign_in_device] = sign_in_limits(settings)?;
         let refresh = settings.duration("REFRESH_TOKEN_SECONDS", 30 * day, 3_600..=365 * day)?;
         let access = settings.duration("ACCESS_TOKEN_SECONDS", 3_600, 60..=day)?;
@@ -240,7 +277,9 @@ impl Config {
                     day..=5 * 365 * day,
                 )?,
                 second_factor_required: second_factor_required(settings)?,
+                terms: terms.as_ref().map(|terms| terms.version().clone()),
             },
+            terms,
             // part: client_telemetry
             client_telemetry: TelemetryProxy {
                 endpoint: client_telemetry_endpoint(settings)?,
