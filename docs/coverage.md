@@ -85,6 +85,7 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Local development experience | ADR-0028, ADR-0069, ADR-0071, ADR-0072 |
 | Fork, rename, add and remove modules, workspace shapes, upstream updates | ADR-0029, ADR-0039, ADR-0091, ADR-0092 |
 | Removing the parts that a fork doesn't keep | ADR-0073 <!-- part: removal --> |
+| Whether a fork leaves out the tooling of a service that a setting bundles | ADR-0266 <!-- part: removal --> |
 | Whether a fork keeps uploads, with avatars and workspace pictures | ADR-0117 <!-- part: files --> |
 | The workspaces that superadmins create, and own | ADR-0062, ADR-0066 <!-- part: superadmins --> |
 | The setup of a workspace by an operator | ADR-0065, ADR-0150 <!-- part: workspace_setup --> |

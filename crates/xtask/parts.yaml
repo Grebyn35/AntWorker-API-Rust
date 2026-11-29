@@ -23,6 +23,7 @@ parts:
       - docs/adr/0161-removal-runs-cover-each-part-and-shape.md
       - docs/adr/0182-parts-add-to-core-modules-on-marked-lines.md
       - docs/adr/0209-a-fork-chooses-its-parts-once-with-just-keep.md
+      - docs/adr/0266-a-service-that-a-setting-bundles-keeps-its-tooling-in-every-fork.md
     words:
       - optional part
       - arch-07
