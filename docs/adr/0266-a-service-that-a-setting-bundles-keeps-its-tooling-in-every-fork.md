@@ -7,13 +7,13 @@ Files' bytes go to a provider's bucket in every deployment too (ADR-0106), and t
 
 A fork whose every deployment uses a managed database holds the bundled one's tooling all the same, and its pipeline carries it where no setting reaches. Each run of the pipeline builds and scans the Postgres image beside the API's, a run on `main` publishes it, and a release tags and signs it (OPS-12). A deploy of a release verifies it, and `just server-check` pulls it, whatever the database. Two of the four jobs that run the end-to-end tests run those of the backups alone: in one run on `main`, the two took 51 of the 180 minutes of runners' time that the jobs of a product that has chosen its parts took together.
 
-The alternative was an optional part for the bundled database, and one for the self-hosted stack, which such a fork would leave out as it leaves out any part that it doesn't keep (ARCH-07). It lost for these reasons:
+The alternative was an optional part for the bundled database, and one for the self-hosted stack, each of which a fork that never bundles its service would leave out as it leaves out any part that it doesn't keep (ARCH-07). It lost for these reasons:
 
 - The choice between a bundled service and a provider's is a deployment's, which a setting makes anew at each deploy, and the deployments of one product may differ: a staging deployment runs the bundled Postgres on a server of its own, beside a production one whose database is managed (ADR-0075). A fork chooses its parts once, before its first release (ADR-0029, ADR-0209).
-- A deployment that takes a service from a provider runs none of the bundled one's services.
+- A deployment that takes a service from a provider runs none of the bundled one's services, so a part would spare it no service.
   What made `files` a part was what a fork without uploads would still run and serve, a scanner and the routes that store files (ADR-0117). <!-- part: files -->
-- The template proves what a removal leaves on a copy of the repository that runs `just checks`, whose tests run some functions of the deploy's scripts in a shell, such as the one that reads the settings. What only the image and the end-to-end tests would show of the copy is left to review (ARCH-07). A part for the database would reach steps that each deploy of a release takes, such as the verification of its two images, which would then run without the part's lines for the first time in a fork, unless CI ran the end-to-end tests on a copy too: in that run, the two jobs that run the tests other than the backups' took 67 minutes together.
-- The database's tooling stands in more than files of its own. `deploy/postgres/`, `deploy/tasks/backups.sh`, `crates/xtask/src/restore.rs`, the end-to-end tests' `backups.rs` and `docs/operations/backups.md` held 2,893 lines, and the words `backup` and `pgbackrest`, in either case of their letters, stood on 506 lines of 57 other tracked files, the decision records aside, the deploy's shared scripts among them. The deploy's tasks take the API's image and the Postgres image by position, where a marker deletes a line and puts none in its place (ARCH-07).
+- The template proves what a removal leaves on a copy of the repository that runs `just checks`, whose tests run some functions of the deployment's scripts in a shell, such as the one that reads the settings. What only the image and the end-to-end tests would show of the copy is left to review (ARCH-07). A part for the database would reach steps that every deploy takes, such as the check that each of its two images is named by its digest, which would then run without the part's lines for the first time in a fork, unless CI ran the end-to-end tests on a copy too: in that run, the two jobs that run the tests other than the backups' took 67 minutes together.
+- The database's tooling stands in more than files of its own. `deploy/postgres/`, `deploy/tasks/backups.sh`, `crates/xtask/src/restore.rs`, the end-to-end tests' `backups.rs` and `docs/operations/backups.md` held 2,893 lines, and the words `backup` and `pgbackrest`, in either case of their letters, stood on 506 lines of 57 other tracked files, the decision records aside, the deployment's other scripts among them. The server's tasks take the API's image and the Postgres image by position, where a marker deletes a line and puts none in its place (ARCH-07).
 
 ## Decision
 
@@ -28,4 +28,4 @@ The alternative was an optional part for the bundled database, and one for the s
 
 ## Status
 
-Proposed.
+Accepted.
