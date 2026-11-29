@@ -5,10 +5,10 @@
 # sudo without a password. With root, the deployment runs as the user deploy, which the script
 # creates; with another user, as that user. Each run removes the script's directory as it ends.
 #
-#   server-setup.sh state
+#   server-setup.sh state [<address>]
 #       Writes what the server holds, for the questions that the developer's machine asks: the
 #       user the deployment runs as, its settings, and the secrets and certificates it holds.
-#   server-setup.sh apply
+#   server-setup.sh apply [<address>]
 #       Installs Docker, unless Docker 29 or later runs, creates the deployment's user, then, as
 #       that user, writes what its standard input holds, and generates the key ring that encrypts
 #       the secrets the database holds, and, with the bundled database, the backups' passphrase and
@@ -19,6 +19,11 @@
 #                                               alertmanager/<file> for an alert integration's
 #           cert <name> <value>                 the certificate certs/<name>
 #           login <registry> <user> <token>     a login to the registry, with the token
+#
+# Both first refuse a user that isn't root and for whom `sudo -n true` fails, as it does for the
+# deployment's own user when root's setup created it, which the other tasks sign in as: the
+# refusal names the sign-in to use, at <address>, the server's address as the developer's machine
+# reaches it, when the task gives it.
 #
 # docs/operations/deploy.md describes the setup.
 set -eu
@@ -39,6 +44,16 @@ if [ "$(id -u)" -eq 0 ]; then user=deploy; else user=$(id -un); fi
 # Runs its arguments as root.
 as_root() {
     if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo -n "$@"; fi
+}
+
+# Fails unless this user is root, or `sudo -n true` succeeds for it, without which as_root runs
+# nothing: the check of Docker would read sudo's refusal as a Docker that doesn't run. $1 is the
+# server's address as the developer's machine reaches it, if the task gave it.
+require_root() {
+    if [ "$(id -u)" -eq 0 ] || sudo -n true 2> /dev/null; then return; fi
+    address=${1:-}
+    if [ -z "$address" ]; then address="<the server's address>"; fi
+    fail "\`sudo -n true\` fails for $(id -un) on this server, and the setup signs in as root, or as a user that may run sudo without a password: run \`just server-setup root@$address\` (docs/operations/deploy.md#setting-up-a-server)"
 }
 
 # The home directory of the user $1, or nothing while no such user exists.
@@ -149,6 +164,8 @@ prepare_user() {
 }
 
 apply() {
+    trap 'rm -rf "$here"' EXIT
+    require_root "$1"
     payload=$(mktemp)
     trap 'rm -rf "$payload" "$here"' EXIT
     cat > "$payload"
@@ -262,9 +279,10 @@ write() {
 case ${1:-} in
     state)
         trap 'rm -rf "$here"' EXIT
+        require_root "${2:-}"
         state
         ;;
-    apply) apply ;;
+    apply) apply "${2:-}" ;;
     write) write ;;
     *) fail "usage: server-setup.sh state|apply (see the comment at the top of server-setup.sh)" ;;
 esac

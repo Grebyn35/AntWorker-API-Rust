@@ -230,6 +230,52 @@ async fn ops_19_a_new_server_that_the_setup_prepares_passes_the_check_and_runs_a
     );
 }
 
+/// Runs the release's server-setup.sh as `just server-setup` runs it, with the arguments given: in
+/// a copy of the release's files, which the script removes as it ends.
+const RUN_SETUP: &str = r#"directory=$(mktemp -d) && cp -r /opt/release/. "$directory" && exec sh "$directory/server-setup.sh" "$@"
+"#;
+
+#[tokio::test]
+async fn ops_19_the_setup_refuses_a_user_that_can_t_act_as_root_before_it_reads_or_writes_anything()
+{
+    let server = Server::start();
+    // The user that the other tasks sign in as, which root's setup creates, with no sudo.
+    server.shell_ok(&format!(
+        "cp -r /root/release {RELEASE} && chmod -R a+rX {RELEASE} && adduser -D -s /bin/sh deploy"
+    ));
+    server.write("/opt/run-setup.sh", RUN_SETUP);
+    server.shell_ok("chmod a+r /opt/run-setup.sh");
+    let refusal = |address: &str| {
+        format!(
+            "server-setup: `sudo -n true` fails for deploy on this server, and the setup signs in \
+             as root, or as a user that may run sudo without a password: run `just server-setup \
+             root@{address}` (docs/operations/deploy.md#setting-up-a-server)\n"
+        )
+    };
+
+    let state = server.shell("su -s /bin/sh deploy -c 'sh /opt/run-setup.sh state 203.0.113.7'");
+    // The settings EMAIL=off, as the developer's machine sends them.
+    let apply = server.shell(
+        "printf 'settings RU1BSUw9b2Zm\\n' | su -s /bin/sh deploy -c 'sh /opt/run-setup.sh apply'",
+    );
+    let as_root = server.shell("sh /opt/run-setup.sh state 203.0.113.7");
+
+    assert!(!state.status.success(), "{}", lossy(&state));
+    assert_eq!(String::from_utf8_lossy(&state.stdout), "");
+    assert_eq!(
+        String::from_utf8_lossy(&state.stderr),
+        refusal("203.0.113.7")
+    );
+    assert!(!apply.status.success(), "{}", lossy(&apply));
+    assert_eq!(
+        String::from_utf8_lossy(&apply.stderr),
+        refusal("<the server's address>")
+    );
+    server.shell_ok("[ ! -e /home/deploy/deployment ]");
+    assert!(as_root.status.success(), "{}", lossy(&as_root));
+    assert_eq!(String::from_utf8_lossy(&as_root.stdout), "user deploy\n");
+}
+
 /// Asserts that the check that wrote `output` passed each of its checks, and found that the
 /// bucket `holds` what it says.
 fn assert_checked(output: &std::process::Output, holds: &str) {

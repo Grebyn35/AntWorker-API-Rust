@@ -265,8 +265,8 @@ pub fn run(requested: Option<&str>) -> ExitCode {
     };
     report(&format!(
         "Pushed {pushed} to {MAIN}. The run on {MAIN} releases {requested} once this commit \
-         passes every check, in about 20 minutes: follow it on the repository's Actions page on \
-         GitHub. docs/operations/release.md says what to do if it fails."
+         passes every check: follow it on the repository's Actions page on GitHub. \
+         docs/operations/release.md says what to do if it fails."
     ))
 }
 

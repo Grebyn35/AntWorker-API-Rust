@@ -68,12 +68,10 @@ pub fn setup(host: &str, version: Option<&str>) -> ExitCode {
         settings: &example,
         alertmanager: &alertmanager,
     };
+    let reached = resolved(host);
     let state = send_release(&root, host, &version)
         .and_then(|directory| {
-            on_server_output(
-                host,
-                &format!("sh {}/server-setup.sh state", quoted(&directory)),
-            )
+            on_server_output(host, &script(&directory, "state", &reached.hostname))
         })
         .and_then(|text| State::parse(&text));
     let state = match state {
@@ -97,7 +95,7 @@ pub fn setup(host: &str, version: Option<&str>) -> ExitCode {
     };
     let mut ssh = match Command::new("ssh")
         .arg(host)
-        .arg(format!("sh {}/server-setup.sh apply", quoted(&directory)))
+        .arg(script(&directory, "apply", &reached.hostname))
         .stdin(Stdio::piped())
         .spawn()
     {
@@ -110,11 +108,24 @@ pub fn setup(host: &str, version: Option<&str>) -> ExitCode {
         .map(|mut input| input.write_all(setup.payload().as_bytes()));
     match (sent, ssh.wait()) {
         (Some(Ok(())), Ok(status)) if status.success() => {
-            terminal.show(&reaching(host, &resolved(host), &state.user));
+            terminal.show(&reaching(host, &reached, &state.user));
             ExitCode::SUCCESS
         }
         (_, Ok(status)) if !status.success() => ExitCode::FAILURE,
         _ => refuse(&format!("Can't send the setup to {host}.")),
+    }
+}
+
+/// The command that runs the release's server-setup.sh in `directory` on the server, for its
+/// `action`, `state` or `apply`, with the server's `address` as this machine reaches it, when SSH
+/// resolved one: the script's refusal of a user that can't act as root names the sign-in to use
+/// at that address.
+fn script(directory: &str, action: &str, address: &str) -> String {
+    let command = format!("sh {}/server-setup.sh {action}", quoted(directory));
+    if address.is_empty() {
+        command
+    } else {
+        format!("{command} {}", quoted(address))
     }
 }
 
@@ -185,6 +196,18 @@ mod tests {
             port: port.to_owned(),
             user: user.to_owned(),
         }
+    }
+
+    #[test]
+    fn ops_19_the_setup_gives_the_server_s_script_the_address_that_its_refusal_names() {
+        assert_eq!(
+            script("/tmp/tmp.a b", "state", "203.0.113.7"),
+            "sh '/tmp/tmp.a b'/server-setup.sh state '203.0.113.7'"
+        );
+        assert_eq!(
+            script("/tmp/tmp.ab", "apply", ""),
+            "sh '/tmp/tmp.ab'/server-setup.sh apply"
+        );
     }
 
     #[test]
