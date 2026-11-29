@@ -73,8 +73,14 @@ pub(crate) fn routes() -> Routes<Database> {
         .user(routes!(list), &[])
         .workspace::<WorkspaceRead>(routes!(read), &[])
         .workspace::<WorkspaceUpdate>(routes!(rename), &[])
-        .workspace::<WorkspaceDelete>(routes!(delete), &[&RequestError::ReauthenticationRequired])
-        .workspace::<WorkspaceTransfer>(
+        // An owner whose account must still accept the terms of service transfers or deletes the
+        // workspace as it leaves, which a deletion of its account waits for (AUTH-106,
+        // ACCOUNTS-012).
+        .workspace_leaving::<WorkspaceDelete>(
+            routes!(delete),
+            &[&RequestError::ReauthenticationRequired],
+        )
+        .workspace_leaving::<WorkspaceTransfer>(
             routes!(transfer),
             &[
                 &RequestError::ReauthenticationRequired,

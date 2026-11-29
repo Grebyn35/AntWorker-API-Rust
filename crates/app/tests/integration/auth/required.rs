@@ -15,6 +15,7 @@ use crate::support::{
     second_factors::{
         self, add_app, code, confirm, second_factor_rows, start_setup, with_a_challenge,
     },
+    terms,
     upstream::Upstream,
     users::{self, PASSWORD, SignedIn},
     verification, with_fields, workspaces,
@@ -110,6 +111,31 @@ async fn auth_070_an_account_without_an_app_signs_out() {
             .await
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn auth_070_the_routes_that_accepting_the_terms_needs_pass_and_an_account_that_owes_them_is_refused_for_them_first()
+ {
+    let api = Api::with(terms::named().set("SECOND_FACTOR_REQUIRED", true)).await;
+    let ada = users::register(&api, "ada@example.com").await;
+
+    // A route that both checks refuse answers the refusal of the terms, which comes first.
+    let owing_both = api.get("/v1/users/me").bearer(&ada.access).send().await;
+    let accepted = terms::accept(&api, &ada, terms::VERSION).await;
+    // With the terms accepted, a route that accepting them needs still passes the second-factor
+    // check, which refuses the others.
+    let read = terms::read(&api, &ada).await;
+    let me = api.get("/v1/users/me").bearer(&ada.access).send().await;
+
+    assert_eq!(owing_both.status, 403);
+    assert_eq!(
+        owing_both.json()["code"],
+        "request.terms_acceptance_required"
+    );
+    assert_eq!(accepted.status, 200, "{}", accepted.json());
+    assert_eq!(read.status, 200);
+    assert_eq!(me.status, 403);
+    assert_eq!(me.json()["code"], "request.second_factor_setup_required");
 }
 
 #[tokio::test]

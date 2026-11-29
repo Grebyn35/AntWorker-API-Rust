@@ -497,7 +497,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/TermsOfService",
-                "description": "The deployment's terms of service, which a user accepts before the API serves their\naccount anything but that and leaving, or null while the deployment names none\n(ACCOUNTS-031)."
+                "description": "The deployment's terms of service, which a user accepts before the API serves their\naccount anything but the routes that AUTH-106 lists, or null while the deployment names\nnone (ACCOUNTS-031)."
               },
               {
                 "type": "null"
@@ -5058,11 +5058,11 @@
             "description": "When its refresh token expires, unless a refresh slides it."
           },
           "second_factor_setup_required": {
-            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut that, proving its address and accepting the terms of service: true while the\ndeployment requires a second factor and the account has none (AUTH-070).",
+            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut the routes that AUTH-070 lists: true while the deployment requires a second factor and\nthe account has none.",
             "type": "boolean"
           },
           "terms_acceptance_required": {
-            "description": "Whether its account must accept the terms of service in force before the API serves it\nanything but that, proving its address and leaving: true while the deployment names its\nterms and the account hasn't accepted the version in force (AUTH-106).",
+            "description": "Whether its account must accept the terms of service in force before the API serves it\nanything but the routes that AUTH-106 lists: true while the deployment names its terms and\nthe account hasn't accepted the version in force.",
             "type": "boolean"
           },
           "user_id": {
@@ -5462,11 +5462,11 @@
             "description": "When its refresh token expires, unless a refresh slides it."
           },
           "second_factor_setup_required": {
-            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut that, proving its address and accepting the terms of service: true while the\ndeployment requires a second factor and the account has none (AUTH-070).",
+            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut the routes that AUTH-070 lists: true while the deployment requires a second factor and\nthe account has none.",
             "type": "boolean"
           },
           "terms_acceptance_required": {
-            "description": "Whether its account must accept the terms of service in force before the API serves it\nanything but that, proving its address and leaving: true while the deployment names its\nterms and the account hasn't accepted the version in force (AUTH-106).",
+            "description": "Whether its account must accept the terms of service in force before the API serves it\nanything but the routes that AUTH-106 lists: true while the deployment names its terms and\nthe account hasn't accepted the version in force.",
             "type": "boolean"
           },
           "user_id": {
@@ -6542,7 +6542,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Timestamp",
-                "description": "When the caller accepted the version in force, or null while they haven't, which every\nrequest of theirs but those that accepting it and leaving need waits for (AUTH-106)."
+                "description": "When the caller accepted the version in force, or null while they haven't, which every\nrequest of theirs but those of the routes that AUTH-106 lists waits for."
               },
               {
                 "type": "null"
@@ -23404,8 +23404,7 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "request.email_unverified",
-                            "request.terms_acceptance_required"
+                            "request.email_unverified"
                           ],
                           "type": "string"
                         }
@@ -23416,7 +23415,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -24379,7 +24378,6 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -24392,7 +24390,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -24692,7 +24690,6 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -24704,7 +24701,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -30589,7 +30586,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied",
                             "request.reauthentication_required"
@@ -30603,7 +30599,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -39707,7 +39703,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied",
                             "request.reauthentication_required"
@@ -39721,7 +39716,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",

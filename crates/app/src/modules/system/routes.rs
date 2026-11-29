@@ -18,8 +18,8 @@ pub(crate) struct Capabilities {
     /// (AUTH-081).
     sign_in_providers: Vec<SignInProvider>,
     /// The deployment's terms of service, which a user accepts before the API serves their
-    /// account anything but that and leaving, or null while the deployment names none
-    /// (ACCOUNTS-031).
+    /// account anything but the routes that AUTH-106 lists, or null while the deployment names
+    /// none (ACCOUNTS-031).
     terms_of_service: Option<TermsOfService>,
 }
 

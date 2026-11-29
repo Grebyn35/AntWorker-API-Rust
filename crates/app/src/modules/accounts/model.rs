@@ -268,7 +268,7 @@ pub(crate) struct UserTerms {
     /// Where a user reads them.
     pub(crate) url: String,
     /// When the caller accepted the version in force, or null while they haven't, which every
-    /// request of theirs but those that accepting it and leaving need waits for (AUTH-106).
+    /// request of theirs but those of the routes that AUTH-106 lists waits for.
     pub(crate) accepted_at: Option<Timestamp>,
 }
 
@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn accounts_031_a_version_of_the_terms_has_1_to_64_letters_digits_dots_hyphens_or_underscores()
     {
-        for version in ["2027-01-15", "v3", "A.b_c-9", &"a".repeat(64)] {
+        for version in ["a", "2027-01-15", "v3", "A.b_c-9", &"a".repeat(64)] {
             assert_eq!(TermsVersion::parse(version).unwrap().as_str(), version);
         }
         for version in [

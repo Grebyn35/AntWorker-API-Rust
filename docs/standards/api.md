@@ -121,11 +121,12 @@ A user's avatar and a workspace's picture are such parts (ACCOUNTS-008, WORKSPAC
 Every route except the health probes (OPS-05) and the API reference that development serves (PLATFORM-052) is registered through one of these builders:
 - `public`: no authentication.
 - `user`: requires a `Principal`, whose account has proved its email address while email is on (AUTH-025), has accepted the version of the terms of service in force while the deployment names its terms (AUTH-106), and has a second factor while the deployment requires one (AUTH-070).
-- `verifying`: as `user`, for a route that proving the caller's email address, or correcting it, needs, which a caller whose account must still prove it may call (AUTH-025).
-- `enrolling`: as `user`, for a route that setting up a second factor needs, which a caller whose account has none may call while the deployment requires one (AUTH-070).
-- `accepting`: as `user`, for a route that reading or accepting the deployment's terms of service needs, which a caller whose account hasn't accepted the version in force may call, and so may one whose account has no second factor while the deployment requires one (AUTH-106, AUTH-070).
-- `leaving`: as `user`, for a route that leaving needs, such as deleting the account, which a caller whose account hasn't accepted the version of the terms in force may call (AUTH-106).
-- `workspace::<P>`: requires `Authorized<P>` for the workspace in the path, where `P` is a permission.
+- `verifying`: requires a `Principal`, of an account that may still owe any of the three that `user` asks, for a route that proving the caller's email address, or correcting it, needs (AUTH-025, AUTH-106, AUTH-070).
+- `enrolling`: as `user`, but for a route that setting up a second factor needs, which a caller whose account has none may call while the deployment requires one, and one whose account hasn't accepted the terms in force may call (AUTH-070, AUTH-106).
+- `accepting`: as `user`, but for a route that reading or accepting the deployment's terms of service needs, which a caller whose account hasn't accepted the version in force may call, and so may one whose account has no second factor while the deployment requires one (AUTH-106, AUTH-070).
+- `leaving`: as `user`, but for a route that leaving needs, such as deleting the account, which a caller whose account hasn't accepted the version of the terms in force may call (AUTH-106).
+- `workspace::<P>`: requires `Authorized<P>` for the workspace in the path, where `P` is a permission, whose `Principal` is as `user` asks.
+- `workspace_leaving::<P>`: as `workspace::<P>`, but for a route that leaving needs, such as transferring the workspace, which a caller whose account hasn't accepted the version of the terms in force may call (AUTH-106).
 - `superadmin`: requires `Superadmin`, the proof that the caller is one of the deployment's superadmins, with a second factor (SUPERADMINS-004, SUPERADMINS-005). <!-- part: superadmins -->
 - `workspace_upload::<P>` and `user_upload`: as `workspace::<P>` and `user`, for a route whose body is a file's bytes, an avatar's or a workspace's picture's, which its handler reads through `Upload` in a group of its own: once `Authorize::check` has authorized a member, on a workspace's, and once `Principal` has authenticated the caller, on a user's (PLATFORM-073, PLATFORM-074). <!-- part: files -->
 - `leaving_download`: as `leaving`, for a route that serves bytes that never change, such as an export's archive, or a range of them (PLATFORM-081).

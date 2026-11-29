@@ -226,8 +226,8 @@ where
 }
 
 /// The layers of a route that setting up a second factor needs: a route group's, and the marker
-/// that lets `Principal` prove a caller whose account has none while the deployment requires one
-/// (AUTH-070).
+/// that lets `Principal` prove a caller whose account has none while the deployment requires one,
+/// or hasn't accepted the terms of service in force (AUTH-070, AUTH-106).
 pub(super) fn enrolling_group<S>(route: MethodRouter<S>, queries: QueryNames) -> MethodRouter<S>
 where
     S: Clone + Send + Sync + 'static,

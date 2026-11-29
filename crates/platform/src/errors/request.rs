@@ -59,8 +59,7 @@ pub enum RequestError {
     #[error("the caller's account has no second factor")]
     SecondFactorSetupRequired,
     /// The caller's account hasn't accepted the version of the terms of service in force, while
-    /// the deployment names its terms, and the route isn't one that accepting them or leaving
-    /// needs (AUTH-106).
+    /// the deployment names its terms, and the route isn't one that AUTH-106 lists.
     #[error("the caller's account hasn't accepted the terms of service in force")]
     TermsAcceptanceRequired,
     /// A request that changes something comes from an origin that isn't listed, or a cookie

@@ -72,9 +72,9 @@ enum Place {
     /// On every operation that authenticates its caller, but those that proving the caller's
     /// email address needs (AUTH-025).
     Verified,
-    /// On every operation that authenticates its caller, but those that proving the caller's
-    /// email address needs, and those that reading or accepting the terms of service, or leaving,
-    /// needs (AUTH-106).
+    /// On every operation that authenticates its caller, but those that AUTH-106 lists: those
+    /// that proving the caller's email address needs, reading or accepting the terms of service,
+    /// setting up a second factor, and leaving.
     Accepted,
     /// On every operation that authenticates its caller, but those that proving the caller's
     /// email address needs, those that setting up a second factor needs, and those that reading or
@@ -144,24 +144,14 @@ fn applies(place: &Place, method: &Method, access: Access, operation: &Operation
         Place::Every => true,
         Place::Unsafe => !method.is_safe(),
         Place::Authenticated => !matches!(access, Access::Public),
-        Place::Verified => matches!(
-            access,
-            Access::User
-                | Access::Enrolling
-                | Access::Accepting
-                | Access::Leaving
-                | Access::Workspace(_)
-        ),
-        Place::Accepted => matches!(
-            access,
-            Access::User | Access::Enrolling | Access::Workspace(_)
-        ),
+        Place::Verified => !matches!(access, Access::Public | Access::Verifying),
+        Place::Accepted => matches!(access, Access::User | Access::Workspace(_)),
         Place::Enrolled => matches!(
             access,
-            Access::User | Access::Leaving | Access::Workspace(_)
+            Access::User | Access::Leaving | Access::Workspace(_) | Access::WorkspaceLeaving(_)
         ),
         Place::Body => operation.request_body.is_some(),
-        Place::Workspace => matches!(access, Access::Workspace(_)),
+        Place::Workspace => access.permission().is_some(),
         Place::Keyed => takes_header(operation, IDEMPOTENCY_KEY),
         Place::Conditional => takes_header(operation, IF_MATCH),
         // part: files
@@ -191,7 +181,7 @@ fn takes_header(operation: &Operation, name: &str) -> bool {
 /// answer to a path no route has.
 fn answers(error: &RequestError, method: &Method, access: Access, operation: &Operation) -> bool {
     applies(&place(error), method, access, operation)
-        || (matches!(error, RequestError::NotFound) && matches!(access, Access::Workspace(_)))
+        || (matches!(error, RequestError::NotFound) && access.permission().is_some())
 }
 
 /// Documents each operation's access level as the extension `x-access`, a workspace route's
@@ -206,7 +196,7 @@ pub(super) fn document(paths: &mut Paths, access: Access, errors: &[&dyn ErrorCo
     for item in paths.paths.values_mut() {
         for (method, operation) in operations(item) {
             let mut extensions = vec![("x-access", serde_json::Value::from(access.name()))];
-            if let Access::Workspace(permission) = access {
+            if let Some(permission) = access.permission() {
                 extensions.push(("x-permission", serde_json::Value::from(permission)));
             }
             operation.extensions = Some(extensions.into_iter().collect());

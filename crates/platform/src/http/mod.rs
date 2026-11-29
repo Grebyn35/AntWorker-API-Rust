@@ -121,9 +121,9 @@ where
     }
 
     /// Adds a route that a signed-in user calls, as [`Routes::user`] does, but whose account may
-    /// have no second factor while the deployment requires one: one that setting one up needs,
-    /// such as confirming a setup (AUTH-070). It can answer `errors` besides the pipeline's own
-    /// (ERR-13).
+    /// not have accepted the terms of service in force, or may have no second factor while the
+    /// deployment requires one: one that setting one up needs, such as confirming a setup
+    /// (AUTH-070, AUTH-106). It can answer `errors` besides the pipeline's own (ERR-13).
     pub fn enrolling(self, route: UtoipaMethodRouter<S>, errors: &[&dyn ErrorCode]) -> Self {
         self.add_with(Access::Enrolling, route, errors, stack::enrolling_group)
     }
@@ -151,6 +151,23 @@ where
         errors: &[&dyn ErrorCode],
     ) -> Self {
         self.add(Access::Workspace(P::NAME), route, errors)
+    }
+
+    /// Adds a route that a member of the workspace in the path calls, as [`Routes::workspace`]
+    /// does, but whose account may not have accepted the terms of service in force: one that
+    /// leaving needs, such as transferring the workspace (AUTH-106). It can answer `errors`
+    /// besides the pipeline's own (ERR-13).
+    pub fn workspace_leaving<P: Permission>(
+        self,
+        route: UtoipaMethodRouter<S>,
+        errors: &[&dyn ErrorCode],
+    ) -> Self {
+        self.add_with(
+            Access::WorkspaceLeaving(P::NAME),
+            route,
+            errors,
+            stack::leaving_group,
+        )
     }
 
     // part: superadmins
