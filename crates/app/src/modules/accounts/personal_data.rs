@@ -1,10 +1,9 @@
-//! The personal data contract of `users`, of the user's exports and of their acceptances of the
-//! terms of service (ADR-0031), which a deletion runs last: it enqueues the email that tells the
-//! account's address it is deleted, locks the user's row `FOR UPDATE`, then deletes it, waiting
-//! at most a millisecond for a lock (ACCOUNTS-016), which the foreign keys carry to every row that
-//! still names them, their exports' among them (the accounts spec's "Deleting an account").
-//! An export holds the user's record, and their acceptances of the terms of service, which go with
-//! the user's row (the accounts spec's "What an export holds", ACCOUNTS-034).
+//! The personal data contract of `users` and of the user's exports (ADR-0031), which a deletion runs
+//! last: it enqueues the email that tells the account's address it is deleted, locks the user's
+//! row `FOR UPDATE`, then deletes it, waiting at most a millisecond for a lock (ACCOUNTS-016),
+//! which the foreign keys carry to every row that still names them, their exports' among them
+//! (the accounts spec's "Deleting an account").
+//! An export holds the user's record (the accounts spec's "What an export holds").
 
 use platform::{
     authn::{BoxFuture, Principal},
@@ -38,7 +37,6 @@ impl PersonalData for Contract {
             Column::new("users", "name"),
             Column::new("exports", "user_id"),
             Column::new("export_chunks", "bytes"),
-            Column::new("terms_acceptances", "user_id"),
         ];
         COLUMNS
     }
@@ -50,13 +48,7 @@ impl PersonalData for Contract {
     ) -> BoxFuture<'a, Result<(), Internal>> {
         Box::pin(async move {
             let profile = repo::exported(uow, export.user()).await?;
-            export
-                .whole(uow, "accounts/profile.json", &[profile])
-                .await?;
-            let acceptances = repo::terms::exported(uow, export.user()).await?;
-            export
-                .whole(uow, "accounts/terms_acceptances.json", &acceptances)
-                .await
+            export.whole(uow, "accounts/profile.json", &[profile]).await
         })
     }
 

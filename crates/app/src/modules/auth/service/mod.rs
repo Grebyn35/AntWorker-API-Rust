@@ -127,9 +127,6 @@ pub(crate) struct Settings {
     /// Whether every account must have a second factor, `SECOND_FACTOR_REQUIRED` (AUTH-070,
     /// ADR-0133).
     pub(crate) second_factor_required: bool,
-    /// The version of the deployment's terms of service in force, which every account must have
-    /// accepted, or `None` while it names no terms (AUTH-106, ACCOUNTS-031).
-    pub(crate) terms: Option<accounts::TermsVersion>,
 }
 
 /// The keys that `auth` takes from the deployment: the key of its keyed hashes, and the ring that
@@ -268,10 +265,9 @@ impl Auth {
         let device = self.issue_device_token(&mut uow, user_id, None).await?;
         self.enqueue_code(&mut uow, &principal).await?;
         uow.commit().await?;
-        // A new account has proved no address, accepted no terms and has no app.
+        // A new account has proved no address and has no app.
         let required = Required {
             email_verification: self.mail.is_on(),
-            terms_acceptance: self.settings.terms.is_some(),
             second_factor_setup: self.settings.second_factor_required,
         };
         Ok((session.answer(required), tokens, device))
@@ -339,14 +335,12 @@ impl Auth {
     }
 
     /// `session` as its client sees it, which says whether its account must still prove its
-    /// email address, accept the terms or set up a second factor, as `uow` reads the account
-    /// (AUTH-026, AUTH-106, AUTH-070).
+    /// email address or set up a second factor, as `uow` reads the account (AUTH-026, AUTH-070).
     /// An account that a deletion took since the session was read went with the session: with
     /// email on, `required` finds it gone, and the request answers as one sent after the deletion
     /// does (AUTH-016, ACCOUNTS-019); with email off, it reads of the account's rows only whether
-    /// the account accepted the terms and holds an app, while the settings ask for them, and finds
-    /// neither, so the session answers as it was read, with the terms to accept and a second
-    /// factor to set up while they are asked for.
+    /// the account holds an app, while the deployment requires a second factor, and finds none, so
+    /// the session answers as it was read, with a second factor to set up while one is required.
     async fn answer(
         &self,
         uow: &mut UnitOfWork,
@@ -360,12 +354,9 @@ impl Auth {
     }
 
     /// What `user_id`'s account must still do before the API serves it anything else, as `uow`
-    /// reads it: prove its email address (AUTH-025), accept the version of the terms in force,
-    /// while the deployment names its terms (AUTH-106), or set up a second factor, while the
+    /// reads it: prove its email address (AUTH-025), or set up a second factor, while the
     /// deployment requires one (AUTH-070); or `None` once the account is gone, which it finds
-    /// only with email on, as `email_verification_required` says. It reads the acceptance and the
-    /// app only while their settings ask for them, so a deployment without either pays nothing
-    /// for it.
+    /// only with email on, as `email_verification_required` says.
     async fn required(
         &self,
         uow: &mut UnitOfWork,
@@ -374,15 +365,10 @@ impl Auth {
         let Some(email_verification) = self.email_verification_required(uow, user_id).await? else {
             return Ok(None);
         };
-        let terms_acceptance = match &self.settings.terms {
-            Some(version) => !accounts::accepted_terms(uow, user_id, version).await?,
-            None => false,
-        };
         let second_factor_setup = self.settings.second_factor_required
             && !repo::second_factors::has_app(uow, user_id).await?;
         Ok(Some(Required {
             email_verification,
-            terms_acceptance,
             second_factor_setup,
         }))
     }

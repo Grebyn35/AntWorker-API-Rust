@@ -17,19 +17,6 @@ pub(crate) struct Capabilities {
     /// configures, ordered by key, with what a client builds the authorization request from
     /// (AUTH-081).
     sign_in_providers: Vec<SignInProvider>,
-    /// The deployment's terms of service, which a user accepts before the API serves their
-    /// account anything but the routes that AUTH-106 lists, or null while the deployment names
-    /// none (ACCOUNTS-031).
-    terms_of_service: Option<TermsOfService>,
-}
-
-/// The deployment's terms of service, as the capabilities give them (ACCOUNTS-031).
-#[derive(Clone, Debug, Serialize, ToSchema)]
-pub(crate) struct TermsOfService {
-    /// The version in force, which an acceptance names.
-    pub(crate) version: String,
-    /// Where a user reads them.
-    pub(crate) url: String,
 }
 
 /// An OAuth provider that a user signs in through, as the capabilities list it, with what a
@@ -59,16 +46,11 @@ pub(crate) struct SignInClient {
 
 impl Capabilities {
     /// The capabilities of a deployment with `features`, whose users sign in through
-    /// `sign_in_providers`, and accept `terms_of_service`, if it names them.
-    pub(crate) fn new(
-        features: Features,
-        sign_in_providers: Vec<SignInProvider>,
-        terms_of_service: Option<TermsOfService>,
-    ) -> Self {
+    /// `sign_in_providers`.
+    pub(crate) fn new(features: Features, sign_in_providers: Vec<SignInProvider>) -> Self {
         Self {
             features,
             sign_in_providers,
-            terms_of_service,
         }
     }
 }

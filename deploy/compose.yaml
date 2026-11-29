@@ -62,8 +62,6 @@ x-api: &api
     SIGN_IN_WINDOW_SECONDS: ${SIGN_IN_WINDOW_SECONDS:-900}
     DEVICE_TOKEN_SECONDS: ${DEVICE_TOKEN_SECONDS:-31536000}
     SECOND_FACTOR_REQUIRED: ${SECOND_FACTOR_REQUIRED:-false}
-    TERMS_VERSION: ${TERMS_VERSION:-}
-    TERMS_URL: ${TERMS_URL:-}
     # part: github
     # GitHub's client, unset as each of its settings is empty, counts as off (AUTH-081).
     GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}

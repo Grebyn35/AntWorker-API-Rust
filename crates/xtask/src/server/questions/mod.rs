@@ -488,10 +488,6 @@ mod tests {
         "",
         "",
         "",
-        // No terms of service: TERMS_VERSION and TERMS_URL, then Enter for the API's settings
-        // after them.
-        "",
-        "",
         "",
         "",
         "",

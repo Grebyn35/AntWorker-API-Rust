@@ -2,10 +2,8 @@
 //! implements proves from the request's access token, read from the `Authorization` header or a
 //! browser's cookie (ADR-0018, ADR-0061), and the audit scope a proof gives an entry. A caller whose account
 //! must still prove its email address is refused, but on the routes that proving it needs
-//! (AUTH-025, ADR-0067), then one that hasn't accepted the terms of service in force while the
-//! deployment names its terms, but on the routes that AUTH-106 lists (ADR-0267), and then one
-//! without a second factor while the deployment requires one, but on the routes that proving the
-//! address, accepting the terms or setting one up needs (AUTH-070, ADR-0133).
+//! (AUTH-025, ADR-0067), and so is one without a second factor while the deployment requires one, but
+//! on the routes that proving the address or setting one up needs (AUTH-070, ADR-0133).
 // part: files
 //! On a download route, the session that a signed URL names proves it instead (PLATFORM-080,
 //! ADR-0113).
@@ -197,19 +195,15 @@ impl AuditScope {
 }
 
 /// What a credential proves: its principal, whether the principal's account must still prove
-/// its email address before the API serves it anything but proving it (AUTH-025, ADR-0067),
-/// whether it must accept the terms of service in force before the API serves it anything but the
-/// routes that AUTH-106 lists (ADR-0267), and whether it must set up a second factor before the
-/// API serves it anything but the routes that AUTH-070 lists (ADR-0133).
+/// its email address before the API serves it anything but proving it (AUTH-025, ADR-0067), and
+/// whether it must set up a second factor before the API serves it anything but that (AUTH-070,
+/// ADR-0133).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verified {
     /// The caller.
     pub principal: Principal,
     /// Whether the deployment sends email and the caller's account hasn't proved its address.
     pub email_verification_required: bool,
-    /// Whether the deployment names its terms of service and the caller's account hasn't
-    /// accepted the version in force.
-    pub terms_acceptance_required: bool,
     /// Whether the deployment requires a second factor and the caller's account has none.
     pub second_factor_setup_required: bool,
 }
@@ -239,21 +233,9 @@ impl Proved {
 pub(crate) struct Verifying;
 
 /// The marker of a route that setting up a second factor needs, such as confirming a setup,
-/// which a caller whose account has none may call while the deployment requires one, and so may
-/// one whose account hasn't accepted the terms of service in force (AUTH-070, AUTH-106).
+/// which a caller whose account has none may call while the deployment requires one (AUTH-070).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Enrolling;
-
-/// The marker of a route that reading or accepting the terms of service needs, which a caller
-/// whose account hasn't accepted the version in force may call, and so may one whose account has
-/// no second factor while the deployment requires one (AUTH-106, AUTH-070).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Accepting;
-
-/// The marker of a route that leaving needs, such as deleting the account, which a caller whose
-/// account hasn't accepted the terms of service in force may call (AUTH-106).
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Leaving;
 
 /// Why a credential proves no principal.
 #[derive(Debug)]
@@ -273,8 +255,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// `platform` (ARCH-13).
 pub trait SessionVerifier: Send + Sync {
     /// The principal whose session holds `token` as its access token, for a request from
-    /// `client`, and whether its account must still prove its email address, accept the terms of
-    /// service or set up a second factor.
+    /// `client`, and whether its account must still prove its email address or set up a second
+    /// factor.
     fn verify<'a>(
         &'a self,
         token: &'a str,
@@ -285,8 +267,8 @@ pub trait SessionVerifier: Send + Sync {
     /// The principal of the session `session`, while it lasts, for a signed URL that acts for it
     /// until `until`, for a request from `client`: [`Unverified::Expired`] once `until` has
     /// passed, by the database's clock (DATA-03), and [`Unverified::Unknown`] for a session
-    /// that doesn't last (AUTH-020), and whether its account must still prove its email address,
-    /// accept the terms of service or set up a second factor.
+    /// that doesn't last (AUTH-020), and whether its account must still prove its email address
+    /// or set up a second factor.
     fn session<'a>(
         &'a self,
         session: SessionId,
@@ -348,22 +330,14 @@ impl<S: Send + Sync> FromRequestParts<S> for Principal {
             })?;
         // Once the user's bucket counted the request, a caller whose account must still prove
         // its address is refused, but on a route that proving it needs (AUTH-025, PLATFORM-054),
-        // then one whose account must accept the terms, but on a route that proving the address,
-        // accepting the terms, setting up a second factor or leaving needs (AUTH-106), and then
-        // one whose account must set up a second factor, but on a route that proving the
-        // address, accepting the terms or setting the factor up needs (AUTH-070).
+        // and then one whose account must set up a second factor, but on a route that proving the
+        // address or setting the factor up needs (AUTH-070).
         let verifying = parts.extensions.get::<Verifying>().is_some();
         if verified.email_verification_required && !verifying {
             return Err(rejection(RequestError::EmailUnverified));
         }
-        let accepting = parts.extensions.get::<Accepting>().is_some();
-        let leaving = parts.extensions.get::<Leaving>().is_some();
         let enrolling = parts.extensions.get::<Enrolling>().is_some();
-        if verified.terms_acceptance_required && !verifying && !accepting && !enrolling && !leaving
-        {
-            return Err(rejection(RequestError::TermsAcceptanceRequired));
-        }
-        if verified.second_factor_setup_required && !verifying && !enrolling && !accepting {
+        if verified.second_factor_setup_required && !verifying && !enrolling {
             return Err(rejection(RequestError::SecondFactorSetupRequired));
         }
         Ok(principal)

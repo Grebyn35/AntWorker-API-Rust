@@ -2,7 +2,6 @@
 
 mod deletion;
 pub(crate) mod exports;
-mod terms;
 
 use serde_json::json;
 

@@ -62,9 +62,7 @@ pub(crate) fn routes() -> Routes<Arc<Auth>> {
             routes!(refresh),
             &[&AuthError::SessionExpired, &AuthError::InvalidRefreshToken],
         )
-        // An account that must still accept the terms of service deletes itself as it leaves
-        // (AUTH-106).
-        .leaving(
+        .user(
             routes!(delete_account),
             &[
                 &RequestError::ReauthenticationRequired,

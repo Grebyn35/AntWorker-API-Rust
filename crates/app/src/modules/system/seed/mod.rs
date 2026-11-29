@@ -135,8 +135,7 @@ pub(crate) fn allowed(environment: Environment) -> Result<(), SystemError> {
 
 /// Fills the database behind the router of `seed` with the demo data (SYSTEM-003), proving each
 /// account's address with the code that its mailbox receives while email is on (SYSTEM-006), and
-/// accepting the terms of service as each account while the deployment names them
-/// (SYSTEM-011), and stops at the first account that exists already (SYSTEM-004).
+/// stops at the first account that exists already (SYSTEM-004).
 pub(crate) async fn seed(seed: Seed<'_>) -> Result<Seeded, SystemError> {
     let api = Api {
         router: seed.router,
@@ -160,7 +159,6 @@ pub(crate) async fn seed(seed: Seed<'_>) -> Result<Seeded, SystemError> {
     let registered = [registered, vec![&sam]].concat();
     // end part: superadmins
     api.verify(&seed.mailbox, &registered).await?;
-    api.accept_terms(&registered).await?;
     // The workspaces, Olivia's first: each part that creates workspaces adds its own.
     let mut workspaces = Vec::new();
     // part: workspace_creation
@@ -287,27 +285,6 @@ impl Api {
                 "/v1/users/me/email/verification/confirm",
                 Some(account),
                 Some(json!({ "code": code })),
-            )
-            .await?;
-        }
-        Ok(())
-    }
-
-    /// Accepts the deployment's terms of service as each of `accounts`, with the version that the
-    /// capabilities name, while the deployment names its terms (SYSTEM-011, ACCOUNTS-033).
-    async fn accept_terms(&self, accounts: &[&Account]) -> Result<(), SystemError> {
-        let capabilities = self
-            .send(Method::GET, "/v1/capabilities", None, None)
-            .await?;
-        let Some(version) = capabilities["terms_of_service"]["version"].as_str() else {
-            return Ok(());
-        };
-        for account in accounts {
-            self.send(
-                Method::POST,
-                "/v1/users/me/terms/accept",
-                Some(account),
-                Some(json!({ "version": version })),
             )
             .await?;
         }

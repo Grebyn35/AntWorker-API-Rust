@@ -1,6 +1,6 @@
 //! The verifier of access tokens, which `platform::authn` asks to prove each protected request's
-//! principal, and whether its account must still prove its email address, accept the terms of
-//! service or set up a second factor (AUTH-009, AUTH-018, AUTH-025, AUTH-106, AUTH-070).
+//! principal, and whether its account must still prove its email address or set up a second
+//! factor (AUTH-009, AUTH-018, AUTH-025, AUTH-070).
 // part: files
 //! It also proves the principal of a signed URL's session (AUTH-020).
 // end part: files
@@ -98,9 +98,8 @@ impl SessionVerifier for Verifier {
 
 impl Auth {
     /// What a verified session proves: `principal`, and whether its account must still prove its
-    /// email address, accept the terms or set up a second factor, which the account's rows say as
-    /// `uow` reads them, so a proof, an acceptance or an app counts from the next request on
-    /// (AUTH-025, AUTH-106, AUTH-070). An account that
+    /// email address or set up a second factor, which the account's rows say as `uow` reads them,
+    /// so a proof or an app counts from the next request on (AUTH-025, AUTH-070). An account that
     /// a deletion took since its session was read proves none with email on, when `required`
     /// finds it gone, and with email off its session proves its principal.
     async fn verified(
@@ -116,7 +115,6 @@ impl Auth {
         Ok(Verified {
             principal,
             email_verification_required: required.email_verification,
-            terms_acceptance_required: required.terms_acceptance,
             second_factor_setup_required: required.second_factor_setup,
         })
     }

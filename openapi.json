@@ -347,9 +347,6 @@
             "$ref": "#/components/schemas/TelemetryConsentUpdatedEntry"
           },
           {
-            "$ref": "#/components/schemas/TermsAcceptedEntry"
-          },
-          {
             "$ref": "#/components/schemas/UserCreatedEntry"
           },
           {
@@ -492,23 +489,11 @@
               "$ref": "#/components/schemas/SignInProvider"
             },
             "type": "array"
-          },
-          "terms_of_service": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TermsOfService",
-                "description": "The deployment's terms of service, which a user accepts before the API serves their\naccount anything but the routes that AUTH-106 lists, or null while the deployment names\nnone (ACCOUNTS-031)."
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "features",
-          "sign_in_providers",
-          "terms_of_service"
+          "sign_in_providers"
         ],
         "type": "object"
       },
@@ -5058,11 +5043,7 @@
             "description": "When its refresh token expires, unless a refresh slides it."
           },
           "second_factor_setup_required": {
-            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut the routes that AUTH-070 lists: true while the deployment requires a second factor and\nthe account has none.",
-            "type": "boolean"
-          },
-          "terms_acceptance_required": {
-            "description": "Whether its account must accept the terms of service in force before the API serves it\nanything but the routes that AUTH-106 lists: true while the deployment names its terms and\nthe account hasn't accepted the version in force.",
+            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut that and proving its address: true while the deployment requires a second factor and\nthe account has none (AUTH-070).",
             "type": "boolean"
           },
           "user_id": {
@@ -5080,7 +5061,6 @@
           "authenticated_at",
           "email_verification_required",
           "second_factor_setup_required",
-          "terms_acceptance_required",
           "device_id",
           "device_name",
           "provider"
@@ -5462,11 +5442,7 @@
             "description": "When its refresh token expires, unless a refresh slides it."
           },
           "second_factor_setup_required": {
-            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut the routes that AUTH-070 lists: true while the deployment requires a second factor and\nthe account has none.",
-            "type": "boolean"
-          },
-          "terms_acceptance_required": {
-            "description": "Whether its account must accept the terms of service in force before the API serves it\nanything but the routes that AUTH-106 lists: true while the deployment names its terms and\nthe account hasn't accepted the version in force.",
+            "description": "Whether its account must set up an authenticator app before the API serves it anything\nbut that and proving its address: true while the deployment requires a second factor and\nthe account has none (AUTH-070).",
             "type": "boolean"
           },
           "user_id": {
@@ -5484,7 +5460,6 @@
           "authenticated_at",
           "email_verification_required",
           "second_factor_setup_required",
-          "terms_acceptance_required",
           "device_id",
           "device_name",
           "provider"
@@ -6093,86 +6068,6 @@
         "type": "object",
         "x-event": "telemetry_consent.updated"
       },
-      "TermsAcceptance": {
-        "description": "The details of `terms.accepted`: the version that the user accepted.",
-        "properties": {
-          "version": {
-            "$ref": "#/components/schemas/TermsVersion",
-            "description": "The version, as the deployment named it."
-          }
-        },
-        "required": [
-          "version"
-        ],
-        "type": "object"
-      },
-      "TermsAcceptanceRequest": {
-        "additionalProperties": false,
-        "description": "What accepting the terms takes (ACCOUNTS-033).",
-        "properties": {
-          "version": {
-            "$ref": "#/components/schemas/TermsVersion",
-            "description": "The version of the terms that the caller was shown, which must be the one in force."
-          }
-        },
-        "required": [
-          "version"
-        ],
-        "type": "object"
-      },
-      "TermsAcceptedEntry": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/LoggedEntry"
-          },
-          {
-            "properties": {
-              "action": {
-                "enum": [
-                  "terms.accepted"
-                ],
-                "type": "string"
-              },
-              "details": {
-                "$ref": "#/components/schemas/TermsAcceptance"
-              },
-              "resource_type": {
-                "enum": [
-                  "user"
-                ],
-                "type": "string"
-              }
-            },
-            "type": "object"
-          }
-        ],
-        "description": "`terms.accepted`: The user accepted a version of the deployment's terms of service. It is recorded in a user's own log.",
-        "x-audit-action": "terms.accepted"
-      },
-      "TermsOfService": {
-        "description": "The deployment's terms of service, as the capabilities give them (ACCOUNTS-031).",
-        "properties": {
-          "url": {
-            "description": "Where a user reads them.",
-            "type": "string"
-          },
-          "version": {
-            "description": "The version in force, which an acceptance names.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "version",
-          "url"
-        ],
-        "type": "object"
-      },
-      "TermsVersion": {
-        "maxLength": 64,
-        "minLength": 1,
-        "pattern": "^[A-Za-z0-9._-]+$",
-        "type": "string"
-      },
       "ThroughProvider": {
         "description": "The details of a sign-in's actions, and of a re-authentication's: the provider that it went\nthrough, absent for one with a password.",
         "properties": {
@@ -6534,36 +6429,6 @@
         ],
         "description": "`user.renamed`: The user changed their name. It is recorded in a user's own log.",
         "x-audit-action": "user.renamed"
-      },
-      "UserTerms": {
-        "description": "The deployment's terms of service, and the caller's acceptance of the version in force\n(ACCOUNTS-032).",
-        "properties": {
-          "accepted_at": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Timestamp",
-                "description": "When the caller accepted the version in force, or null while they haven't, which every\nrequest of theirs but those of the routes that AUTH-106 lists waits for."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "url": {
-            "description": "Where a user reads them.",
-            "type": "string"
-          },
-          "version": {
-            "$ref": "#/components/schemas/TermsVersion",
-            "description": "The version in force, which an acceptance names."
-          }
-        },
-        "required": [
-          "version",
-          "url",
-          "accepted_at"
-        ],
-        "type": "object"
       },
       "UserUpdated": {
         "description": "The payload of `user.updated`: the user's record changed, which a client reads through\n`GET /v1/users/me`, since a name is personal data (API-19).",
@@ -11524,7 +11389,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -11536,7 +11400,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -11860,7 +11724,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -11873,7 +11736,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -12244,7 +12107,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied",
                             "request.reauthentication_required"
@@ -12258,7 +12120,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -13238,8 +13100,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -13250,7 +13111,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -13566,7 +13427,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -13578,7 +13438,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -14040,8 +13900,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -14052,7 +13911,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -14345,7 +14204,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -14357,7 +14215,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -14719,7 +14577,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -14731,7 +14588,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -16582,8 +16439,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -16594,7 +16450,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -18456,8 +18312,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -18468,7 +18323,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -18812,7 +18667,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -18824,7 +18678,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -19200,7 +19054,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -19212,7 +19065,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -19549,8 +19402,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -19561,7 +19413,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -20203,8 +20055,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -20215,7 +20066,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -20543,8 +20394,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -20555,7 +20405,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -20856,7 +20706,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -20869,7 +20718,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -21209,7 +21058,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "auth.provider_proof_rejected",
                             "request.reauthentication_required"
@@ -21223,7 +21071,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `auth.provider_proof_rejected`: Provider's proof rejected. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `auth.provider_proof_rejected`: Provider's proof rejected. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -21598,7 +21446,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -21611,7 +21458,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -22014,8 +21861,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -22026,7 +21872,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -22327,7 +22173,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -22339,7 +22184,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -22750,7 +22595,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -22762,7 +22606,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -23102,7 +22946,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "auth.wrong_password",
                             "auth.second_factor_required",
@@ -23117,7 +22960,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `auth.wrong_password`: Wrong password. `auth.second_factor_required`: Second factor required. `auth.wrong_second_factor`: Wrong second factor.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `auth.wrong_password`: Wrong password. `auth.second_factor_required`: Second factor required. `auth.wrong_second_factor`: Wrong second factor.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -23704,7 +23547,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -23717,7 +23559,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -24038,7 +23880,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -24051,7 +23892,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -25066,8 +24907,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -25078,7 +24918,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -26576,7 +26416,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -26589,7 +26428,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -26883,7 +26722,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.reauthentication_required"
                           ],
@@ -26896,7 +26734,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.reauthentication_required`: Re-authentication required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -27223,8 +27061,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -27235,7 +27072,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -27529,8 +27366,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -27541,7 +27377,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -27857,7 +27693,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -27869,7 +27704,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -28221,7 +28056,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "client_telemetry.consent_required"
                           ],
@@ -28234,7 +28068,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `client_telemetry.consent_required`: Consent required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `client_telemetry.consent_required`: Consent required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -28549,7 +28383,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "client_telemetry.consent_required"
                           ],
@@ -28562,7 +28395,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `client_telemetry.consent_required`: Consent required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `client_telemetry.consent_required`: Consent required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -28877,7 +28710,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "client_telemetry.consent_required"
                           ],
@@ -28890,7 +28722,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `client_telemetry.consent_required`: Consent required.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `client_telemetry.consent_required`: Consent required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -29060,656 +28892,6 @@
         "x-access": "user"
       }
     },
-    "/v1/users/me/terms": {
-      "get": {
-        "operationId": "read_terms",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserTerms"
-                }
-              }
-            },
-            "description": "The terms, and the caller's acceptance of them.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.invalid_query"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.invalid_query`: Invalid query.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.unauthenticated",
-                            "request.access_token_expired"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.unauthenticated`: Not authenticated. `request.access_token_expired`: Access token expired.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.email_unverified"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.email_unverified`: Email address not verified.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.payload_too_large"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.payload_too_large`: Body too large.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.rate_limited"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.rate_limited`: Too many requests.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "retry-after": {
-                "description": "How many seconds to wait before trying again.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.internal_error"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.internal_error`: Internal error."
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.timed_out",
-                            "request.overloaded",
-                            "request.unavailable",
-                            "request.feature_disabled"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.timed_out`: Request timed out. `request.overloaded`: Too many requests in progress. `request.unavailable`: No replica can answer. `request.feature_disabled`: Feature turned off.",
-            "headers": {
-              "retry-after": {
-                "description": "How many seconds to wait before trying again.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Reads the deployment's terms of service, and when the caller accepted the version in force.",
-        "tags": [
-          "accounts"
-        ],
-        "x-access": "user"
-      }
-    },
-    "/v1/users/me/terms/accept": {
-      "post": {
-        "operationId": "accept_terms",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TermsAcceptanceRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UserTerms"
-                }
-              }
-            },
-            "description": "The terms, with when the caller accepted the version in force.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.invalid_query",
-                            "request.invalid_body",
-                            "request.invalid_fields"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.invalid_query`: Invalid query. `request.invalid_body`: Invalid body. `request.invalid_fields`: Invalid fields.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.unauthenticated",
-                            "request.access_token_expired"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.unauthenticated`: Not authenticated. `request.access_token_expired`: Access token expired.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.email_unverified",
-                            "request.origin_not_allowed"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.email_unverified`: Email address not verified. `request.origin_not_allowed`: Origin not allowed.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "accounts.terms_version_not_current"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`accounts.terms_version_not_current`: Terms of service changed.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.payload_too_large"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.payload_too_large`: Body too large.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "429": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.rate_limited"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.rate_limited`: Too many requests.",
-            "headers": {
-              "ratelimit": {
-                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "ratelimit-policy": {
-                "description": "That bucket's quota, and its window in seconds.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "retry-after": {
-                "description": "How many seconds to wait before trying again.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.internal_error"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.internal_error`: Internal error."
-          },
-          "503": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "request.timed_out",
-                            "request.overloaded",
-                            "request.unavailable",
-                            "request.feature_disabled"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "`request.timed_out`: Request timed out. `request.overloaded`: Too many requests in progress. `request.unavailable`: No replica can answer. `request.feature_disabled`: Feature turned off.",
-            "headers": {
-              "retry-after": {
-                "description": "How many seconds to wait before trying again.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Accepts the version of the terms of service in force, which the caller was shown.",
-        "tags": [
-          "accounts"
-        ],
-        "x-access": "user"
-      }
-    },
     "/v1/workspaces": {
       "get": {
         "operationId": "list",
@@ -29867,8 +29049,7 @@
                         "code": {
                           "enum": [
                             "request.email_unverified",
-                            "request.second_factor_setup_required",
-                            "request.terms_acceptance_required"
+                            "request.second_factor_setup_required"
                           ],
                           "type": "string"
                         }
@@ -29879,7 +29060,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -30203,7 +29384,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed"
                           ],
                           "type": "string"
@@ -30215,7 +29395,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -30943,7 +30123,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -30955,7 +30134,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -31320,7 +30499,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -31333,7 +30511,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -31845,7 +31023,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -31857,7 +31034,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -32232,7 +31409,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -32244,7 +31420,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -32637,7 +31813,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -32650,7 +31825,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -33075,7 +32250,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -33088,7 +32262,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -33437,7 +32611,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -33449,7 +32622,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -34103,7 +33276,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -34115,7 +33287,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -34492,7 +33664,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -34504,7 +33675,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -34916,7 +34087,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -34929,7 +34099,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -35390,7 +34560,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -35403,7 +34572,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -35758,7 +34927,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -35770,7 +34938,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -36146,7 +35314,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -36159,7 +35326,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -36555,7 +35722,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -36568,7 +35734,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -36902,7 +36068,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -36915,7 +36080,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -37299,7 +36464,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -37311,7 +36475,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -37653,7 +36817,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -37666,7 +36829,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -38059,7 +37222,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.permission_denied"
                           ],
                           "type": "string"
@@ -38071,7 +37233,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -38446,7 +37608,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -38459,7 +37620,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -38841,7 +38002,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -38854,7 +38014,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -39265,7 +38425,6 @@
                           "enum": [
                             "request.email_unverified",
                             "request.second_factor_setup_required",
-                            "request.terms_acceptance_required",
                             "request.origin_not_allowed",
                             "request.permission_denied"
                           ],
@@ -39278,7 +38437,7 @@
                 }
               }
             },
-            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.terms_acceptance_required`: Terms of service not accepted. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
+            "description": "`request.email_unverified`: Email address not verified. `request.second_factor_setup_required`: Second factor required. `request.origin_not_allowed`: Origin not allowed. `request.permission_denied`: Permission denied.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",

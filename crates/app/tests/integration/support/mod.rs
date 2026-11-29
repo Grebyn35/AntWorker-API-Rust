@@ -51,7 +51,6 @@ pub mod streams;
 // part: superadmins
 pub mod superadmins;
 // end part: superadmins
-pub mod terms;
 pub mod upstream;
 pub mod users;
 pub mod verification;

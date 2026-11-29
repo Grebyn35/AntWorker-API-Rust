@@ -206,10 +206,8 @@ impl Auth {
         }
         // end part: files
         uow.commit().await?;
-        // A new account has accepted no terms and has no app.
         let required = Required {
             email_verification: self.mail.is_on() && !identity.proved,
-            terms_acceptance: self.settings.terms.is_some(),
             second_factor_setup: self.settings.second_factor_required,
         };
         Ok(SignedIn::Session(Box::new((

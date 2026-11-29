@@ -1,5 +1,4 @@
-//! The SQL of `users` (ARCH-10), with that of a user's exports in `exports.rs`, and that of their
-//! acceptances of the terms of service in `terms.rs`.
+//! The SQL of `users` (ARCH-10), with that of a user's exports in `exports.rs`.
 // part: files
 //! The statement of a change of their avatar is in `avatar.rs`.
 // end part: files
@@ -8,7 +7,6 @@
 pub(super) mod avatar;
 // end part: files
 pub(super) mod exports;
-pub(super) mod terms;
 
 use std::time::Duration;
 

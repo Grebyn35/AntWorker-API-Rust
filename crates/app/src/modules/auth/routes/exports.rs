@@ -34,10 +34,9 @@ impl ExportRequests {
     }
 }
 
-/// The route that requests an export (ACCOUNTS-020), which an account that must still accept the
-/// terms of service calls as it leaves (AUTH-106).
+/// The route that requests an export (ACCOUNTS-020).
 pub(crate) fn export_routes() -> Routes<ExportRequests> {
-    Routes::new().leaving(
+    Routes::new().user(
         routes!(request_export),
         &[&RequestError::ReauthenticationRequired],
     )

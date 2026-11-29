@@ -33,8 +33,8 @@ A superadmin lists every workspace of the deployment here, deletes any of them, 
 | `GET /v1/workspaces` | user | WORKSPACES-003 |
 | `GET /v1/workspaces/{workspace_id}` | `workspace::<WorkspaceRead>` | WORKSPACES-007 |
 | `PATCH /v1/workspaces/{workspace_id}` | `workspace::<WorkspaceUpdate>` | WORKSPACES-002, WORKSPACES-008 |
-| `DELETE /v1/workspaces/{workspace_id}` | `workspace_leaving::<WorkspaceDelete>` | WORKSPACES-017, WORKSPACES-018 |
-| `POST /v1/workspaces/{workspace_id}/transfer` | `workspace_leaving::<WorkspaceTransfer>` | WORKSPACES-015, WORKSPACES-016, WORKSPACES-018 |
+| `DELETE /v1/workspaces/{workspace_id}` | `workspace::<WorkspaceDelete>` | WORKSPACES-017, WORKSPACES-018 |
+| `POST /v1/workspaces/{workspace_id}/transfer` | `workspace::<WorkspaceTransfer>` | WORKSPACES-015, WORKSPACES-016, WORKSPACES-018 |
 | `POST /v1/workspaces/{workspace_id}/leave` | `workspace::<WorkspaceLeave>` | WORKSPACES-014 |
 | `GET /v1/workspaces/{workspace_id}/members` | `workspace::<MembersRead>` | WORKSPACES-004 |
 | `GET /v1/workspaces/{workspace_id}/members/{user_id}` | `workspace::<MembersRead>` | WORKSPACES-011 |

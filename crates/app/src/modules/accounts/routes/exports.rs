@@ -21,14 +21,13 @@ use crate::modules::accounts::{
     service::exports::{ArchiveBytes, Exports},
 };
 
-/// The routes of exports, which take the exports' state, and the events their job publishes. An
-/// account that must still accept the terms of service calls them as it leaves (AUTH-106).
+/// The routes of exports, which take the exports' state, and the events their job publishes.
 pub(crate) fn export_routes() -> Routes<Exports> {
     Routes::new()
         .events(&[&EXPORT_COMPLETED, &EXPORT_FAILED])
-        .leaving(routes!(list_exports), &[])
-        .leaving(routes!(read_export), &[&AccountsError::ExportNotFound])
-        .leaving_download(routes!(download_export), &DOWNLOAD_ERRORS)
+        .user(routes!(list_exports), &[])
+        .user(routes!(read_export), &[&AccountsError::ExportNotFound])
+        .user_download(routes!(download_export), &DOWNLOAD_ERRORS)
 }
 
 /// What downloading an export can answer besides the pipeline's own (ERR-13).

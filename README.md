@@ -6,7 +6,7 @@ A Rust API for workspace-based products, built as a template: a product starts f
 
 Each module has a spec, and [docs/architecture.md](docs/architecture.md) says how they fit together:
 
-- [accounts](docs/spec/accounts.md): the user record, a user's export and deletion of their data, and their acceptances of the deployment's terms of service.
+- [accounts](docs/spec/accounts.md): the user record, and a user's export and deletion of their data.
 - [auth](docs/spec/auth.md): registration, signing in, and sessions.
 - [workspaces](docs/spec/workspaces.md) and [access](docs/spec/access.md): workspaces, their members, and the roles and permissions that decide what a member may do.
 - [audit](docs/spec/audit.md): who did what, in a log of each workspace and of each user.

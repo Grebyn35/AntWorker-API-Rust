@@ -20,11 +20,11 @@ async fn system_001_the_capabilities_list_each_feature_a_deployment_can_turn_off
     assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.header("content-type"), "application/json");
     // Email is on, and the members of the template's parts that the fork keeps are as `features`
-    // gives them; no version is reported, a deployment that configures no provider lists none
-    // (AUTH-081), and one that names no terms of service gives none (ACCOUNTS-031).
+    // gives them; no version is reported, and a deployment that configures no provider lists none
+    // (AUTH-081).
     assert_eq!(
         response.json(),
-        json!({"features": features(true), "sign_in_providers": [], "terms_of_service": null})
+        json!({"features": features(true), "sign_in_providers": []})
     );
 }
 
@@ -36,7 +36,7 @@ async fn system_001_a_feature_turned_off_is_false() {
 
     assert_eq!(
         response.json(),
-        json!({"features": features(false), "sign_in_providers": [], "terms_of_service": null})
+        json!({"features": features(false), "sign_in_providers": []})
     );
 }
 
@@ -558,54 +558,6 @@ async fn system_006_with_email_on_seed_proves_each_account_s_address() {
                 "SELECT (SELECT count(*) FROM users)::text || ' ' || (SELECT count(*) FROM users)"
             )
             .await
-    );
-}
-
-#[tokio::test]
-async fn system_011_while_the_deployment_names_its_terms_seed_accepts_them_as_each_account() {
-    let database = TestDatabase::migrated().await;
-
-    let output = database
-        .run_api(
-            &["seed"],
-            &[
-                ("ENVIRONMENT", "development"),
-                ("TERMS_VERSION", "2027-01-15"),
-                ("TERMS_URL", "https://example.com/terms"),
-            ],
-        )
-        .await;
-
-    assert_eq!(output.status.code(), Some(0), "{output:?}");
-    // Each account accepted the version, through the route, as a client does (ACCOUNTS-033).
-    assert_eq!(
-        database
-            .owner_reads(
-                "SELECT (SELECT count(*) FROM users)::text || ' ' \
-                 || (SELECT count(*) FROM terms_acceptances WHERE version = '2027-01-15') || ' ' \
-                 || (SELECT count(*) FROM audit_entries WHERE action = 'terms.accepted')"
-            )
-            .await,
-        database
-            .owner_reads(
-                "SELECT (SELECT count(*) FROM users)::text || ' ' || (SELECT count(*) FROM users) \
-                 || ' ' || (SELECT count(*) FROM users)"
-            )
-            .await
-    );
-}
-
-#[tokio::test]
-async fn system_011_while_the_deployment_names_no_terms_seed_accepts_nothing() {
-    let database = TestDatabase::migrated().await;
-
-    seed(&database).await;
-
-    assert_eq!(
-        database
-            .owner_reads("SELECT count(*)::text FROM terms_acceptances")
-            .await,
-        ["0"]
     );
 }
 
