@@ -15,22 +15,6 @@ use crate::support::{
     verification, with_fields, workspaces,
 };
 
-/// Asserts that `response` is the refusal of a registration that doesn't name the terms in force.
-fn refused_for_the_terms(response: &crate::support::api::Response, what: &str) {
-    assert_eq!(response.status, 409, "{what}: {}", response.json());
-    assert_eq!(
-        response.json()["code"],
-        "auth.terms_version_not_current",
-        "{what}"
-    );
-    assert_eq!(
-        response.json()["detail"],
-        "A registration names, as `terms_version`, the version of the terms of service that the \
-         capabilities give, or none while they give none: read them again.",
-        "{what}"
-    );
-}
-
 /// How many rows each table that a registration writes holds, as `<users> <sessions>
 /// <identities> <audit entries> <events> <jobs>`.
 async fn written(api: &Api) -> String {
@@ -128,8 +112,8 @@ async fn auth_107_a_registration_that_names_another_version_or_none_answers_409_
         .send()
         .await;
 
-    refused_for_the_terms(&none, "a registration that names no version");
-    refused_for_the_terms(&another, "a registration that names another version");
+    terms::refused(&none, "a registration that names no version");
+    terms::refused(&another, "a registration that names another version");
     assert_eq!(written(&api).await, before);
     assert!(acceptances(&api).await.is_empty());
 }
@@ -146,7 +130,7 @@ async fn auth_107_while_the_deployment_names_no_terms_a_registration_names_none(
         .send()
         .await;
     for _ in 0..3 {
-        refused_for_the_terms(&named, "a registration that names a version");
+        terms::refused(&named, "a registration that names a version");
         named = api
             .post("/v1/users", &terms::registration("ada@example.com"))
             .send()
@@ -163,14 +147,14 @@ async fn auth_107_while_the_deployment_names_no_terms_a_registration_names_none(
         .send()
         .await;
 
-    refused_for_the_terms(
+    terms::refused(
         &named,
         "a registration that names a version where none is in force",
     );
     assert_eq!(written_by_the_refused, before);
     assert_eq!(none.status, 201, "{}", none.json());
     assert_eq!(none.json()["terms_acceptance_due"], false);
-    refused_for_the_terms(
+    terms::refused(
         &named_in_use,
         "a registration of an address in use that names a version where none is in force",
     );
@@ -197,7 +181,7 @@ async fn auth_107_the_terms_refuse_a_registration_before_its_address_s_bucket_co
         another,
     ] {
         let refused = api.post("/v1/users", &body).send().await;
-        refused_for_the_terms(
+        terms::refused(
             &refused,
             "a registration that doesn't name the version in force",
         );
@@ -218,7 +202,7 @@ async fn auth_107_the_terms_refuse_a_registration_before_its_address_s_bucket_co
         .await;
 
     assert_eq!(registered.status, 201, "{}", registered.json());
-    refused_for_the_terms(&in_use, "a registration of an address in use");
+    terms::refused(&in_use, "a registration of an address in use");
     assert_eq!(in_use_named.status, 409);
     assert_eq!(in_use_named.json()["code"], "auth.email_in_use");
 }
@@ -304,8 +288,8 @@ async fn auth_107_a_sign_in_through_a_provider_that_registers_names_the_version_
             &with_fields(grant(), json!({ "terms_version": CHANGED })),
         )
         .await;
-        refused_for_the_terms(&none, "a sign-in that registers and names no version");
-        refused_for_the_terms(
+        terms::refused(&none, "a sign-in that registers and names no version");
+        terms::refused(
             &another,
             "a sign-in that registers and names another version",
         );
@@ -344,7 +328,7 @@ async fn auth_107_while_the_deployment_names_no_terms_a_provider_s_sign_in_that_
     let written_by_the_refused = written(&api).await;
     let none = providers::sign_in(&api, &grant()).await;
 
-    refused_for_the_terms(
+    terms::refused(
         &named,
         "a sign-in that registers and names a version where none is in force",
     );
@@ -394,7 +378,7 @@ async fn auth_107_a_sign_in_that_waited_for_the_removal_of_its_identity_names_th
 
     // The subject is no account's by then, so the sign-in names the terms, or is refused, before
     // the address that her account holds is read (AUTH-076).
-    refused_for_the_terms(&response, "a sign-in whose identity a removal took");
+    terms::refused(&response, "a sign-in whose identity a removal took");
 }
 
 #[tokio::test]
@@ -422,10 +406,10 @@ async fn auth_107_the_terms_refuse_a_provider_s_sign_in_before_its_address_is_re
     )
     .await;
 
-    refused_for_the_terms(&in_use, "a sign-in whose address an account holds");
+    terms::refused(&in_use, "a sign-in whose address an account holds");
     assert_eq!(in_use_named.status, 409);
     assert_eq!(in_use_named.json()["code"], "auth.email_in_use");
-    refused_for_the_terms(&missing, "a sign-in whose provider gives no address");
+    terms::refused(&missing, "a sign-in whose provider gives no address");
     assert_eq!(missing_named.status, 422);
     assert_eq!(
         missing_named.json()["code"],

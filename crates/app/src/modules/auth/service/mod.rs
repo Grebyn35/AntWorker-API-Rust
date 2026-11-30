@@ -273,7 +273,8 @@ impl Auth {
             Entry::new(audit::USER_REGISTERED, audit::USER, user_id.uuid()),
         )
         .await?;
-        self.accept_terms_in_force(&mut uow, &principal).await?;
+        self.accept_terms_in_force(&mut uow, principal.audit_scope(), user_id)
+            .await?;
         let device = self.issue_device_token(&mut uow, user_id, None).await?;
         self.enqueue_code(&mut uow, &principal).await?;
         uow.commit().await?;

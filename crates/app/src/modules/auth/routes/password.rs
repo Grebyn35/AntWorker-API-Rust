@@ -37,6 +37,9 @@ pub(super) fn routes() -> Routes<Arc<Auth>> {
                 &AuthError::SecondFactorMissing,
                 &AuthError::InvalidSecondFactor,
                 &RequestError::FeatureDisabled,
+                // part: workspace_setup
+                &AuthError::TermsVersionNotCurrent,
+                // end part: workspace_setup
             ],
         )
         .user(
@@ -90,6 +93,15 @@ pub(crate) struct ResetConfirmationRequest {
     #[serde(default)]
     #[schema(value_type = Option<crate::modules::auth::model::RecoveryCode>)]
     recovery_code: Option<String>,
+    // part: workspace_setup
+    /// The version of the deployment's terms of service that the user was shown and accepts,
+    /// which is the one that the capabilities give, left out while they give none. A reset that
+    /// sets an account's first password answers 409 unless it names it, as a registration does,
+    /// and a reset of an account that has a way in compares it with nothing (AUTH-109).
+    #[serde(default)]
+    #[schema(value_type = Option<crate::modules::accounts::TermsVersion>)]
+    terms_version: Option<String>,
+    // end part: workspace_setup
 }
 
 impl TryFrom<ResetConfirmationRequest> for ResetConfirmation {
@@ -106,6 +118,10 @@ impl TryFrom<ResetConfirmationRequest> for ResetConfirmation {
             request.recovery_code.as_deref(),
             false,
         );
+        // part: workspace_setup
+        // A version that isn't one leaves `None`, and its refusal in `errors`.
+        let terms = super::terms(&mut errors, request.terms_version.as_deref()).flatten();
+        // end part: workspace_setup
         let built =
             email
                 .zip(code)
@@ -116,6 +132,9 @@ impl TryFrom<ResetConfirmationRequest> for ResetConfirmation {
                     code,
                     password,
                     proof,
+                    // part: workspace_setup
+                    terms,
+                    // end part: workspace_setup
                 });
         errors.finish(built)
     }
@@ -197,6 +216,10 @@ async fn request_reset(
 /// and, for an account with an authenticator app, the app's code or a recovery code, ends every
 /// session of the account, and proves its address. It starts no session: sign in with the new
 /// password.
+// part: workspace_setup
+/// A reset that sets the first password of an account that has no way in yet names the version
+/// of the terms of service in force, and accepts them.
+// end part: workspace_setup
 #[utoipa::path(
     post,
     path = "/v1/password-resets/confirm",

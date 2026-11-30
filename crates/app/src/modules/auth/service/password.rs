@@ -1,6 +1,9 @@
 //! Resetting a forgotten password with a code sent to the account's address, and changing the
 //! password with the current one (AUTH-034 to AUTH-041, AUTH-098, the auth spec's "Password reset" and
 //! "Changing the password").
+// part: workspace_setup
+//! A reset that sets an account's first password names the terms of service in force (AUTH-109).
+// end part: workspace_setup
 
 use platform::{
     authn::{AuditScope, Principal},
@@ -16,6 +19,9 @@ use super::{
     sessions::end_sessions,
     verification::{CODE_KIND, code_input},
 };
+// part: workspace_setup
+use crate::modules::accounts::TermsVersion;
+// end part: workspace_setup
 use crate::modules::{
     accounts::{self, Address},
     audit::{self as audit_log, Entry},
@@ -40,6 +46,11 @@ pub(crate) struct ResetConfirmation {
     pub(crate) password: Password,
     /// The second factor's code, which an account with an authenticator app gives (AUTH-098).
     pub(crate) proof: Option<FactorProof>,
+    // part: workspace_setup
+    /// The version of the terms of service that the confirmation names, which a reset that sets
+    /// an account's first password compares with the version in force (AUTH-109).
+    pub(crate) terms: Option<TermsVersion>,
+    // end part: workspace_setup
 }
 
 /// A change of the signed-in user's password, in domain types (AUTH-040).
@@ -166,6 +177,17 @@ impl Auth {
             }
             return Err(AuthError::InvalidResetCode);
         };
+        // part: workspace_setup
+        // An account with no identity, as the setup subcommand creates one, gets its first way in
+        // from the reset, which so names the terms in force, as a registration does. It is read
+        // once the user's row is held, so a reset that held it first has committed the password
+        // it set. A refusal rolls back, and leaves the reset codes to the confirmation sent again
+        // (AUTH-109).
+        let first_way_in = !repo::has_identity(&mut uow, user_id).await?;
+        if first_way_in {
+            self.names_terms_in_force(confirmation.terms.as_ref())?;
+        }
+        // end part: workspace_setup
         // The app's code, or a recovery code, of an account with an app, once the reset code
         // matched, so whoever reads the mailbox alone resets nothing; a refusal leaves the reset
         // codes as they were (ADR-0136).
@@ -204,6 +226,11 @@ impl Auth {
             Entry::new(audit::PASSWORD_RESET, audit::IDENTITY, identity),
         )
         .await?;
+        // part: workspace_setup
+        if first_way_in {
+            self.accept_terms_in_force(&mut uow, scope, user_id).await?;
+        }
+        // end part: workspace_setup
         self.tell_password_changed(&mut uow, job_scope, address.email)
             .await?;
         uow.commit().await?;

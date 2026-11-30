@@ -3,7 +3,7 @@
 //! registration's, and reading and accepting the terms (the accounts spec's "Terms of service").
 
 use platform::{
-    authn::Principal,
+    authn::{AuditScope, Principal},
     db::{Database, UnitOfWork},
     errors::RequestError,
     types::{Client, UserId},
@@ -33,16 +33,20 @@ pub(crate) async fn accepted_terms(
         .is_some())
 }
 
-/// Stores the caller's acceptance of `version` of the terms, unless they accepted it already,
-/// with the entry that records it in their own log and the event that tells their own streams
-/// (ACCOUNTS-037). `auth` calls it as a registration creates the account, in the registration's
-/// unit of work (AUTH-107).
+/// Stores `user`'s acceptance of `version` of the terms, unless they accepted it already, with
+/// the entry that records it in the log that `scope` names, `user`'s own, and the event that
+/// tells their own streams (ACCOUNTS-037). `auth` calls it as a registration creates the
+/// account, in the registration's unit of work (AUTH-107).
+// part: workspace_setup
+/// It calls it too as a reset sets the first password of an account that the setup subcommand
+/// created, in the reset's unit of work, with the account's own log and no actor (AUTH-109).
+// end part: workspace_setup
 pub(crate) async fn accept_terms(
     uow: &mut UnitOfWork,
-    principal: &Principal,
+    scope: AuditScope,
+    user: UserId,
     version: &TermsVersion,
 ) -> Result<(), AccountsError> {
-    let user = principal.user_id();
     // An acceptance of the version that another unit of work inserted waits for it, and inserts
     // nothing once it commits; one that a deletion of the account left without the user's row
     // fails on its foreign key, which the pipeline answers 401 (PLATFORM-097).
@@ -53,7 +57,7 @@ pub(crate) async fn accept_terms(
         version: version.clone(),
     };
     let entry = Entry::detailed(audit::TERMS_ACCEPTED, audit::USER, user.uuid(), details);
-    log::record(uow, principal.audit_scope(), entry).await?;
+    log::record(uow, scope, entry).await?;
     let payload = published::TermsAccepted {
         version: version.clone(),
     };
@@ -90,7 +94,13 @@ pub(crate) async fn accept(
         return Err(AccountsError::TermsVersionNotCurrent);
     }
     let mut uow = database.begin(client, Some(principal)).await?;
-    accept_terms(&mut uow, principal, version).await?;
+    accept_terms(
+        &mut uow,
+        principal.audit_scope(),
+        principal.user_id(),
+        version,
+    )
+    .await?;
     let answer = answer(&mut uow, principal, terms).await?;
     uow.commit().await?;
     Ok(answer)

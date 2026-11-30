@@ -1,17 +1,18 @@
 //! The operator's setup of a workspace, which the binary's subcommand `setup-workspace` runs
-//! (the workspaces spec's "The setup subcommand", WORKSPACES-023 to WORKSPACES-028).
+//! (the workspaces spec's "The setup subcommand", WORKSPACES-023 to WORKSPACES-028), and the terms
+//! of service that the reset of its owner's first password accepts (AUTH-109).
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::{
     accounts::exports::{built, document, download},
     support::{
         Api,
-        api::reads,
+        api::{Response, one, reads},
         audit, execute_on, mailbox,
         operator::{self, EMAIL_OFF, SENDS_EMAIL, finished, refused},
         password_reset, query_waits_on_a_lock, streams, terms,
-        users::{self, PASSWORD, SignedIn},
+        users::{self, PASSWORD},
         workspaces,
     },
 };
@@ -275,6 +276,7 @@ async fn workspaces_024_the_new_account_s_owner_sets_a_password_through_a_reset_
 async fn workspaces_024_the_new_account_has_accepted_no_terms_of_service() {
     let api = terms::naming().await;
     let address = mailbox::address("ada");
+
     let run = operator::run(
         &api,
         AREA,
@@ -282,27 +284,11 @@ async fn workspaces_024_the_new_account_has_accepted_no_terms_of_service() {
         &["Acme", &address, "Ada Lovelace"],
     )
     .await;
+
     assert_eq!(run.status.code(), Some(0));
-    assert_eq!(password_reset::ask(&api, &address).await.status, 202);
-    let code = password_reset::code_sent(&api, &address).await;
-    let confirmed = api
-        .post(
-            "/v1/password-resets/confirm",
-            &json!({ "email": address, "code": code, "password": PASSWORD }),
-        )
-        .send()
-        .await;
-    assert_eq!(confirmed.status, 204, "{}", confirmed.json());
-
-    let signed_in = users::sign_in(&api, &address, PASSWORD).await;
-    let ada = SignedIn::from(&signed_in);
-    let accepted = terms::accept(&api, &ada, terms::VERSION).await;
-    let then = users::current(&api, &ada.access).await;
-
-    assert_eq!(signed_in.status, 201, "{}", signed_in.json());
-    assert_eq!(signed_in.json()["terms_acceptance_due"], true);
-    assert_eq!(accepted.status, 200, "{}", accepted.json());
-    assert_eq!(then.json()["terms_acceptance_due"], false);
+    assert_eq!(count(&api, "users").await, "1");
+    assert!(terms::acceptances(&api).await.is_empty());
+    assert!(entries(&api, "terms.accepted").await.0.is_empty());
 }
 
 #[tokio::test]
@@ -887,5 +873,247 @@ async fn workspaces_028_an_account_that_takes_the_address_while_the_run_creates_
     );
     assert_eq!(count(&api, "users").await, "1");
     assert_eq!(count(&api, "workspaces").await, "0");
+    assert_eq!(count(&api, "audit_entries").await, "0");
+}
+
+/// The reset code that `address` received once a run created its account, for the workspace
+/// Acme, and its owner asked for a reset, with the account's ID.
+async fn created_with_a_code(api: &Api, address: &str) -> (String, String) {
+    let run = operator::run(api, AREA, &SENDS_EMAIL, &["Acme", address, "Ada Lovelace"]).await;
+    assert_eq!(run.status.code(), Some(0));
+    let user = one(
+        api,
+        &format!("SELECT id::text FROM users WHERE email = '{address}'"),
+    )
+    .await;
+    assert_eq!(password_reset::ask(api, address).await.status, 202);
+    (user, password_reset::code_sent(api, address).await)
+}
+
+/// Confirms the reset of `address`'s password with `code`, naming `version` as the terms of
+/// service that its user was shown, or none.
+async fn confirm(api: &Api, address: &str, code: &str, version: Option<&str>) -> Response {
+    let mut body = json!({ "email": address, "code": code, "password": PASSWORD });
+    if let Some(version) = version {
+        body["terms_version"] = Value::from(version);
+    }
+    api.post("/v1/password-resets/confirm", &body).send().await
+}
+
+/// What a reset writes, as `<identities> <acceptances> <proved addresses> <reset codes>
+/// <entries> <events> <jobs>`.
+async fn reset_writes(api: &Api) -> String {
+    one(
+        api,
+        "SELECT (SELECT count(*) FROM identities) || ' ' \
+         || (SELECT count(*) FROM terms_acceptances) || ' ' \
+         || (SELECT count(*) FROM users WHERE email_verified) || ' ' \
+         || (SELECT count(*) FROM verification_codes WHERE purpose = 'password_reset') || ' ' \
+         || (SELECT count(*) FROM audit_entries) || ' ' || (SELECT count(*) FROM events) || ' ' \
+         || (SELECT count(*) FROM jobs)",
+    )
+    .await
+}
+
+#[tokio::test]
+async fn auth_109_the_reset_that_sets_the_first_password_stores_the_account_s_acceptance() {
+    let api = terms::naming().await;
+    // Another account, which registered, and whose acceptance stays its own.
+    let grace = terms::register(&api, &mailbox::address("grace")).await;
+    let address = mailbox::address("ada");
+    let (ada, code) = created_with_a_code(&api, &address).await;
+
+    let confirmed = confirm(&api, &address, &code, Some(terms::VERSION)).await;
+    let signed_in = users::sign_in(&api, &address, PASSWORD).await;
+
+    assert_eq!(confirmed.status, 204, "{}", confirmed.json());
+    let version = terms::VERSION;
+    let grace = &grace.user_id;
+    assert_eq!(
+        terms::acceptances(&api).await,
+        [format!("{grace} {version}"), format!("{ada} {version}")]
+    );
+    // Its entry, in her own log with no actor, after the reset's.
+    let (recorded, _) = entries(&api, "terms.accepted").await;
+    assert_eq!(
+        recorded,
+        [
+            format!("user {grace} {grace} - user {grace} {{\"version\": \"{version}\"}}"),
+            format!("user {ada} - - user {ada} {{\"version\": \"{version}\"}}"),
+        ]
+    );
+    let order = reads(
+        &api,
+        &format!(
+            "SELECT action FROM audit_entries WHERE user_id = '{ada}' \
+             AND action IN ('password.reset', 'terms.accepted') ORDER BY id"
+        ),
+    )
+    .await;
+    assert_eq!(order, ["password.reset", "terms.accepted"]);
+    // Its event, to her own streams.
+    assert_eq!(
+        terms::events(&api).await,
+        [
+            format!("user {grace} {{\"version\": \"{version}\"}}"),
+            format!("user {ada} {{\"version\": \"{version}\"}}"),
+        ]
+    );
+    // The reset gave the account its first way in, with the terms accepted.
+    assert_eq!(signed_in.status, 201, "{}", signed_in.json());
+    assert_eq!(signed_in.json()["terms_acceptance_due"], false);
+}
+
+#[tokio::test]
+async fn auth_109_a_first_password_that_names_another_version_or_none_answers_409_and_keeps_its_code()
+ {
+    let api = terms::naming().await;
+    let address = mailbox::address("ada");
+    let (ada, code) = created_with_a_code(&api, &address).await;
+    let before = reset_writes(&api).await;
+
+    let none = confirm(&api, &address, &code, None).await;
+    let another = confirm(&api, &address, &code, Some(terms::CHANGED)).await;
+    let after_the_refusals = reset_writes(&api).await;
+    // The client shows the terms, and sends the same code again, with the version.
+    let accepted = confirm(&api, &address, &code, Some(terms::VERSION)).await;
+
+    terms::refused(&none, "a first password that names no version");
+    terms::refused(&another, "a first password that names another version");
+    assert_eq!(after_the_refusals, before);
+    assert_eq!(accepted.status, 204, "{}", accepted.json());
+    assert_eq!(
+        terms::acceptances(&api).await,
+        [format!("{ada} {}", terms::VERSION)]
+    );
+}
+
+#[tokio::test]
+async fn auth_109_while_the_deployment_names_no_terms_a_first_password_names_none() {
+    let api = Api::new().await;
+    let address = mailbox::address("ada");
+    let (_, code) = created_with_a_code(&api, &address).await;
+    let before = reset_writes(&api).await;
+
+    let named = confirm(&api, &address, &code, Some(terms::VERSION)).await;
+    let after_the_refusal = reset_writes(&api).await;
+    let none = confirm(&api, &address, &code, None).await;
+
+    terms::refused(
+        &named,
+        "a first password that names a version where none is in force",
+    );
+    assert_eq!(after_the_refusal, before);
+    assert_eq!(none.status, 204, "{}", none.json());
+    assert!(terms::acceptances(&api).await.is_empty());
+    assert!(entries(&api, "terms.accepted").await.0.is_empty());
+}
+
+#[tokio::test]
+async fn auth_109_a_code_that_matches_nothing_answers_as_auth_038_says_whatever_version_it_names() {
+    let api = terms::naming().await;
+    let address = mailbox::address("ada");
+    let (_, code) = created_with_a_code(&api, &address).await;
+    // Another code of the alphabet, which no reset sent.
+    let first = if code.starts_with('0') { '1' } else { '0' };
+    let wrong = format!("{first}{}", &code[1..]);
+
+    let none = confirm(&api, &address, &wrong, None).await;
+    let another = confirm(&api, &address, &wrong, Some(terms::CHANGED)).await;
+    let in_force = confirm(&api, &address, &wrong, Some(terms::VERSION)).await;
+
+    for (refused, what) in [
+        (none, "no version"),
+        (another, "another version"),
+        (in_force, "the version in force"),
+    ] {
+        assert_eq!(refused.status, 401, "{what}: {}", refused.json());
+        assert_eq!(refused.json()["code"], "auth.invalid_reset_code", "{what}");
+    }
+    assert_eq!(entries(&api, "password_reset.failed").await.0.len(), 3);
+    assert_eq!(count(&api, "identities").await, "0");
+    assert!(terms::acceptances(&api).await.is_empty());
+}
+
+#[tokio::test]
+async fn auth_109_a_reset_of_an_account_that_has_a_way_in_compares_no_version_and_accepts_nothing()
+{
+    // Bob registered with a password, and Grace through a provider, while the deployment named
+    // no terms; a deploy then names them.
+    let api = Api::new().await;
+    let bob = mailbox::address("bob");
+    users::register(&api, &bob).await;
+    let grace = mailbox::address("grace");
+    users::with_provider_alone(api.database(), &grace, true).await;
+    let named = terms::changed(&api).await;
+
+    assert_eq!(password_reset::ask(&named, &bob).await.status, 202);
+    let code = password_reset::code_sent(&named, &bob).await;
+    let in_force = confirm(&named, &bob, &code, Some(terms::CHANGED)).await;
+    assert_eq!(password_reset::ask(&named, &bob).await.status, 202);
+    let code = password_reset::code_sent(&named, &bob).await;
+    let another = confirm(&named, &bob, &code, Some(terms::VERSION)).await;
+    assert_eq!(password_reset::ask(&named, &grace).await.status, 202);
+    let code = password_reset::code_sent(&named, &grace).await;
+    let none = confirm(&named, &grace, &code, None).await;
+
+    for (reset, what) in [
+        (in_force, "the version in force"),
+        (another, "another version"),
+        (none, "no version, of an account at a provider"),
+    ] {
+        assert_eq!(reset.status, 204, "{what}: {}", reset.json());
+    }
+    assert!(terms::acceptances(&named).await.is_empty());
+    assert!(entries(&named, "terms.accepted").await.0.is_empty());
+    let signed_in = users::sign_in(&named, &grace, PASSWORD).await;
+    assert_eq!(signed_in.json()["terms_acceptance_due"], true);
+}
+
+#[tokio::test]
+async fn auth_109_a_version_that_isn_t_one_answers_400_at_its_field() {
+    let api = terms::naming().await;
+    let confirmation = json!({
+        "email": "ada@example.com",
+        "code": "7KQM-2XWD-9RTB-H4NP",
+        "password": PASSWORD,
+    });
+
+    for version in ["", "2027 01-15", &"a".repeat(65)] {
+        let version = json!({ "terms_version": version });
+        // Each body breaks its route's documentation, so the tests' check of a request's body
+        // is left out.
+        let refused = api
+            .post_raw(
+                "/v1/password-resets/confirm",
+                &crate::support::with_fields(confirmation.clone(), version.clone()),
+            )
+            .send()
+            .await;
+        assert_eq!(refused.status, 400, "{version}");
+        assert_eq!(
+            refused.refused_fields(),
+            vec![("/terms_version".to_owned(), "invalid_version".to_owned())],
+            "{version}"
+        );
+    }
+    // Beside another field that the route refuses, each is reported in the one answer (API-10).
+    let refused = api
+        .post_raw(
+            "/v1/password-resets/confirm",
+            &crate::support::with_fields(
+                confirmation,
+                json!({ "code": "short", "terms_version": "2027 01-15" }),
+            ),
+        )
+        .send()
+        .await;
+    assert_eq!(refused.status, 400);
+    let fields: Vec<String> = refused
+        .refused_fields()
+        .into_iter()
+        .map(|(field, _)| field)
+        .collect();
+    assert_eq!(fields, ["/code", "/terms_version"]);
     assert_eq!(count(&api, "audit_entries").await, "0");
 }

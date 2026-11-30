@@ -55,6 +55,23 @@ pub async fn register(api: &Api, email: &str) -> SignedIn {
     user
 }
 
+/// Asserts that `response` is the refusal of a request that doesn't name the terms in force, as
+/// a registration names them (AUTH-107).
+pub fn refused(response: &Response, what: &str) {
+    assert_eq!(response.status, 409, "{what}: {}", response.json());
+    assert_eq!(
+        response.json()["code"],
+        "auth.terms_version_not_current",
+        "{what}"
+    );
+    assert_eq!(
+        response.json()["detail"],
+        "The request names, as `terms_version`, the version of the terms of service that the \
+         capabilities give, or none while they give none: read them again.",
+        "{what}"
+    );
+}
+
 /// `user` reads the terms and their acceptance of them (ACCOUNTS-036).
 pub async fn read(api: &Api, user: &SignedIn) -> Response {
     api.get("/v1/users/me/terms")

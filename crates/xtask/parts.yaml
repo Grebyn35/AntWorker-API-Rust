@@ -211,6 +211,7 @@ parts:
       - docs/adr/0065-the-setup-subcommand-creates-a-workspace-on-each-run.md
       - docs/adr/0150-with-email-off-the-setup-subcommand-creates-no-account.md
       - docs/adr/0152-seed-creates-workspaces-as-the-parts-do.md
+      - docs/adr/0268-an-account-that-an-operator-s-setup-created-accepts-the-terms-with-its-first-password.md
       - migrations/20261114120000_workspaces_workspace_setups.sql
     words:
       - setup-workspace

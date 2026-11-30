@@ -13,9 +13,12 @@ pub(crate) enum AuthError {
     /// Another user has the email (AUTH-002).
     #[error("another user has the email")]
     EmailInUse,
-    /// The version of the terms of service that a registration names, or its naming none, isn't
-    /// what the deployment has in force (AUTH-107).
-    #[error("the registration doesn't name the terms of service in force")]
+    /// The version of the terms of service that a request accepts, as a registration does, or its
+    /// naming none, isn't what the deployment has in force (AUTH-107).
+    // part: workspace_setup
+    /// So does a reset that sets an account's first password accept them (AUTH-109).
+    // end part: workspace_setup
+    #[error("the request doesn't name the terms of service in force")]
     TermsVersionNotCurrent,
     /// The email and password match no account (AUTH-005).
     #[error("the credentials match no account")]
@@ -286,7 +289,7 @@ impl ErrorCode for AuthError {
     fn detail(&self) -> Option<String> {
         match self {
             Self::TermsVersionNotCurrent => Some(
-                "A registration names, as `terms_version`, the version of the terms of service \
+                "The request names, as `terms_version`, the version of the terms of service \
                  that the capabilities give, or none while they give none: read them again."
                     .to_owned(),
             ),

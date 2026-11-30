@@ -4848,6 +4848,17 @@
                 "type": "null"
               }
             ]
+          },
+          "terms_version": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TermsVersion",
+                "description": "The version of the deployment's terms of service that the user was shown and accepts,\nwhich is the one that the capabilities give, left out while they give none. A reset that\nsets an account's first password answers 409 unless it names it, as a registration does,\nand a reset of an account that has a way in compares it with nothing (AUTH-109)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7826,6 +7837,45 @@
               }
             }
           },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "auth.terms_version_not_current"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "`auth.terms_version_not_current`: Terms version not current.",
+            "headers": {
+              "ratelimit": {
+                "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ratelimit-policy": {
+                "description": "That bucket's quota, and its window in seconds.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "413": {
             "content": {
               "application/problem+json": {
@@ -7972,7 +8022,7 @@
             }
           }
         },
-        "summary": "Resets the password of the account that holds the address with the reset code sent to it,\nand, for an account with an authenticator app, the app's code or a recovery code, ends every\nsession of the account, and proves its address. It starts no session: sign in with the new\npassword.",
+        "summary": "Resets the password of the account that holds the address with the reset code sent to it,\nand, for an account with an authenticator app, the app's code or a recovery code, ends every\nsession of the account, and proves its address. It starts no session: sign in with the new\npassword.\nA reset that sets the first password of an account that has no way in yet names the version\nof the terms of service in force, and accepts them.",
         "tags": [
           "auth"
         ],

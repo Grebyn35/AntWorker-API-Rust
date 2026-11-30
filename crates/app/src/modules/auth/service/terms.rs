@@ -1,8 +1,11 @@
 //! The deployment's terms of service, where `auth` meets them: the version that a registration
 //! names, the acceptance that it stores, and what a session's answer says of an acceptance that
 //! is due (AUTH-107, AUTH-108, the auth spec's "Terms of service").
+// part: workspace_setup
+//! A reset that sets an account's first password names a version too (AUTH-109).
+// end part: workspace_setup
 
-use platform::{authn::Principal, db::UnitOfWork, types::UserId};
+use platform::{authn::AuditScope, db::UnitOfWork, types::UserId};
 
 use super::Auth;
 use crate::modules::{
@@ -14,6 +17,9 @@ impl Auth {
     /// Refuses a registration that names `named` as the version of the terms of service that its
     /// user was shown, unless it is the version in force, or none while the deployment names no
     /// terms (AUTH-107).
+    // part: workspace_setup
+    /// It refuses a reset that sets an account's first password alike (AUTH-109).
+    // end part: workspace_setup
     pub(super) fn names_terms_in_force(
         &self,
         named: Option<&TermsVersion>,
@@ -25,16 +31,21 @@ impl Auth {
         }
     }
 
-    /// Stores the acceptance, by the account that `principal`'s registration just created, of the
-    /// version of the terms of service in force, which the registration named, while the
-    /// deployment names its terms (AUTH-107, ACCOUNTS-037).
+    /// Stores `user_id`'s acceptance of the version of the terms of service in force, which the
+    /// request named, with its entry in the log that `scope` names, `user_id`'s own, while the
+    /// deployment names its terms: the account that a registration just created (AUTH-107,
+    /// ACCOUNTS-037).
+    // part: workspace_setup
+    /// Or the account whose first password a reset just set (AUTH-109).
+    // end part: workspace_setup
     pub(super) async fn accept_terms_in_force(
         &self,
         uow: &mut UnitOfWork,
-        principal: &Principal,
+        scope: AuditScope,
+        user_id: UserId,
     ) -> Result<(), AuthError> {
         if let Some(version) = &self.settings.terms {
-            accounts::accept_terms(uow, principal, version).await?;
+            accounts::accept_terms(uow, scope, user_id, version).await?;
         }
         Ok(())
     }
