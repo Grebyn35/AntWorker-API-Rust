@@ -10819,7 +10819,7 @@
             }
           }
         },
-        "summary": "Signs in through a provider, or registers through it when no account is linked to the user's\naccount there and none holds its address.",
+        "summary": "Signs in through a provider, or registers through it when no account is linked to the user's\naccount there and none holds its address. A sign-in that registers names the version of the\nterms of service, while the deployment names its terms.",
         "tags": [
           "auth"
         ],

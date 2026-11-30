@@ -27,8 +27,8 @@ pub(in crate::modules::accounts) async fn accepted_at(
 }
 
 /// Inserts the user `user`'s acceptance of `version`, unless the unique `(user_id, terms_version)`
-/// holds one, which waits for a unit of work that inserted it and hasn't ended: whether this one
-/// inserted it (the accounts spec's "Terms of service").
+/// holds one, which waits for a unit of work that inserted it and hasn't ended. It returns whether
+/// this one inserted it (the accounts spec's "Terms of service").
 pub(in crate::modules::accounts) async fn accept(
     uow: &mut UnitOfWork,
     user: UserId,

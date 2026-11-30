@@ -148,6 +148,11 @@ async fn auth_107_while_the_deployment_names_no_terms_a_registration_names_none(
         .post("/v1/users", &users::registration("ada@example.com"))
         .send()
         .await;
+    // The address is in use from here on, which a registration that names a version isn't told.
+    let named_in_use = api
+        .post("/v1/users", &terms::registration("ada@example.com"))
+        .send()
+        .await;
 
     refused_for_the_terms(
         &named,
@@ -156,6 +161,10 @@ async fn auth_107_while_the_deployment_names_no_terms_a_registration_names_none(
     assert_eq!(written_by_the_refused, before);
     assert_eq!(none.status, 201, "{}", none.json());
     assert_eq!(none.json()["terms_acceptance_due"], false);
+    refused_for_the_terms(
+        &named_in_use,
+        "a registration of an address in use that names a version where none is in force",
+    );
     assert!(acceptances(&api).await.is_empty());
     assert_eq!(recorded(&api).await, ["user.registered"]);
 }
@@ -166,12 +175,23 @@ async fn auth_107_the_terms_refuse_a_registration_before_its_address_s_bucket_co
     let api = terms::naming().await;
     let address = mailbox::address("ada");
 
-    for _ in 0..4 {
-        let refused = api
-            .post("/v1/users", &users::registration(&address))
-            .send()
-            .await;
-        refused_for_the_terms(&refused, "a registration that names no version");
+    // Four registrations that the terms refuse, two that name no version and two that name
+    // another, where the bucket holds three.
+    let another = with_fields(
+        users::registration(&address),
+        json!({ "terms_version": CHANGED }),
+    );
+    for body in [
+        users::registration(&address),
+        another.clone(),
+        users::registration(&address),
+        another,
+    ] {
+        let refused = api.post("/v1/users", &body).send().await;
+        refused_for_the_terms(
+            &refused,
+            "a registration that doesn't name the version in force",
+        );
     }
     let registered = api
         .post("/v1/users", &terms::registration(&address))

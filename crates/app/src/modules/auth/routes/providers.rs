@@ -262,7 +262,8 @@ fn grant(
 }
 
 /// Signs in through a provider, or registers through it when no account is linked to the user's
-/// account there and none holds its address.
+/// account there and none holds its address. A sign-in that registers names the version of the
+/// terms of service, while the deployment names its terms.
 #[utoipa::path(
     post,
     path = "/v1/sessions/provider",

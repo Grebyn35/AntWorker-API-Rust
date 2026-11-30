@@ -59,8 +59,9 @@ const NAME_MAX_CHARS: usize = 100;
 
 impl Auth {
     /// Signs in through a provider, registering when no account is linked to the provider's
-    /// subject and none holds its address, once a registration that sends the address a code has
-    /// counted in the address's bucket (AUTH-073 to AUTH-076, AUTH-029, AUTH-099).
+    /// subject and none holds its address, unless the terms of service that it names refuse it
+    /// (AUTH-107), once a registration that sends the address a code has counted in the
+    /// address's bucket (AUTH-073 to AUTH-076, AUTH-029, AUTH-099).
     pub(crate) async fn sign_in_through(
         &self,
         limits: &RateLimits,
