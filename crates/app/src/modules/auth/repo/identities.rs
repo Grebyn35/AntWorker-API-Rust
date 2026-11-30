@@ -294,8 +294,8 @@ pub(in crate::modules::auth) async fn delete_provider_identity(
 
 // part: workspace_setup
 /// Whether `user_id` has an identity, a password or an account at a provider, with which their
-/// account signs in (WORKSPACES-024), which a reset reads too before it sets an account's first
-/// password (AUTH-109).
+/// account signs in (WORKSPACES-024), which a reset reads too, once its code matched, to tell
+/// whether it gives the account its first way in (AUTH-109).
 pub(in crate::modules::auth) async fn has_identity(
     uow: &mut UnitOfWork,
     user_id: UserId,

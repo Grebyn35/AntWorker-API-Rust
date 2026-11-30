@@ -96,9 +96,9 @@ pub(crate) struct ResetConfirmationRequest {
     // part: workspace_setup
     /// The version of the deployment's terms of service that the user was shown and accepts,
     /// which is the one that the capabilities give, left out while they give none. A reset that
-    /// sets an account's first password answers 409 unless it names it, as a registration does,
-    /// and a reset of an account that has a way in compares it with nothing, and accepts nothing
-    /// (AUTH-109).
+    /// gives an account with no identity its first way in answers 409 unless it names it, as a
+    /// registration does, and a reset of an account that has a way in compares it with nothing,
+    /// and accepts nothing (AUTH-109).
     #[serde(default)]
     #[schema(value_type = Option<crate::modules::accounts::TermsVersion>)]
     terms_version: Option<String>,
@@ -219,7 +219,7 @@ async fn request_reset(
 /// password.
 // part: workspace_setup
 /// A reset that sets the first password of an account that has no way in yet names the version
-/// of the terms of service in force, and accepts them.
+/// of the terms of service in force, where the deployment names them, and accepts them.
 // end part: workspace_setup
 #[utoipa::path(
     post,

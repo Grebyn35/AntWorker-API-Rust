@@ -497,7 +497,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/TermsOfService",
-                "description": "The deployment's terms of service, which a registration accepts by naming their version,\nor null while the deployment names none (ACCOUNTS-035, AUTH-107).\nA reset that sets an account's first password accepts them by naming their version too\n(AUTH-109)."
+                "description": "The deployment's terms of service, which a registration accepts by naming their version,\nor null while the deployment names none (ACCOUNTS-035, AUTH-107).\nA reset that gives an account with no identity its first way in accepts them by naming\ntheir version too (AUTH-109)."
               },
               {
                 "type": "null"
@@ -4853,7 +4853,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/TermsVersion",
-                "description": "The version of the deployment's terms of service that the user was shown and accepts,\nwhich is the one that the capabilities give, left out while they give none. A reset that\nsets an account's first password answers 409 unless it names it, as a registration does,\nand a reset of an account that has a way in compares it with nothing, and accepts nothing\n(AUTH-109)."
+                "description": "The version of the deployment's terms of service that the user was shown and accepts,\nwhich is the one that the capabilities give, left out while they give none. A reset that\ngives an account with no identity its first way in answers 409 unless it names it, as a\nregistration does, and a reset of an account that has a way in compares it with nothing,\nand accepts nothing (AUTH-109)."
               },
               {
                 "type": "null"
@@ -8022,7 +8022,7 @@
             }
           }
         },
-        "summary": "Resets the password of the account that holds the address with the reset code sent to it,\nand, for an account with an authenticator app, the app's code or a recovery code, ends every\nsession of the account, and proves its address. It starts no session: sign in with the new\npassword.\nA reset that sets the first password of an account that has no way in yet names the version\nof the terms of service in force, and accepts them.",
+        "summary": "Resets the password of the account that holds the address with the reset code sent to it,\nand, for an account with an authenticator app, the app's code or a recovery code, ends every\nsession of the account, and proves its address. It starts no session: sign in with the new\npassword.\nA reset that sets the first password of an account that has no way in yet names the version\nof the terms of service in force, where the deployment names them, and accepts them.",
         "tags": [
           "auth"
         ],

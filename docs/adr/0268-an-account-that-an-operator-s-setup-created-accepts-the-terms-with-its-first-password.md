@@ -22,7 +22,7 @@ The owner decided the guarantee: while the deployment names its terms, every acc
 ## Consequences
 
 - While the deployment names its terms, no account gets its first way in without an acceptance of the version then in force: a registration, with a password or through a provider, and the reset that sets the first password of an account that an operator's setup created each store it.
-- A client can't tell beforehand whether a reset sets an account's first password: it learns it from the refusal, shows the terms, and sends the confirmation again while the code lasts, which counts again in the bucket of the address from the client's (AUTH-039).
+- A client can't tell beforehand whether a reset gives an account its first way in: it learns it from the refusal, shows the terms, and sends the confirmation again while the code lasts, which counts again in the bucket of the address from the client's (AUTH-039).
 - The refusal comes once the code has matched, so it tells that the account has no way in yet only to whoever holds a code sent to its address, which the email of the setup told already (WORKSPACES-025).
 - An account that registered while the deployment named no terms has a way in already: a reset of it accepts nothing, and its sessions' answers ask for the acceptance, as ADR-0267 says of a change.
 - An account whose owner refuses the terms gets no way in, and keeps the workspace set up for it: no task of an operator's removes an account.

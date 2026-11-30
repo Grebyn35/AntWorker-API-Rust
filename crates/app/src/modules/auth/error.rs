@@ -16,7 +16,7 @@ pub(crate) enum AuthError {
     /// The version of the terms of service that a request accepts, as a registration does, or its
     /// naming none, isn't what the deployment has in force (AUTH-107).
     // part: workspace_setup
-    /// So does a reset that sets an account's first password accept them (AUTH-109).
+    /// So does a reset that gives an account with no identity its first way in (AUTH-109).
     // end part: workspace_setup
     #[error("the request doesn't name the terms of service in force")]
     TermsVersionNotCurrent,

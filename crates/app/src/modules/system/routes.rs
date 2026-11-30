@@ -20,8 +20,8 @@ pub(crate) struct Capabilities {
     /// The deployment's terms of service, which a registration accepts by naming their version,
     /// or null while the deployment names none (ACCOUNTS-035, AUTH-107).
     // part: workspace_setup
-    /// A reset that sets an account's first password accepts them by naming their version too
-    /// (AUTH-109).
+    /// A reset that gives an account with no identity its first way in accepts them by naming
+    /// their version too (AUTH-109).
     // end part: workspace_setup
     terms_of_service: Option<TermsOfService>,
 }

@@ -2,7 +2,7 @@
 //! names, the acceptance that it stores, and what a session's answer says of an acceptance that
 //! is due (AUTH-107, AUTH-108, the auth spec's "Terms of service").
 // part: workspace_setup
-//! A reset that sets an account's first password names a version too (AUTH-109).
+//! A reset that gives an account with no identity its first way in names a version too (AUTH-109).
 // end part: workspace_setup
 
 use platform::{authn::AuditScope, db::UnitOfWork, types::UserId};
@@ -18,7 +18,7 @@ impl Auth {
     /// user was shown, unless it is the version in force, or none while the deployment names no
     /// terms (AUTH-107).
     // part: workspace_setup
-    /// It refuses a reset that sets an account's first password alike (AUTH-109).
+    /// It refuses alike a reset that gives an account with no identity its first way in (AUTH-109).
     // end part: workspace_setup
     pub(super) fn names_terms_in_force(
         &self,
@@ -36,7 +36,7 @@ impl Auth {
     /// deployment names its terms: the account that a registration just created (AUTH-107,
     /// ACCOUNTS-037).
     // part: workspace_setup
-    /// Or the account whose first password a reset just set (AUTH-109).
+    /// Or the account with no identity to which a reset just gave its first way in (AUTH-109).
     // end part: workspace_setup
     pub(super) async fn accept_terms_in_force(
         &self,

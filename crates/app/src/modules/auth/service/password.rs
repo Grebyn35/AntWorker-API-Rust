@@ -2,7 +2,8 @@
 //! password with the current one (AUTH-034 to AUTH-041, AUTH-098, the auth spec's "Password reset" and
 //! "Changing the password").
 // part: workspace_setup
-//! A reset that sets an account's first password names the terms of service in force (AUTH-109).
+//! A reset that gives an account with no identity its first way in names the terms of service in
+//! force (AUTH-109).
 // end part: workspace_setup
 
 use platform::{
@@ -47,8 +48,8 @@ pub(crate) struct ResetConfirmation {
     /// The second factor's code, which an account with an authenticator app gives (AUTH-098).
     pub(crate) proof: Option<FactorProof>,
     // part: workspace_setup
-    /// The version of the terms of service that the confirmation names, which a reset that sets
-    /// an account's first password compares with the version in force (AUTH-109).
+    /// The version of the terms of service that the confirmation names, which a reset of an
+    /// account with no identity compares with the version in force (AUTH-109).
     pub(crate) terms: Option<TermsVersion>,
     // end part: workspace_setup
 }

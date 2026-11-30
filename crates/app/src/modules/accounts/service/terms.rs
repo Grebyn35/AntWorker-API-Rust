@@ -2,7 +2,7 @@
 //! registration creates an account, and reads for each answer that holds a session but a
 //! registration's, and reading and accepting the terms (the accounts spec's "Terms of service").
 // part: workspace_setup
-//! `auth` stores one too as a reset sets an account's first password (AUTH-109).
+//! `auth` stores one too as a reset gives an account with no identity its first way in (AUTH-109).
 // end part: workspace_setup
 
 use platform::{
