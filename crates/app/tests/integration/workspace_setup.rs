@@ -889,8 +889,9 @@ async fn workspaces_028_an_account_that_takes_the_address_while_the_run_creates_
     assert_eq!(count(&api, "audit_entries").await, "0");
 }
 
-/// The reset code that `address` received once a run created its account, for the workspace
-/// Acme, and its owner asked for a reset, with the account's ID.
+/// A reset code that `address` received once a run created its account, for the workspace Acme,
+/// and its owner asked for two resets, so that the account holds two codes, with the account's
+/// ID.
 async fn created_with_a_code(api: &Api, address: &str) -> (String, String) {
     let run = operator::run(api, AREA, &SENDS_EMAIL, &["Acme", address, "Ada Lovelace"]).await;
     assert_eq!(run.status.code(), Some(0));
@@ -899,7 +900,9 @@ async fn created_with_a_code(api: &Api, address: &str) -> (String, String) {
         &format!("SELECT id::text FROM users WHERE email = '{address}'"),
     )
     .await;
-    assert_eq!(password_reset::ask(api, address).await.status, 202);
+    for _ in 0..2 {
+        assert_eq!(password_reset::ask(api, address).await.status, 202);
+    }
     (user, password_reset::code_sent(api, address).await)
 }
 

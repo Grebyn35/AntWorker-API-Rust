@@ -8,7 +8,7 @@ No other operation leaves an account without an identity: a registration creates
 
 The alternatives were:
 
-- **Asking at the first sign-in**, as ADR-0267 left it. The account would come to be used with no acceptance on record, where an account that registered can't.
+- **Asking at the first sign-in**, as ADR-0267 left it. The account would come to be used with no acceptance on record, where an account that registered while the deployment named its terms can't.
 - **Refusing a session to an account that has accepted no version.** It would refuse too each account that registered while the deployment named no terms, which holds data and has a way in already, so that its user, who refuses, could leave only through the product: the refusal of an account in use that ADR-0267 decided against.
 - **An acceptance that the operator gives as the subcommand runs.** The operator isn't the account's owner, so the record would hold an acceptance that its user never made.
 - **The reset that sets the first password naming the version**, as a registration names it. It needs one field of the request that gives the account its first way in, and no refusal of an account in use.
@@ -17,7 +17,7 @@ The alternatives were:
 
 A confirmation of a reset for an account that has no identity names the version of the terms of service that its user was shown, as a registration does: while the deployment names its terms, one that names the version in force stores the account's acceptance in the reset's unit of work, and one that names another, or none, is refused once its reset code has matched, and its unit of work rolls back (AUTH-109). A reset of an account that has an identity compares no version and accepts nothing.
 
-The owner decided the guarantee: while the deployment names its terms, every account accepts the version in force before it has a way in, whether a registration or an operator's setup created it.
+The owner decided the guarantee: every account that gets its first way in while the deployment names its terms has accepted the version then in force, whether a registration or an operator's setup created it.
 
 ## Consequences
 

@@ -1249,6 +1249,8 @@ async fn auth_098_an_account_with_an_app_resets_only_with_the_app_s_code_too() {
     let address = mailbox::address("ada");
     let ada = users::register(&api, &address).await;
     let app = second_factors::add_app(&api, &ada).await;
+    // Two reset codes, so that a refusal shows that it leaves each.
+    ask(&api, &address).await;
     ask(&api, &address).await;
     let code = code_sent(&api, &address).await;
 
@@ -1267,7 +1269,7 @@ async fn auth_098_an_account_with_an_app_resets_only_with_the_app_s_code_too() {
     assert_eq!(missing.json()["code"], "auth.second_factor_missing");
     assert_eq!(wrong.status, 401);
     assert_eq!(wrong.json()["code"], "auth.invalid_second_factor");
-    assert_eq!(reset_codes(&api, &ada.user_id).await, ["1"]);
+    assert_eq!(reset_codes(&api, &ada.user_id).await, ["2"]);
     let failed: Vec<String> = log(&api, &ada.user_id)
         .await
         .into_iter()
@@ -1309,6 +1311,8 @@ async fn auth_098_a_wrong_reset_code_of_an_account_with_an_app_answers_as_withou
     let ada = users::register(&api, &address).await;
     users::register(&api, &grace_address).await;
     second_factors::add_app(&api, &ada).await;
+    // Two reset codes, so that a refusal shows that it leaves each.
+    ask(&api, &address).await;
     ask(&api, &address).await;
     let code = code_sent(&api, &address).await;
     ask(&api, &grace_address).await;
@@ -1334,7 +1338,7 @@ async fn auth_098_a_wrong_reset_code_of_an_account_with_an_app_answers_as_withou
         log(&api, &ada.user_id).await.last().unwrap(),
         &format!("password_reset.failed - user {} {{}}", ada.user_id)
     );
-    assert_eq!(reset_codes(&api, &ada.user_id).await, ["1"]);
+    assert_eq!(reset_codes(&api, &ada.user_id).await, ["2"]);
 }
 
 #[tokio::test]
