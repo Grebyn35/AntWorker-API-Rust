@@ -8,8 +8,10 @@
 //! password; in `email_change.rs`, changing the account's address; in `second_factors/`, second
 //! factors and the completion of a sign-in with one; in `providers.rs`, signing in, registering
 //! and re-authenticating through a provider; in `identities.rs`, a user's identities; in
-//! `devices.rs`, a sign-in's device tokens; in `buckets.rs`, the fixed limits of the module's
-//! actions; and in `verifier.rs`, the verifier of access tokens and sessions. Each operation
+//! `devices.rs`, a sign-in's device tokens; in `terms.rs`, the terms of service that a
+//! registration names, and what a session's answer says of them; in `buckets.rs`, the fixed
+//! limits of the module's actions; and in `verifier.rs`, the verifier of access tokens and
+//! sessions. Each operation
 //! opens its own unit of work, after any per-action limit it counts first. Two operations open
 //! another when what decided their limit holds no more once they hold the user's row: each ends
 //! its unit of work with nothing written, counts in the limit that applies after all, and reads
@@ -51,6 +53,7 @@ mod second_factors;
 mod sessions;
 mod sign_in;
 mod starting;
+mod terms;
 mod verification;
 mod verifier;
 
@@ -85,7 +88,7 @@ use super::{
     repo,
 };
 use crate::modules::{
-    accounts::{self, Creation, Deletion, DisplayName},
+    accounts::{self, Creation, Deletion, DisplayName, TermsVersion},
     audit::{self as audit_log, Entry},
 };
 
@@ -95,6 +98,8 @@ pub(crate) struct Registration {
     pub(crate) password: Password,
     pub(crate) name: DisplayName,
     pub(crate) device: Device,
+    /// The version of the terms of service that the user was shown, if any (AUTH-107).
+    pub(crate) terms: Option<TermsVersion>,
 }
 
 /// The device a registration or a sign-in comes from: its ID and its name, either of which it may
@@ -127,6 +132,9 @@ pub(crate) struct Settings {
     /// Whether every account must have a second factor, `SECOND_FACTOR_REQUIRED` (AUTH-070,
     /// ADR-0133).
     pub(crate) second_factor_required: bool,
+    /// The version of the deployment's terms of service in force, which a registration names, or
+    /// `None` while it names no terms (AUTH-107, ACCOUNTS-035).
+    pub(crate) terms: Option<TermsVersion>,
 }
 
 /// The keys that `auth` takes from the deployment: the key of its keyed hashes, and the ring that
@@ -235,13 +243,16 @@ impl Auth {
     /// Registers a user with a password identity and a first session, in one unit of work, issues
     /// their device a device token, and, with email on, enqueues the job that sends their first
     /// code, once the registration has counted in the bucket of the address the code goes to
-    /// (AUTH-001, AUTH-002, AUTH-019, AUTH-027, AUTH-029).
+    /// (AUTH-001, AUTH-002, AUTH-019, AUTH-027, AUTH-029). It first refuses a registration that
+    /// doesn't name the terms of service in force, and stores the account's acceptance of them
+    /// (AUTH-107).
     pub(crate) async fn register(
         &self,
         limits: &RateLimits,
         client: &Client,
         input: Registration,
     ) -> Result<(Session, Tokens, DeviceToken), AuthError> {
+        self.names_terms_in_force(input.terms.as_ref())?;
         if self.mail.is_on() {
             limits
                 .check(buckets::REGISTRATION_EMAIL, input.email.as_str().as_bytes())
@@ -262,6 +273,7 @@ impl Auth {
             Entry::new(audit::USER_REGISTERED, audit::USER, user_id.uuid()),
         )
         .await?;
+        self.accept_terms_in_force(&mut uow, &principal).await?;
         let device = self.issue_device_token(&mut uow, user_id, None).await?;
         self.enqueue_code(&mut uow, &principal).await?;
         uow.commit().await?;
@@ -270,7 +282,7 @@ impl Auth {
             email_verification: self.mail.is_on(),
             second_factor_setup: self.settings.second_factor_required,
         };
-        Ok((session.answer(required), tokens, device))
+        Ok((session.answer(required, false), tokens, device))
     }
 
     /// Gives the session of the refresh token `token` a new pair of tokens (AUTH-010 to
@@ -335,12 +347,15 @@ impl Auth {
     }
 
     /// `session` as its client sees it, which says whether its account must still prove its
-    /// email address or set up a second factor, as `uow` reads the account (AUTH-026, AUTH-070).
+    /// email address or set up a second factor, and whether an acceptance of the terms of service
+    /// in force is due from it, as `uow` reads the account (AUTH-026, AUTH-070, AUTH-108).
     /// An account that a deletion took since the session was read went with the session: with
     /// email on, `required` finds it gone, and the request answers as one sent after the deletion
     /// does (AUTH-016, ACCOUNTS-019); with email off, it reads of the account's rows only whether
-    /// the account holds an app, while the deployment requires a second factor, and finds none, so
-    /// the session answers as it was read, with a second factor to set up while one is required.
+    /// the account holds an app, while the deployment requires a second factor, and whether it
+    /// accepted the terms, while the deployment names them, and finds neither, so the session
+    /// answers as it was read, with a second factor to set up while one is required, and an
+    /// acceptance due while the terms are named.
     async fn answer(
         &self,
         uow: &mut UnitOfWork,
@@ -350,7 +365,8 @@ impl Auth {
             .required(uow, session.user_id)
             .await?
             .ok_or(RequestError::Unauthenticated)?;
-        Ok(session.answer(required))
+        let terms_acceptance_due = self.terms_acceptance_due(uow, session.user_id).await?;
+        Ok(session.answer(required, terms_acceptance_due))
     }
 
     /// What `user_id`'s account must still do before the API serves it anything else, as `uow`

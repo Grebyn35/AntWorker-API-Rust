@@ -89,6 +89,7 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Whether a fork keeps uploads, with avatars and workspace pictures | ADR-0117 <!-- part: files --> |
 | The workspaces that superadmins create, and own | ADR-0062, ADR-0066 <!-- part: superadmins --> |
 | The setup of a workspace by an operator | ADR-0065, ADR-0150 <!-- part: workspace_setup --> |
+| Terms of service: which version each user accepted, and asking again when they change | ADR-0267, the `accounts` spec |
 | Documentation set and Claude Code guidance | ADR-0027, ADR-0264 |
 | Template versioning and changelog | ADR-0015, ADR-0029 |
 | License | `Q1` |

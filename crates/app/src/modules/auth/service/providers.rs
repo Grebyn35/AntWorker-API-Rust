@@ -11,7 +11,7 @@ use platform::{
 
 use super::{Auth, Device, SignedIn, buckets, reauthentication::take_turn};
 use crate::modules::{
-    accounts::{self, Address, Creation, DisplayName},
+    accounts::{self, Address, Creation, DisplayName, TermsVersion},
     audit::{self as audit_log, Entry},
     auth::{
         audit::{self, LinkedProvider, ThroughProvider},
@@ -40,6 +40,9 @@ pub(crate) struct ProviderSignIn {
     pub(crate) device_token: Option<Secret<String>>,
     /// A browser's device tokens, by the names of their cookies after `__Host-` (AUTH-015).
     pub(crate) device_cookies: Vec<(String, Secret<String>)>,
+    /// The version of the terms of service that the user was shown, if any, which a sign-in that
+    /// registers names (AUTH-107).
+    pub(crate) terms: Option<TermsVersion>,
 }
 
 /// How long an exchange at a provider may take, its token's request and the reads of the identity,
@@ -72,6 +75,9 @@ impl Auth {
             if let Some(user) = linked(&mut uow, provider, &identity).await? {
                 return self.sign_in_linked(uow, user, &identity, input).await;
             }
+            // The sign-in registers, so it names the terms in force, before its address's bucket
+            // counts it (AUTH-107).
+            self.names_terms_in_force(input.terms.as_ref())?;
             if counted {
                 return self.register_through(uow, provider, identity, input).await;
             }
@@ -196,6 +202,7 @@ impl Auth {
             ),
         )
         .await?;
+        self.accept_terms_in_force(&mut uow, &principal).await?;
         let device = self.issue_device_token(&mut uow, user_id, None).await?;
         if !identity.proved {
             self.enqueue_code(&mut uow, &principal).await?;
@@ -211,7 +218,7 @@ impl Auth {
             second_factor_setup: self.settings.second_factor_required,
         };
         Ok(SignedIn::Session(Box::new((
-            session.answer(required),
+            session.answer(required, false),
             tokens,
             device,
         ))))

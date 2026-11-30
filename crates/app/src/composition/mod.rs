@@ -7,9 +7,9 @@
 //! The one that an operator runs against the bucket of files' bytes is in `restore_files.rs`.
 // end part: files
 
+mod capabilities;
 mod config;
 mod pipeline;
-mod providers;
 // part: files
 mod restore_files;
 // end part: files
@@ -132,6 +132,7 @@ pub async fn compose(
         mail,
         ..
     } = resources;
+    let capabilities = capabilities::of(&config, mail);
     let mut jobs = registry(database, server, mail, config.audit)?;
     let contracts = contracts(mail);
     let providers = Arc::new(config.providers);
@@ -182,12 +183,9 @@ pub async fn compose(
     );
     #[cfg(feature = "test-support")]
     let hub = realtime.hub.clone();
-    let features = system::Features::new(mail.is_on());
-    // part: client_telemetry
-    let features = features.client_telemetry(config.client_telemetry.endpoint.is_some());
-    // end part: client_telemetry
     let states = States {
-        capabilities: system::Capabilities::new(features, providers::sign_in_providers(&providers)),
+        capabilities,
+        terms: config.terms,
         auth,
         providers,
         exports,
@@ -293,6 +291,7 @@ fn client_telemetry_state(
 /// The states of the modules' routes that `compose` builds, which [`routes`] mounts.
 struct States {
     capabilities: system::Capabilities,
+    terms: Option<accounts::Terms>,
     auth: Arc<auth::Auth>,
     providers: Arc<auth::Providers>,
     exports: accounts::Exports,
@@ -318,6 +317,10 @@ fn routes(resources: &Resources, states: States) -> Routes {
         .with_state(states.capabilities)
         .merge(accounts::routes().with_state(database.clone()))
         .merge(accounts::export_routes().with_state(states.exports.clone()))
+        .merge(
+            accounts::terms_routes()
+                .with_state(accounts::TermsRoutes::new(database.clone(), states.terms)),
+        )
         .merge(audit::routes().with_state(database.clone()))
         .merge(auth::routes().with_state(states.auth.clone()))
         .merge(
@@ -404,6 +407,7 @@ pub fn openapi(service: Service) -> OpenApi {
         system::routes().openapi(service),
         accounts::routes().openapi(service),
         accounts::export_routes().openapi(service),
+        accounts::terms_routes().openapi(service),
         audit::routes().openapi(service),
         auth::routes().openapi(service),
         auth::export_routes().openapi(service),

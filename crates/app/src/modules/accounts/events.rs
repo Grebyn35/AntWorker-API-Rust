@@ -12,6 +12,7 @@ use platform::{
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use super::model::TermsVersion;
 use crate::modules::access::MembersRead;
 
 /// The user's record changed, sent to their own streams (ACCOUNTS-007).
@@ -28,6 +29,18 @@ pub(super) const EXPORT_COMPLETED: UserEvent<ExportChanged> = UserEvent::new("ex
 /// The user's export failed: the last attempt of its job failed (ACCOUNTS-023), or it was still
 /// pending 24 hours after its request (ACCOUNTS-027). Sent to their own streams.
 pub(super) const EXPORT_FAILED: UserEvent<ExportChanged> = UserEvent::new("export.failed");
+
+/// The user accepted a version of the deployment's terms of service, sent to their own streams,
+/// so each of their clients that shows the terms learns of it at once (ACCOUNTS-037).
+pub(super) const TERMS_ACCEPTED: UserEvent<TermsAccepted> = UserEvent::new("terms.accepted");
+
+/// The payload of `terms.accepted`: the version that the user accepted, which the deployment's
+/// capabilities name to anyone (API-19).
+#[derive(Debug, Serialize, ToSchema)]
+pub(super) struct TermsAccepted {
+    /// The version, as the deployment named it.
+    pub(super) version: TermsVersion,
+}
 
 /// The payload of `user.updated`: the user's record changed, which a client reads through
 /// `GET /v1/users/me`, since a name is personal data (API-19).

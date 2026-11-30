@@ -302,7 +302,7 @@ pub(crate) struct Required {
 }
 
 /// A session as the database holds it, before the service adds what its account must still do
-/// (AUTH-026, AUTH-070).
+/// (AUTH-026, AUTH-070), and whether an acceptance of the terms of service is due (AUTH-108).
 #[derive(Clone, Debug)]
 pub(crate) struct StoredSession {
     pub(crate) id: SessionId,
@@ -319,8 +319,9 @@ pub(crate) struct StoredSession {
 
 impl StoredSession {
     /// The session as its client sees it, whose account must still do what `required` says
-    /// (AUTH-026, AUTH-070).
-    pub(crate) fn answer(self, required: Required) -> Session {
+    /// (AUTH-026, AUTH-070), and from which an acceptance of the terms of service in force is due
+    /// when `terms_acceptance_due` says so (AUTH-108).
+    pub(crate) fn answer(self, required: Required, terms_acceptance_due: bool) -> Session {
         Session {
             id: self.id,
             user_id: self.user_id,
@@ -334,6 +335,7 @@ impl StoredSession {
             authenticated_at: self.authenticated_at,
             email_verification_required: required.email_verification,
             second_factor_setup_required: required.second_factor_setup,
+            terms_acceptance_due,
         }
     }
 }
@@ -372,6 +374,10 @@ pub(crate) struct Session {
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).
     pub(crate) second_factor_setup_required: bool,
+    /// Whether its account has yet to accept the terms of service in force: true while the
+    /// deployment names its terms and the account hasn't accepted that version. The API refuses
+    /// no request for it (AUTH-108).
+    pub(crate) terms_acceptance_due: bool,
 }
 
 /// A way to sign in, as the database's `identity_method` names it (DATA-04).

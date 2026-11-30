@@ -59,6 +59,10 @@ pub(crate) struct SessionResponse {
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).
     second_factor_setup_required: bool,
+    /// Whether its account has yet to accept the terms of service in force: true while the
+    /// deployment names its terms and the account hasn't accepted that version. The API refuses
+    /// no request for it (AUTH-108).
+    terms_acceptance_due: bool,
     /// The access token, unless the tokens went in cookies.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
@@ -91,6 +95,7 @@ impl SessionResponse {
             authenticated_at: session.authenticated_at,
             email_verification_required: session.email_verification_required,
             second_factor_setup_required: session.second_factor_setup_required,
+            terms_acceptance_due: session.terms_acceptance_due,
             access_token: tokens.map(|tokens| tokens.access.expose().clone()),
             refresh_token: tokens.map(|tokens| tokens.refresh.expose().clone()),
             device_token: device.map(|device| device.token.expose().clone()),

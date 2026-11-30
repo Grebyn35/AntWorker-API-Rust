@@ -1,5 +1,5 @@
 //! What other modules ask of `accounts`, inside their unit of work, the caller's own record, and
-//! renaming oneself.
+//! renaming oneself. A user's acceptances of the terms of service are in `terms.rs`.
 // part: files
 //! Setting and removing an avatar are in `avatar.rs`.
 // end part: files
@@ -9,6 +9,7 @@ pub(super) mod avatar;
 // end part: files
 pub(super) mod deletion;
 pub(super) mod exports;
+pub(super) mod terms;
 
 use platform::{
     authn::Principal,

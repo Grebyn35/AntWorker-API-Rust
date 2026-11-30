@@ -133,13 +133,13 @@ pub(crate) fn allowed(environment: Environment) -> Result<(), SystemError> {
     }
 }
 
-/// Fills the database behind the router of `seed` with the demo data (SYSTEM-003), proving each
-/// account's address with the code that its mailbox receives while email is on (SYSTEM-006), and
-/// stops at the first account that exists already (SYSTEM-004).
+/// Fills the database behind the router of `seed` with the demo data (SYSTEM-003), registering
+/// each account with the version of the terms of service that the capabilities name, while they
+/// name one (SYSTEM-012), proving each account's address with the code that its mailbox receives
+/// while email is on (SYSTEM-006), and stops at the first account that exists already
+/// (SYSTEM-004).
 pub(crate) async fn seed(seed: Seed<'_>) -> Result<Seeded, SystemError> {
-    let api = Api {
-        router: seed.router,
-    };
+    let api = Api::of(seed.router).await?;
     let olivia = api.register("owner@example.com", "Olivia Owner").await?;
     let mia = api.register("member@example.com", "Mia Member").await?;
     // part: invitations
@@ -220,24 +220,47 @@ pub(crate) async fn seed(seed: Seed<'_>) -> Result<Seeded, SystemError> {
     })
 }
 
-/// The API's router, which the seed sends its requests to.
+/// The API's router, which the seed sends its requests to, and the version of the terms of
+/// service that the API's capabilities name, if any, which each registration names (SYSTEM-012).
 struct Api {
     router: Router,
+    terms_version: Option<String>,
 }
 
 impl Api {
-    /// Registers `email` as `name`, with the seed's password (AUTH-001).
+    /// The API behind `router`, with the version of the terms of service that its capabilities
+    /// name, as a client reads it before it registers anyone (SYSTEM-012, AUTH-107).
+    async fn of(router: Router) -> Result<Self, SystemError> {
+        let mut api = Self {
+            router,
+            terms_version: None,
+        };
+        let capabilities = api
+            .send(Method::GET, "/v1/capabilities", None, None)
+            .await?;
+        api.terms_version = capabilities["terms_of_service"]["version"]
+            .as_str()
+            .map(str::to_owned);
+        Ok(api)
+    }
+
+    /// Registers `email` as `name`, with the seed's password, and the version of the terms of
+    /// service that the capabilities name, if any (AUTH-001, AUTH-107).
     async fn register(
         &self,
         email: &'static str,
         name: &'static str,
     ) -> Result<Account, SystemError> {
-        let body = json!({ "email": email, "password": PASSWORD, "name": name });
+        let mut body = json!({ "email": email, "password": PASSWORD, "name": name });
+        if let Some(version) = &self.terms_version {
+            body["terms_version"] = json!(version);
+        }
         let answer = match self.send(Method::POST, "/v1/users", None, Some(body)).await {
             Err(SystemError::Refused {
                 status: StatusCode::CONFLICT,
+                body,
                 ..
-            }) => return Err(SystemError::Seeded(email)),
+            }) if in_use(&body) => return Err(SystemError::Seeded(email)),
             answer => answer?,
         };
         Ok(Account {
@@ -381,6 +404,11 @@ impl Api {
         serde_json::from_slice(&bytes)
             .map_err(|error| SystemError::Internal(Internal::new(error.to_string())))
     }
+}
+
+/// Whether `body`, a registration's refusal, says that an account holds the email (AUTH-002).
+fn in_use(body: &str) -> bool {
+    serde_json::from_str::<Value>(body).is_ok_and(|problem| problem["code"] == "auth.email_in_use")
 }
 
 /// The string field `field` of `answer`.

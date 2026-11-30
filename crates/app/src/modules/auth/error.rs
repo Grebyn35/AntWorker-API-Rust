@@ -13,6 +13,10 @@ pub(crate) enum AuthError {
     /// Another user has the email (AUTH-002).
     #[error("another user has the email")]
     EmailInUse,
+    /// The version of the terms of service that a registration names, or its naming none, isn't
+    /// what the deployment has in force (AUTH-107).
+    #[error("the registration doesn't name the terms of service in force")]
+    TermsVersionNotCurrent,
     /// The email and password match no account (AUTH-005).
     #[error("the credentials match no account")]
     InvalidCredentials,
@@ -163,6 +167,7 @@ impl ErrorCode for AuthError {
     fn code(&self) -> &'static str {
         match self {
             Self::EmailInUse => "auth.email_in_use",
+            Self::TermsVersionNotCurrent => "auth.terms_version_not_current",
             Self::InvalidCredentials => "auth.invalid_credentials",
             Self::SessionExpired => "auth.session_expired",
             Self::InvalidRefreshToken => "auth.invalid_refresh_token",
@@ -202,6 +207,7 @@ impl ErrorCode for AuthError {
     fn title(&self) -> &'static str {
         match self {
             Self::EmailInUse => "Email in use",
+            Self::TermsVersionNotCurrent => "Terms of service changed",
             Self::InvalidCredentials => "Invalid email or password",
             Self::SessionExpired => "Session expired",
             Self::InvalidRefreshToken => "Invalid refresh token",
@@ -240,7 +246,7 @@ impl ErrorCode for AuthError {
 
     fn category(&self) -> Category {
         match self {
-            Self::EmailInUse => Category::Conflict,
+            Self::EmailInUse | Self::TermsVersionNotCurrent => Category::Conflict,
             Self::InvalidCredentials
             | Self::SessionExpired
             | Self::InvalidRefreshToken
@@ -279,6 +285,11 @@ impl ErrorCode for AuthError {
 
     fn detail(&self) -> Option<String> {
         match self {
+            Self::TermsVersionNotCurrent => Some(
+                "A registration names, as `terms_version`, the version of the terms of service \
+                 that the capabilities give, or none while they give none: read them again."
+                    .to_owned(),
+            ),
             Self::OwnsSharedWorkspace => {
                 Some("You own a workspace that has other members.".to_owned())
             }

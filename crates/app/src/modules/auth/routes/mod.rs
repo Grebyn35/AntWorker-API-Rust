@@ -39,7 +39,7 @@ use super::{
     model::{DEVICE_COOKIE, DeviceId, DeviceName, Password},
     service::{Auth, Device, Held, Registration, SignIn, SignedIn},
 };
-use crate::modules::accounts::DisplayName;
+use crate::modules::accounts::{DisplayName, TermsVersion};
 
 pub(crate) use delivery::SessionResponse;
 use delivery::{REFRESH_COOKIE, created, delivery, held, renewed, signed_out};
@@ -56,7 +56,10 @@ pub(crate) fn routes() -> Routes<Arc<Auth>> {
         .merge(reauthentication::routes())
         .merge(identities::routes())
         .events(&[&SESSION_CREATED, &SESSION_ENDED])
-        .public(routes!(register), &[&AuthError::EmailInUse])
+        .public(
+            routes!(register),
+            &[&AuthError::EmailInUse, &AuthError::TermsVersionNotCurrent],
+        )
         .public(routes!(sign_in), &[&AuthError::InvalidCredentials])
         .public(
             routes!(refresh),
@@ -94,6 +97,11 @@ pub(crate) struct RegistrationRequest {
     #[serde(default)]
     #[schema(value_type = Option<DeviceName>)]
     device_name: Option<String>,
+    /// The version of the deployment's terms of service that the user was shown and accepts,
+    /// which is the one that the capabilities give: left out while they give none (AUTH-107).
+    #[serde(default)]
+    #[schema(value_type = Option<TermsVersion>)]
+    terms_version: Option<String>,
 }
 
 impl TryFrom<RegistrationRequest> for Registration {
@@ -109,17 +117,16 @@ impl TryFrom<RegistrationRequest> for Registration {
             request.device_id.as_deref(),
             request.device_name.as_deref(),
         );
-        let built =
-            email
-                .zip(password)
-                .zip(name)
-                .zip(device)
-                .map(|(((email, password), name), device)| Self {
-                    email,
-                    password,
-                    name,
-                    device,
-                });
+        let terms = terms(&mut errors, request.terms_version.as_deref());
+        let built = email.zip(password).zip(name).zip(device).zip(terms).map(
+            |((((email, password), name), device), terms)| Self {
+                email,
+                password,
+                name,
+                device,
+                terms,
+            },
+        );
         errors.finish(built)
     }
 }
@@ -223,6 +230,17 @@ fn device(errors: &mut FieldErrors, id: Option<&str>, name: Option<&str>) -> Opt
         provider: None,
         held: Held::default(),
     })
+}
+
+/// The version of the terms of service that a registration names as `version`, which may be
+/// absent, or `None` when it isn't one, which `errors` then holds (AUTH-107).
+fn terms(errors: &mut FieldErrors, version: Option<&str>) -> Option<Option<TermsVersion>> {
+    match version {
+        None => Some(None),
+        Some(value) => errors
+            .check("/terms_version", TermsVersion::parse(value))
+            .map(Some),
+    }
 }
 
 /// What refreshing takes: the refresh token, unless a browser's cookie holds it (AUTH-010).

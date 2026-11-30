@@ -10,8 +10,8 @@ use crate::{
         api::reads,
         audit, execute_on, mailbox,
         operator::{self, EMAIL_OFF, SENDS_EMAIL, finished, refused},
-        password_reset, query_waits_on_a_lock, streams,
-        users::{self, PASSWORD},
+        password_reset, query_waits_on_a_lock, streams, terms,
+        users::{self, PASSWORD, SignedIn},
         workspaces,
     },
 };
@@ -267,6 +267,40 @@ async fn workspaces_024_the_new_account_s_owner_sets_a_password_through_a_reset_
         .await;
     assert_eq!(read.status, 200);
     assert_eq!(read.json()["role"], "owner");
+}
+
+#[tokio::test]
+async fn workspaces_024_the_new_account_has_accepted_no_terms_of_service() {
+    let api = terms::naming().await;
+    let address = mailbox::address("ada");
+    let run = operator::run(
+        &api,
+        AREA,
+        &SENDS_EMAIL,
+        &["Acme", &address, "Ada Lovelace"],
+    )
+    .await;
+    assert_eq!(run.status.code(), Some(0));
+    assert_eq!(password_reset::ask(&api, &address).await.status, 202);
+    let code = password_reset::code_sent(&api, &address).await;
+    let confirmed = api
+        .post(
+            "/v1/password-resets/confirm",
+            &json!({ "email": address, "code": code, "password": PASSWORD }),
+        )
+        .send()
+        .await;
+    assert_eq!(confirmed.status, 204, "{}", confirmed.json());
+
+    let signed_in = users::sign_in(&api, &address, PASSWORD).await;
+    let ada = SignedIn::from(&signed_in);
+    let accepted = terms::accept(&api, &ada, terms::VERSION).await;
+    let then = users::current(&api, &ada.access).await;
+
+    assert_eq!(signed_in.status, 201, "{}", signed_in.json());
+    assert_eq!(signed_in.json()["terms_acceptance_due"], true);
+    assert_eq!(accepted.status, 200, "{}", accepted.json());
+    assert_eq!(then.json()["terms_acceptance_due"], false);
 }
 
 #[tokio::test]

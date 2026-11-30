@@ -13,8 +13,8 @@ mod service;
 
 pub(crate) use audit::ACTIONS as AUDIT_ACTIONS;
 pub(crate) use error::AccountsError;
-pub(crate) use model::{Address, DisplayName, Export, PublicProfile};
-pub(crate) use routes::{export_routes, routes};
+pub(crate) use model::{Address, DisplayName, Export, PublicProfile, Terms, TermsVersion};
+pub(crate) use routes::{TermsRoutes, export_routes, routes, terms_routes};
 // part: files
 pub(crate) use routes::avatar_routes;
 pub(crate) use service::avatar::{Avatars, copy_picture};
@@ -26,6 +26,7 @@ pub(crate) use service::profile;
 pub(crate) use personal_data::Contract;
 pub(crate) use service::deletion::{Deletion, Outcome as DeletionOutcome};
 pub(crate) use service::exports::Exports;
+pub(crate) use service::terms::{accept_terms, accepted_terms};
 pub(crate) use service::{
     Creation, EmailChange, address, address_for_update, change_email, create, find_by_email,
     find_by_email_for_key_share, holder_for_update, matching, profiles, verify_email,

@@ -17,13 +17,16 @@ use utoipa::ToSchema;
 use utoipa_axum::routes;
 
 use super::{
-    SessionResponse, body_token, created, delivery, device, held, renewed, second_factors,
+    SessionResponse, body_token, created, delivery, device, held, renewed, second_factors, terms,
 };
-use crate::modules::auth::{
-    error::AuthError,
-    model::{DEVICE_COOKIE, DeviceId, DeviceName, FactorProof, Identities},
-    providers::Providers,
-    service::{Auth, Grant, ProviderSignIn, SignedIn},
+use crate::modules::{
+    accounts::TermsVersion,
+    auth::{
+        error::AuthError,
+        model::{DEVICE_COOKIE, DeviceId, DeviceName, FactorProof, Identities},
+        providers::Providers,
+        service::{Auth, Grant, ProviderSignIn, SignedIn},
+    },
 };
 
 /// The longest code that a request carries (AUTH-100).
@@ -69,6 +72,7 @@ pub(crate) fn provider_routes() -> Routes<ProviderRoutes> {
         &AuthError::EmailInUse,
         &AuthError::IdentityInUse,
         &AuthError::ProviderAddressMissing,
+        &AuthError::TermsVersionNotCurrent,
     ]);
     let mut reauthentication = exchange.to_vec();
     reauthentication.extend([
@@ -121,6 +125,12 @@ pub(crate) struct ProviderSignInRequest {
     #[serde(default)]
     #[schema(min_length = 1, max_length = 64)]
     device_token: Option<String>,
+    /// The version of the deployment's terms of service that the user was shown and accepts if
+    /// the sign-in registers them, which is the one that the capabilities give: left out while
+    /// they give none. A sign-in to an account that exists accepts nothing (AUTH-107).
+    #[serde(default)]
+    #[schema(value_type = Option<TermsVersion>)]
+    terms_version: Option<String>,
 }
 
 /// What re-authenticating through a provider takes (AUTH-080).
@@ -289,8 +299,9 @@ async fn sign_in_through(
         ("/device_token", "invalid_device_token"),
         request.device_token,
     );
-    let ((grant, mut device), device_token) = errors
-        .finish(grant.zip(device).zip(device_token))
+    let terms = terms(&mut errors, request.terms_version.as_deref());
+    let (((grant, mut device), device_token), terms) = errors
+        .finish(grant.zip(device).zip(device_token).zip(terms))
         .map_err(AuthError::from)?;
     let provider = request.provider;
     device.provider = Some(provider.clone());
@@ -300,6 +311,7 @@ async fn sign_in_through(
         grant,
         device,
         device_token,
+        terms,
         device_cookies: cookies
             .all_but_access()
             .into_iter()

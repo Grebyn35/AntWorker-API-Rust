@@ -32,6 +32,10 @@ pub(crate) enum AccountsError {
     /// The export's archive isn't built, or never will be (ACCOUNTS-026).
     #[error("the export isn't ready")]
     ExportNotReady,
+    /// The version that an acceptance names isn't the version of the terms of service in force
+    /// (ACCOUNTS-037).
+    #[error("the version isn't the terms of service in force")]
+    TermsVersionNotCurrent,
     /// The caller's bucket of exports is full (ACCOUNTS-021), or couldn't count the request.
     #[error(transparent)]
     Limit(#[from] LimitError),
@@ -87,6 +91,7 @@ impl ErrorCode for AccountsError {
             // end part: files
             Self::ExportNotFound => "accounts.export_not_found",
             Self::ExportNotReady => "accounts.export_not_ready",
+            Self::TermsVersionNotCurrent => "accounts.terms_version_not_current",
             Self::Limit(error) => error.code(),
             Self::Platform(error) => error.code(),
             Self::Internal(error) => error.code(),
@@ -102,6 +107,7 @@ impl ErrorCode for AccountsError {
             // end part: files
             Self::ExportNotFound => "Export not found",
             Self::ExportNotReady => "Export not ready",
+            Self::TermsVersionNotCurrent => "Terms of service changed",
             Self::Limit(error) => error.title(),
             Self::Platform(error) => error.title(),
             Self::Internal(error) => error.title(),
@@ -115,7 +121,7 @@ impl ErrorCode for AccountsError {
             Self::AvatarUnavailable(_) => Category::Unavailable,
             // end part: files
             Self::ExportNotFound => Category::NotFound,
-            Self::ExportNotReady => Category::Conflict,
+            Self::ExportNotReady | Self::TermsVersionNotCurrent => Category::Conflict,
             Self::Limit(error) => error.category(),
             Self::Platform(error) => error.category(),
             Self::Internal(error) => error.category(),
@@ -134,6 +140,10 @@ impl ErrorCode for AccountsError {
             // end part: files
             Self::ExportNotReady => Some(
                 "The export's archive isn't built yet, or its job failed and it never will be."
+                    .to_owned(),
+            ),
+            Self::TermsVersionNotCurrent => Some(
+                "Another version of the terms is in force: read the capabilities again, and show it."
                     .to_owned(),
             ),
             Self::Platform(error) => error.detail(),
