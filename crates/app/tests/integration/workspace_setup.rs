@@ -287,8 +287,21 @@ async fn workspaces_024_the_new_account_has_accepted_no_terms_of_service() {
 
     assert_eq!(run.status.code(), Some(0));
     assert_eq!(count(&api, "users").await, "1");
-    assert!(terms::acceptances(&api).await.is_empty());
-    assert!(entries(&api, "terms.accepted").await.0.is_empty());
+    let user = one(&api, "SELECT id::text FROM users").await;
+    let after_the_run = terms::acceptances(&api).await;
+    let recorded = entries(&api, "terms.accepted").await.0;
+    // Its owner accepts the terms as they set its first password (AUTH-109).
+    assert_eq!(password_reset::ask(&api, &address).await.status, 202);
+    let code = password_reset::code_sent(&api, &address).await;
+    let confirmed = confirm(&api, &address, &code, Some(terms::VERSION)).await;
+
+    assert!(after_the_run.is_empty(), "{after_the_run:?}");
+    assert!(recorded.is_empty(), "{recorded:?}");
+    assert_eq!(confirmed.status, 204, "{}", confirmed.json());
+    assert_eq!(
+        terms::acceptances(&api).await,
+        [format!("{user} {}", terms::VERSION)]
+    );
 }
 
 #[tokio::test]
@@ -900,12 +913,6 @@ async fn confirm(api: &Api, address: &str, code: &str, version: Option<&str>) ->
     api.post("/v1/password-resets/confirm", &body).send().await
 }
 
-/// Another reset code of the alphabet than `code`, which no reset sent.
-fn another_code(code: &str) -> String {
-    let first = if code.starts_with('0') { '1' } else { '0' };
-    format!("{first}{}", &code[1..])
-}
-
 /// What a reset writes, as `<identities> <acceptances> <proved addresses> <reset codes>
 /// <entries> <events> <jobs>`.
 async fn reset_writes(api: &Api) -> String {
@@ -1001,7 +1008,13 @@ async fn auth_109_while_the_deployment_names_no_terms_a_first_password_names_non
     let (_, code) = created_with_a_code(&api, &address).await;
 
     // A code that matches nothing answers as AUTH-038 says, though it names a version.
-    let wrong = confirm(&api, &address, &another_code(&code), Some(terms::VERSION)).await;
+    let wrong = confirm(
+        &api,
+        &address,
+        &mailbox::other_grouped_code(&code),
+        Some(terms::VERSION),
+    )
+    .await;
     let before = reset_writes(&api).await;
     let named = confirm(&api, &address, &code, Some(terms::VERSION)).await;
     let after_the_refusal = reset_writes(&api).await;
@@ -1024,7 +1037,7 @@ async fn auth_109_a_code_that_matches_nothing_answers_as_auth_038_says_whatever_
     let api = terms::naming().await;
     let address = mailbox::address("ada");
     let (_, code) = created_with_a_code(&api, &address).await;
-    let wrong = another_code(&code);
+    let wrong = mailbox::other_grouped_code(&code);
 
     let none = confirm(&api, &address, &wrong, None).await;
     let another = confirm(&api, &address, &wrong, Some(terms::CHANGED)).await;
