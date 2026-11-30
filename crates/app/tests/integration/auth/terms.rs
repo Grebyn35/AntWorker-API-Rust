@@ -136,13 +136,22 @@ async fn auth_107_a_registration_that_names_another_version_or_none_answers_409_
 
 #[tokio::test]
 async fn auth_107_while_the_deployment_names_no_terms_a_registration_names_none() {
+    // With email on, the bucket of an address's registrations holds 3 (AUTH-029), and the four
+    // that name a version count in none.
     let api = Api::new().await;
     let before = written(&api).await;
 
-    let named = api
+    let mut named = api
         .post("/v1/users", &terms::registration("ada@example.com"))
         .send()
         .await;
+    for _ in 0..3 {
+        refused_for_the_terms(&named, "a registration that names a version");
+        named = api
+            .post("/v1/users", &terms::registration("ada@example.com"))
+            .send()
+            .await;
+    }
     let written_by_the_refused = written(&api).await;
     let none = api
         .post("/v1/users", &users::registration("ada@example.com"))
@@ -612,6 +621,46 @@ async fn auth_108_a_sign_in_and_a_re_authentication_through_a_provider_say_it_to
         assert!(response.status.is_success(), "{what}: {}", response.json());
         assert_eq!(response.json()["terms_acceptance_due"], due, "{what}");
     }
+}
+
+#[tokio::test]
+async fn auth_108_an_answer_says_what_its_own_unit_of_work_reads_of_the_acceptance() {
+    let api = terms::naming().await;
+    let ada = terms::register(&api, "ada@example.com").await;
+    // A deploy names another version, which her account hasn't accepted.
+    let api = terms::changed(&api).await;
+    let db = api.database();
+    // Her turn, held as a change of her account holds it.
+    let mut held = db
+        .holding(&format!(
+            "SELECT 1 FROM users WHERE id = '{}' FOR NO KEY UPDATE",
+            ada.user_id
+        ))
+        .await;
+
+    // A re-authentication, which her session authenticates while an acceptance is due, and
+    // whose unit of work then waits for her turn.
+    let reauthenticating = api.spawn(
+        http::Method::POST,
+        "/v1/users/me/sessions/current/reauthenticate",
+        &ada.access,
+        Some(json!({ "password": PASSWORD })),
+    );
+    queries_wait_on_locks(db, 1).await;
+    // Her acceptance of the version in force commits while it waits.
+    execute_on(
+        &mut held,
+        &format!(
+            "INSERT INTO terms_acceptances (user_id, terms_version) VALUES ('{}', '{CHANGED}')",
+            ada.user_id
+        ),
+    )
+    .await;
+    execute_on(&mut held, "COMMIT").await;
+    let (status, body) = reauthenticating.await.unwrap();
+
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["terms_acceptance_due"], false);
 }
 
 #[tokio::test]

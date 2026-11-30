@@ -256,6 +256,8 @@ async fn workspaces_024_the_new_account_s_owner_sets_a_password_through_a_reset_
     assert_eq!(signed_in.status, 201, "{}", signed_in.json());
     // The reset proved the address, so the API serves the account.
     assert_eq!(signed_in.json()["email_verification_required"], false);
+    // The deployment names no terms of service, so no acceptance is due.
+    assert_eq!(signed_in.json()["terms_acceptance_due"], false);
     let access = signed_in.json()["access_token"]
         .as_str()
         .unwrap()

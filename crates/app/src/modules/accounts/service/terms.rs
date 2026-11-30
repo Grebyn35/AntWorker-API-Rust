@@ -1,6 +1,6 @@
 //! A user's acceptances of the deployment's terms of service: what `auth` stores as a
-//! registration creates an account, and reads for each answer that holds a session, and reading
-//! and accepting the terms (the accounts spec's "Terms of service").
+//! registration creates an account, and reads for each answer that holds a session but a
+//! registration's, and reading and accepting the terms (the accounts spec's "Terms of service").
 
 use platform::{
     authn::Principal,
@@ -21,8 +21,8 @@ use crate::modules::{
 };
 
 /// Whether `user_id` accepted `version` of the terms, which `auth` reads for each answer that
-/// holds a session, while the deployment names its terms (AUTH-108). Callers pass the ID of the
-/// user whose session the answer holds (DATA-16).
+/// holds a session but a registration's, while the deployment names its terms (AUTH-108).
+/// Callers pass the ID of the user whose session the answer holds (DATA-16).
 pub(crate) async fn accepted_terms(
     uow: &mut UnitOfWork,
     user_id: UserId,
@@ -75,9 +75,9 @@ pub(crate) async fn read(
     answer(&mut uow, principal, terms).await
 }
 
-/// Stores the caller's acceptance of `version`, when it is the version of the deployment's
-/// `terms` in force, as [`accept_terms`] stores one, and answers the terms as [`read`] does, or
-/// 503 while the deployment names none (ACCOUNTS-037).
+/// Stores the caller's acceptance of `version`, as [`accept_terms`] stores one, and answers the
+/// terms as [`read`] does, or 409 when `version` isn't the version of the deployment's `terms` in
+/// force, or 503 while the deployment names none (ACCOUNTS-037).
 pub(crate) async fn accept(
     database: &Database,
     client: &Client,
