@@ -150,7 +150,7 @@ An acceptance's row holds the version and the time, and nothing of the request t
 The route compares the version it is sent with the one in force before it opens its unit of work. Its insert leaves a row that `(user_id, terms_version)` already holds as it is, so of two acceptances of one version, the second waits for the first's unit of work, and then stores, records and publishes nothing. The insert's foreign key reads the user's row `FOR KEY SHARE`: a deletion of the account waits for it at its last step, and an acceptance that waited for a deletion finds no row to name, which the pipeline answers 401 (ACCOUNTS-019, PLATFORM-097).
 
 An account that registered while the deployment named no terms has accepted nothing: once a deploy names them, each answer that holds a session of the account says that an acceptance is due, until the account accepts them (AUTH-108).
-The account that the setup subcommand creates for an owner registered nowhere, and its owner accepts the terms as they set its first password, through a reset that names the version in force, as a registration does (AUTH-109). <!-- part: workspace_setup -->
+The account that the setup subcommand creates for an owner registered nowhere, and, where the deployment names its terms, its owner accepts them as they set its first password, through a reset that names the version in force, as a registration does (AUTH-109). <!-- part: workspace_setup -->
 
 ### Deleting an account
 

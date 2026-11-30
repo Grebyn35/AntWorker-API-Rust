@@ -691,7 +691,7 @@ async fn auth_108_an_acceptance_counts_for_the_version_it_names_alone() {
 }
 
 #[tokio::test]
-async fn auth_108_an_account_from_which_an_acceptance_is_due_is_refused_nothing() {
+async fn auth_108_a_session_whose_account_owes_an_acceptance_is_refused_nothing() {
     let api = terms::naming().await;
     let ada = terms::register(&api, "ada@example.com").await;
     let acme = workspaces::arrange(api.database(), "Acme", &[(&ada.user_id, "owner")]).await;

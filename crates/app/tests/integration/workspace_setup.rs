@@ -900,6 +900,12 @@ async fn confirm(api: &Api, address: &str, code: &str, version: Option<&str>) ->
     api.post("/v1/password-resets/confirm", &body).send().await
 }
 
+/// Another reset code of the alphabet than `code`, which no reset sent.
+fn another_code(code: &str) -> String {
+    let first = if code.starts_with('0') { '1' } else { '0' };
+    format!("{first}{}", &code[1..])
+}
+
 /// What a reset writes, as `<identities> <acceptances> <proved addresses> <reset codes>
 /// <entries> <events> <jobs>`.
 async fn reset_writes(api: &Api) -> String {
@@ -993,12 +999,16 @@ async fn auth_109_while_the_deployment_names_no_terms_a_first_password_names_non
     let api = Api::new().await;
     let address = mailbox::address("ada");
     let (_, code) = created_with_a_code(&api, &address).await;
-    let before = reset_writes(&api).await;
 
+    // A code that matches nothing answers as AUTH-038 says, though it names a version.
+    let wrong = confirm(&api, &address, &another_code(&code), Some(terms::VERSION)).await;
+    let before = reset_writes(&api).await;
     let named = confirm(&api, &address, &code, Some(terms::VERSION)).await;
     let after_the_refusal = reset_writes(&api).await;
     let none = confirm(&api, &address, &code, None).await;
 
+    assert_eq!(wrong.status, 401, "{}", wrong.json());
+    assert_eq!(wrong.json()["code"], "auth.invalid_reset_code");
     terms::refused(
         &named,
         "a first password that names a version where none is in force",
@@ -1014,9 +1024,7 @@ async fn auth_109_a_code_that_matches_nothing_answers_as_auth_038_says_whatever_
     let api = terms::naming().await;
     let address = mailbox::address("ada");
     let (_, code) = created_with_a_code(&api, &address).await;
-    // Another code of the alphabet, which no reset sent.
-    let first = if code.starts_with('0') { '1' } else { '0' };
-    let wrong = format!("{first}{}", &code[1..]);
+    let wrong = another_code(&code);
 
     let none = confirm(&api, &address, &wrong, None).await;
     let another = confirm(&api, &address, &wrong, Some(terms::CHANGED)).await;
@@ -1056,11 +1064,16 @@ async fn auth_109_a_reset_of_an_account_that_has_a_way_in_compares_no_version_an
     assert_eq!(password_reset::ask(&named, &grace).await.status, 202);
     let code = password_reset::code_sent(&named, &grace).await;
     let none = confirm(&named, &grace, &code, None).await;
+    // The deployment before the deploy names no terms.
+    assert_eq!(password_reset::ask(&api, &bob).await.status, 202);
+    let code = password_reset::code_sent(&api, &bob).await;
+    let where_none = confirm(&api, &bob, &code, Some(terms::VERSION)).await;
 
     for (reset, what) in [
         (in_force, "the version in force"),
         (another, "another version"),
         (none, "no version, of an account at a provider"),
+        (where_none, "a version, where the deployment names none"),
     ] {
         assert_eq!(reset.status, 204, "{what}: {}", reset.json());
     }
