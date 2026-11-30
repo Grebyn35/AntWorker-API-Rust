@@ -137,7 +137,7 @@ async fn auth_107_a_registration_that_names_another_version_or_none_answers_409_
 #[tokio::test]
 async fn auth_107_while_the_deployment_names_no_terms_a_registration_names_none() {
     // With email on, the bucket of an address's registrations holds 3 (AUTH-029), and the four
-    // that name a version count in none.
+    // that name a version don't count in it.
     let api = Api::new().await;
     let before = written(&api).await;
 
@@ -255,6 +255,34 @@ async fn auth_107_a_version_that_isn_t_one_answers_400_at_its_field() {
                 "{version}"
             );
         }
+    }
+    // Beside another field that its route refuses, each is reported in the one answer (API-10).
+    let version = json!({ "terms_version": "2027 01-15" });
+    let registration = api
+        .post_raw(
+            "/v1/users",
+            &with_fields(users::registration("no address"), version.clone()),
+        )
+        .send()
+        .await;
+    let sign_in = api
+        .post_raw(
+            "/v1/sessions/provider",
+            &with_fields(
+                with_fields(grant(), json!({ "code_verifier": "short" })),
+                version,
+            ),
+        )
+        .send()
+        .await;
+    for (refused, other) in [(registration, "/email"), (sign_in, "/code_verifier")] {
+        assert_eq!(refused.status, 400, "{other}");
+        let fields: Vec<String> = refused
+            .refused_fields()
+            .into_iter()
+            .map(|(field, _)| field)
+            .collect();
+        assert_eq!(fields, [other, "/terms_version"]);
     }
     assert_eq!(written(&api).await, "0 0 0 0 0 0");
 }

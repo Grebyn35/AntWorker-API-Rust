@@ -341,7 +341,8 @@ async fn accounts_038_the_export_holds_the_user_s_acceptances_and_the_deletion_d
     let api = terms::naming().await;
     let ada = terms::register(&api, "ada@example.com").await;
     let grace = terms::register(&api, "grace@example.com").await;
-    accepted(&api, &ada.user_id, "2026-01-01", 30).await;
+    // An older acceptance, of a version whose label sorts after the other as text.
+    accepted(&api, &ada.user_id, "2099-01-01", 30).await;
 
     let id = built(&api, &ada).await;
     let archive = download(&api, &ada, &id, &[]).await.body;
@@ -354,7 +355,7 @@ async fn accounts_038_the_export_holds_the_user_s_acceptances_and_the_deletion_d
         .collect();
     assert_eq!(
         versions,
-        [&json!("2026-01-01"), &json!(VERSION)],
+        [&json!("2099-01-01"), &json!(VERSION)],
         "the oldest first"
     );
     for record in &exported {
