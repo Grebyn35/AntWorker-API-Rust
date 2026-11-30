@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_at FROM terms_acceptances WHERE user_id = $1 AND version = $2",
+  "query": "SELECT created_at FROM terms_acceptances WHERE user_id = $1 AND terms_version = $2",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "ca1fe2900729ecd3113d18c1587d937b2442b8768c9347c411e5025473d96119"
+  "hash": "51115c5941e6e81cd1e88c614237dcdcd08c716860f5aed98138cb5a6a96fcff"
 }

@@ -207,7 +207,7 @@ impl ErrorCode for AuthError {
     fn title(&self) -> &'static str {
         match self {
             Self::EmailInUse => "Email in use",
-            Self::TermsVersionNotCurrent => "Terms of service changed",
+            Self::TermsVersionNotCurrent => "Terms version not current",
             Self::InvalidCredentials => "Invalid email or password",
             Self::SessionExpired => "Session expired",
             Self::InvalidRefreshToken => "Invalid refresh token",

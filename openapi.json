@@ -10617,7 +10617,7 @@
                 }
               }
             },
-            "description": "`auth.email_in_use`: Email in use. `auth.identity_in_use`: Identity in use. `auth.terms_version_not_current`: Terms of service changed.",
+            "description": "`auth.email_in_use`: Email in use. `auth.identity_in_use`: Identity in use. `auth.terms_version_not_current`: Terms version not current.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -12696,7 +12696,7 @@
                 }
               }
             },
-            "description": "`auth.email_in_use`: Email in use. `auth.terms_version_not_current`: Terms of service changed.",
+            "description": "`auth.email_in_use`: Email in use. `auth.terms_version_not_current`: Terms version not current.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",
@@ -29597,7 +29597,7 @@
                 }
               }
             },
-            "description": "`accounts.terms_version_not_current`: Terms of service changed.",
+            "description": "`accounts.terms_version_not_current`: Terms version not current.",
             "headers": {
               "ratelimit": {
                 "description": "The quota left in the bucket that decided the response, and the seconds until its window ends.",

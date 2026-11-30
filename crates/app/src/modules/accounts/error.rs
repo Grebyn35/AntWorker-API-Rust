@@ -107,7 +107,7 @@ impl ErrorCode for AccountsError {
             // end part: files
             Self::ExportNotFound => "Export not found",
             Self::ExportNotReady => "Export not ready",
-            Self::TermsVersionNotCurrent => "Terms of service changed",
+            Self::TermsVersionNotCurrent => "Terms version not current",
             Self::Limit(error) => error.title(),
             Self::Platform(error) => error.title(),
             Self::Internal(error) => error.title(),

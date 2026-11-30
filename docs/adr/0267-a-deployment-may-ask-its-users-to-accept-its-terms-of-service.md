@@ -6,10 +6,10 @@ A product with public registration needs a record of which version of its terms 
 
 An account registers in more than one place, with a password and through a provider, and a client learns what an account must still do from the answers that hold a session, which `auth` builds in every operation that answers one. A product that added the terms by itself would change that code its own way, and take the template's later changes to it by hand.
 
-The first question was whether the template holds the terms at all, and where:
+The first question was whether the template holds the terms at all, where, and how it tells one version from another:
 
 - **Leaving it to each product**, which costs nothing now and leaves each product the change above.
-- **An optional part**, which a fork without terms leaves out, with its table and its routes. A part's markers would stand on each registration and on each answer that holds a session, and each part adds a run of `just check-removable` to every push to `main`. A part is worth that for what a fork without it would still run, and a deployment without terms runs nothing for them. <!-- part: removal -->
+- **An optional part**, which a fork without terms leaves out, with its table and its routes. A part's markers would stand on each registration and on each answer that holds a session, and each part adds a run of `just check-removable` to every push to `main`. A part is worth that for what a fork without it would still run and serve, and a deployment without terms serves two routes that answer 503, compares the version that a registration names with none, and writes a document without a record into each export. <!-- part: removal -->
 - **A module of its own**, which would add a module's files and an edge from `auth` to it for one table and two routes, where `accounts` holds the user's record already, which an acceptance belongs to.
 - **Versions that sort**, such as dates, of which an acceptance of a later one counts for an earlier one. A deploy that names an earlier version again, as a rollback of a mistaken change does, would then pass an account that registered while the later was in force, which never accepted the earlier.
 
@@ -28,7 +28,7 @@ A deployment names its terms of service with `TERMS_VERSION` and `TERMS_URL`, bo
 
 While the deployment names its terms, a registration, with a password or through a provider, names the version that its user was shown, which must be the one in force, and the account's acceptance is stored with the account; a registration that names another, or none, is refused (AUTH-107). After that the API refuses nothing for the terms. Every answer that holds a session says whether an acceptance of the version in force is due from its account (AUTH-108), and the account accepts through `POST /v1/users/me/terms/accept`, with the version it was shown (ACCOUNTS-037). What a user who hasn't accepted may do meanwhile is the client's to decide.
 
-`accounts` keeps each acceptance, the version and the time alone, in `terms_acceptances`. An acceptance counts for the version it names alone. The terms are one document, and the API keeps no text of them, nothing of the request that accepted them but what its entry in the user's own log records, as the entry of any request does, and nothing of an account once it is deleted (ACCOUNTS-038).
+`accounts` keeps each acceptance in `terms_acceptances`: a row holds the version and the time, and nothing of the request that made it. The entry that records an acceptance in the user's own log, and the event that tells their streams, hold of that request what the entry and the event of any request hold (ACCOUNTS-037). An acceptance counts for the version it names alone. The terms are one document, and the API keeps no text of them, and nothing of an account once it is deleted (ACCOUNTS-038).
 
 The owner decided the guarantees: the terms in core behind a setting, off by default; one version of one document; no IP address or user agent in the record; the acceptances deleted with the account; and the acceptance required at a registration, and asked for after a change, with nothing refused.
 

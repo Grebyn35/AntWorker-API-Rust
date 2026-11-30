@@ -75,7 +75,18 @@ pub async fn accept(api: &Api, user: &SignedIn, version: &str) -> Response {
 pub async fn acceptances(api: &Api) -> Vec<String> {
     api.database()
         .owner_reads(
-            "SELECT user_id::text || ' ' || version FROM terms_acceptances ORDER BY created_at, id",
+            "SELECT user_id::text || ' ' || terms_version FROM terms_acceptances \
+             ORDER BY created_at, id",
+        )
+        .await
+}
+
+/// Each event `terms.accepted`, as `<scope> <user> <payload>`, in the order of their positions.
+pub async fn events(api: &Api) -> Vec<String> {
+    api.database()
+        .owner_reads(
+            "SELECT scope || ' ' || user_id::text || ' ' || payload::text FROM events \
+             WHERE name = 'terms.accepted' ORDER BY position",
         )
         .await
 }
@@ -85,7 +96,7 @@ pub async fn acceptances(api: &Api) -> Vec<String> {
 pub async fn accepted(api: &Api, user_id: &str, version: &str, days: u32) {
     api.database()
         .owner_executes(&format!(
-            "INSERT INTO terms_acceptances (user_id, version, created_at) \
+            "INSERT INTO terms_acceptances (user_id, terms_version, created_at) \
              VALUES ('{user_id}', '{version}', now() - interval '{days} days')"
         ))
         .await;

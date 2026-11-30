@@ -34,20 +34,20 @@ pub(crate) async fn accepted_terms(
 }
 
 /// Stores the caller's acceptance of `version` of the terms, unless they accepted it already,
-/// with the entry that records it in their own log and the event that tells their own streams,
-/// and says whether it stored one (ACCOUNTS-037). `auth` calls it as a registration creates the
-/// account, in the registration's unit of work (AUTH-107).
+/// with the entry that records it in their own log and the event that tells their own streams
+/// (ACCOUNTS-037). `auth` calls it as a registration creates the account, in the registration's
+/// unit of work (AUTH-107).
 pub(crate) async fn accept_terms(
     uow: &mut UnitOfWork,
     principal: &Principal,
     version: &TermsVersion,
-) -> Result<bool, AccountsError> {
+) -> Result<(), AccountsError> {
     let user = principal.user_id();
     // An acceptance of the version that another unit of work inserted waits for it, and inserts
     // nothing once it commits; one that a deletion of the account left without the user's row
     // fails on its foreign key, which the pipeline answers 401 (PLATFORM-097).
     if !repo::terms::accept(uow, user, version).await? {
-        return Ok(false);
+        return Ok(());
     }
     let details = TermsAcceptance {
         version: version.clone(),
@@ -59,7 +59,7 @@ pub(crate) async fn accept_terms(
     };
     uow.publish_to_user(&published::TERMS_ACCEPTED, user, &payload)
         .await?;
-    Ok(true)
+    Ok(())
 }
 
 /// The deployment's `terms`, and the caller's acceptance of the version in force, in a unit of

@@ -5,10 +5,11 @@
 use serde_json::{Value, json};
 
 use crate::support::{
-    Api, email_change, mailbox,
+    Api, email_change, execute_on, mailbox,
     providers::{self, gives, grant, identity},
+    queries_wait_on_locks,
     second_factors::{self, add_app, code},
-    terms::{self, CHANGED, URL, VERSION, accept, acceptances, accepted},
+    terms::{self, CHANGED, URL, VERSION, accept, acceptances, accepted, events},
     upstream::Upstream,
     users::{self, PASSWORD, SignedIn},
     verification, with_fields, workspaces,
@@ -95,12 +96,7 @@ async fn auth_107_a_registration_that_names_the_version_in_force_stores_its_acco
     );
     // Its event, to her own streams.
     assert_eq!(
-        api.database()
-            .owner_reads(
-                "SELECT scope || ' ' || user_id::text || ' ' || payload::text FROM events \
-                 WHERE name = 'terms.accepted'",
-            )
-            .await,
+        events(&api).await,
         vec![format!("user {user} {{\"version\": \"{VERSION}\"}}")]
     );
     // The acceptance is the one that she reads, once her account has proved its address.
@@ -270,6 +266,78 @@ async fn auth_107_a_sign_in_through_a_provider_that_registers_names_the_version_
     let user = SignedIn::from(&registered).user_id;
     assert_eq!(acceptances(&api).await, vec![format!("{user} {VERSION}")]);
     assert_eq!(recorded(&api).await, ["user.registered", "terms.accepted"]);
+    assert_eq!(
+        events(&api).await,
+        vec![format!("user {user} {{\"version\": \"{VERSION}\"}}")]
+    );
+}
+
+#[tokio::test]
+async fn auth_107_while_the_deployment_names_no_terms_a_provider_s_sign_in_that_registers_names_none()
+ {
+    let (upstream, api) = providers::standing().await;
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    let before = written(&api).await;
+
+    let named = providers::sign_in(
+        &api,
+        &with_fields(grant(), json!({ "terms_version": VERSION })),
+    )
+    .await;
+    let written_by_the_refused = written(&api).await;
+    let none = providers::sign_in(&api, &grant()).await;
+
+    refused_for_the_terms(
+        &named,
+        "a sign-in that registers and names a version where none is in force",
+    );
+    assert_eq!(written_by_the_refused, before);
+    assert_eq!(none.status, 201, "{}", none.json());
+    assert_eq!(none.json()["terms_acceptance_due"], false);
+    assert!(acceptances(&api).await.is_empty());
+    assert_eq!(recorded(&api).await, ["user.registered"]);
+}
+
+#[tokio::test]
+async fn auth_107_a_sign_in_that_waited_for_the_removal_of_its_identity_names_the_terms_in_force() {
+    let upstream = Upstream::start().await;
+    let api = with_a_provider(&upstream, VERSION).await;
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    let registered = providers::sign_in(
+        &api,
+        &with_fields(grant(), json!({ "terms_version": VERSION })),
+    )
+    .await;
+    let ada = SignedIn::from(&registered);
+    let db = api.database();
+    // A removal of her provider identity, which holds her turn.
+    let mut removal = db
+        .holding(&format!(
+            "SELECT 1 FROM users WHERE id = '{}' FOR NO KEY UPDATE",
+            ada.user_id
+        ))
+        .await;
+
+    // A sign-in that names no version, as one to an account that exists may.
+    let signing_in = {
+        let api = api.clone();
+        tokio::spawn(async move { providers::sign_in(&api, &grant()).await })
+    };
+    queries_wait_on_locks(db, 1).await;
+    execute_on(
+        &mut removal,
+        &format!(
+            "DELETE FROM provider_identities WHERE user_id = '{}'",
+            ada.user_id
+        ),
+    )
+    .await;
+    execute_on(&mut removal, "COMMIT").await;
+    let response = signing_in.await.unwrap();
+
+    // The subject is no account's by then, so the sign-in names the terms, or is refused, before
+    // the address that her account holds is read (AUTH-076).
+    refused_for_the_terms(&response, "a sign-in whose identity a removal took");
 }
 
 #[tokio::test]
@@ -365,8 +433,11 @@ async fn auth_108_every_answer_that_holds_a_session_says_whether_an_acceptance_i
     let ada = SignedIn::from(&registered);
     users::verified(&api, &ada.user_id).await;
     let current_then = users::current(&api, &ada.access).await;
-    // A deploy names another version, which her account hasn't accepted.
+    let grace = terms::register(&api, "grace@example.com").await;
+    // A deploy names another version, which her account hasn't accepted, and Grace's has: an
+    // acceptance of another account's is none of hers.
     let api = terms::changed(&api).await;
+    assert_eq!(accept(&api, &grace, CHANGED).await.status, 200);
     let signed_in = users::sign_in(&api, "ada@example.com", PASSWORD).await;
     let refreshed = users::refresh(&api, &ada.refresh).await;
     let ada = SignedIn::from(&signed_in);
@@ -394,6 +465,43 @@ async fn auth_108_every_answer_that_holds_a_session_says_whether_an_acceptance_i
             "a sign-in once the terms are accepted",
         ),
         (&registered_off, false, "a registration without terms"),
+    ] {
+        assert!(response.status.is_success(), "{what}: {}", response.json());
+        assert_eq!(response.json()["terms_acceptance_due"], due, "{what}");
+    }
+}
+
+#[tokio::test]
+async fn auth_108_while_the_deployment_names_no_terms_no_answer_says_that_an_acceptance_is_due() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+
+    let signed_in = users::sign_in(&api, "ada@example.com", PASSWORD).await;
+    let refreshed = users::refresh(&api, &ada.refresh).await;
+    let ada = SignedIn::from(&signed_in);
+    let current = users::current(&api, &ada.access).await;
+    let reauthenticated = users::reauthenticate(&api, &ada, PASSWORD).await;
+    // A deploy names the terms, which her account, registered without any, hasn't accepted.
+    let api = api.instance(terms::named()).await;
+    let ada = SignedIn::from(&reauthenticated);
+    let current_then = users::current(&api, &ada.access).await;
+    let signed_in_then = users::sign_in(&api, "ada@example.com", PASSWORD).await;
+
+    for (response, due, what) in [
+        (&signed_in, false, "a sign-in"),
+        (&refreshed, false, "a refresh"),
+        (&current, false, "the current session"),
+        (&reauthenticated, false, "a re-authentication"),
+        (
+            &current_then,
+            true,
+            "the current session once a deploy names the terms",
+        ),
+        (
+            &signed_in_then,
+            true,
+            "a sign-in once a deploy names the terms",
+        ),
     ] {
         assert!(response.status.is_success(), "{what}: {}", response.json());
         assert_eq!(response.json()["terms_acceptance_due"], due, "{what}");

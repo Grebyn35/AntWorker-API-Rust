@@ -274,7 +274,7 @@ pub(crate) struct UserTerms {
 /// A version of the terms that the user accepted, as their export holds it (ACCOUNTS-038).
 #[derive(Clone, Debug, Serialize)]
 pub(super) struct ExportedAcceptance {
-    pub(super) version: TermsVersion,
+    pub(super) terms_version: TermsVersion,
     pub(super) created_at: Timestamp,
 }
 

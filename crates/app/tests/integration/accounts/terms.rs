@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::exports::{built, document, download};
 use crate::support::{
     Api, Options, api, audit, execute_on, query_waits_on_a_lock,
-    terms::{self, CHANGED, URL, VERSION, accept, acceptances, accepted},
+    terms::{self, CHANGED, URL, VERSION, accept, acceptances, accepted, events},
     users,
 };
 
@@ -15,16 +15,6 @@ use crate::support::{
 fn is_moment(at: &Value) -> bool {
     at.as_str()
         .is_some_and(|at| at.ends_with('Z') && at.len() == 27)
-}
-
-/// Each event `terms.accepted`, as `<scope> <user> <payload>`, in the order of their positions.
-async fn events(api: &Api) -> Vec<String> {
-    api.database()
-        .owner_reads(
-            "SELECT scope || ' ' || user_id::text || ' ' || payload::text FROM events \
-             WHERE name = 'terms.accepted' ORDER BY position",
-        )
-        .await
 }
 
 #[tokio::test]
@@ -168,6 +158,47 @@ async fn accounts_037_accepting_stores_the_acceptance_records_it_and_tells_the_c
 }
 
 #[tokio::test]
+async fn accounts_037_an_acceptance_is_the_caller_s_own_whatever_another_user_accepted() {
+    let api = terms::naming().await;
+    let ada = terms::register(&api, "ada@example.com").await;
+    let grace = terms::register(&api, "grace@example.com").await;
+    let api = terms::changed(&api).await;
+    // Grace accepted the version in force, which is no acceptance of Ada's.
+    assert_eq!(accept(&api, &grace, CHANGED).await.status, 200);
+    let hers = terms::read(&api, &grace).await.json();
+
+    let accepted = accept(&api, &ada, CHANGED).await;
+
+    assert_eq!(accepted.status, 200, "{}", accepted.json());
+    assert!(is_moment(&accepted.json()["accepted_at"]));
+    let (ada_id, grace_id) = (&ada.user_id, &grace.user_id);
+    assert_eq!(
+        acceptances(&api).await[2..],
+        [
+            format!("{grace_id} {CHANGED}"),
+            format!("{ada_id} {CHANGED}")
+        ]
+    );
+    // Her acceptance records its own entry, in her own log, and publishes its own event.
+    assert_eq!(
+        audit::entries(api.database(), "terms.accepted").await[2..],
+        [
+            format!("{grace_id} {grace_id} user {grace_id}"),
+            format!("{ada_id} {ada_id} user {ada_id}")
+        ]
+    );
+    assert_eq!(
+        events(&api).await[2..],
+        [
+            format!("user {grace_id} {{\"version\": \"{CHANGED}\"}}"),
+            format!("user {ada_id} {{\"version\": \"{CHANGED}\"}}")
+        ]
+    );
+    // Grace's stays as it was.
+    assert_eq!(terms::read(&api, &grace).await.json(), hers);
+}
+
+#[tokio::test]
 async fn accounts_037_accepting_a_version_again_changes_nothing_and_reads_the_first_acceptance() {
     let api = terms::naming().await;
     let ada = terms::register(&api, "ada@example.com").await;
@@ -279,7 +310,7 @@ async fn accounts_037_of_two_acceptances_of_one_version_the_second_waits_for_the
     // The first, whose insert hasn't committed.
     let mut first = db
         .holding(&format!(
-            "INSERT INTO terms_acceptances (user_id, version) VALUES ('{}', '{CHANGED}')",
+            "INSERT INTO terms_acceptances (user_id, terms_version) VALUES ('{}', '{CHANGED}')",
             ada.user_id
         ))
         .await;
@@ -317,7 +348,10 @@ async fn accounts_038_the_export_holds_the_user_s_acceptances_and_the_deletion_d
     let deleted = users::delete(&api, &ada).await;
 
     let exported = document(&archive, "accounts/terms_acceptances.json");
-    let versions: Vec<&Value> = exported.iter().map(|record| &record["version"]).collect();
+    let versions: Vec<&Value> = exported
+        .iter()
+        .map(|record| &record["terms_version"])
+        .collect();
     assert_eq!(
         versions,
         [&json!("2026-01-01"), &json!(VERSION)],
@@ -326,7 +360,7 @@ async fn accounts_038_the_export_holds_the_user_s_acceptances_and_the_deletion_d
     for record in &exported {
         let mut fields: Vec<&String> = record.as_object().unwrap().keys().collect();
         fields.sort();
-        assert_eq!(fields, ["created_at", "version"]);
+        assert_eq!(fields, ["created_at", "terms_version"]);
         assert!(is_moment(&record["created_at"]), "{record}");
     }
     assert_eq!(deleted.status, 204, "{}", deleted.json());
@@ -383,7 +417,7 @@ async fn accounts_038_a_deletion_waits_for_an_acceptance_and_deletes_it_with_the
     // An acceptance whose insert holds the user's row `FOR KEY SHARE`, and hasn't committed.
     let mut acceptance = db
         .holding(&format!(
-            "INSERT INTO terms_acceptances (user_id, version) VALUES ('{}', '{CHANGED}')",
+            "INSERT INTO terms_acceptances (user_id, terms_version) VALUES ('{}', '{CHANGED}')",
             ada.user_id
         ))
         .await;

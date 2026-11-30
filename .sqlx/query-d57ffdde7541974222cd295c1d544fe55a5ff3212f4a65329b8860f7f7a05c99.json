@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO terms_acceptances (user_id, version) VALUES ($1, $2)\n        ON CONFLICT ON CONSTRAINT terms_acceptances_user_id_version_key DO NOTHING\n        RETURNING id",
+  "query": "INSERT INTO terms_acceptances (user_id, terms_version) VALUES ($1, $2)\n        ON CONFLICT ON CONSTRAINT terms_acceptances_user_id_terms_version_key DO NOTHING\n        RETURNING id",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "d0bc1175cb31e3b1c32dd0e358f86b88800129687daf80ddcf2e8fab197fcb5c"
+  "hash": "d57ffdde7541974222cd295c1d544fe55a5ff3212f4a65329b8860f7f7a05c99"
 }

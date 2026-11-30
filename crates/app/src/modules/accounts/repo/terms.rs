@@ -10,14 +10,14 @@ use platform::{
 use crate::modules::accounts::model::{ExportedAcceptance, TermsVersion};
 
 /// When the user `user` accepted `version`, or `None` while they haven't, through the unique
-/// index of `(user_id, version)`, filtered by the user's own ID (DATA-16).
+/// index of `(user_id, terms_version)`, filtered by the user's own ID (DATA-16).
 pub(in crate::modules::accounts) async fn accepted_at(
     uow: &mut UnitOfWork,
     user: UserId,
     version: &TermsVersion,
 ) -> Result<Option<Timestamp>, Internal> {
     let accepted = sqlx::query_scalar!(
-        "SELECT created_at FROM terms_acceptances WHERE user_id = $1 AND version = $2",
+        "SELECT created_at FROM terms_acceptances WHERE user_id = $1 AND terms_version = $2",
         user.uuid(),
         version.as_str(),
     )
@@ -26,7 +26,7 @@ pub(in crate::modules::accounts) async fn accepted_at(
     Ok(accepted.map(Timestamp::from_database))
 }
 
-/// Inserts the user `user`'s acceptance of `version`, unless the unique `(user_id, version)`
+/// Inserts the user `user`'s acceptance of `version`, unless the unique `(user_id, terms_version)`
 /// holds one, which waits for a unit of work that inserted it and hasn't ended: whether this one
 /// inserted it (the accounts spec's "Terms of service").
 pub(in crate::modules::accounts) async fn accept(
@@ -35,8 +35,8 @@ pub(in crate::modules::accounts) async fn accept(
     version: &TermsVersion,
 ) -> Result<bool, Internal> {
     let inserted = sqlx::query_scalar!(
-        "INSERT INTO terms_acceptances (user_id, version) VALUES ($1, $2)
-        ON CONFLICT ON CONSTRAINT terms_acceptances_user_id_version_key DO NOTHING
+        "INSERT INTO terms_acceptances (user_id, terms_version) VALUES ($1, $2)
+        ON CONFLICT ON CONSTRAINT terms_acceptances_user_id_terms_version_key DO NOTHING
         RETURNING id",
         user.uuid(),
         version.as_str(),
@@ -53,7 +53,7 @@ pub(in crate::modules::accounts) async fn exported(
     user: UserId,
 ) -> Result<Vec<ExportedAcceptance>, Internal> {
     let rows = sqlx::query!(
-        "SELECT version, created_at FROM terms_acceptances WHERE user_id = $1
+        "SELECT terms_version, created_at FROM terms_acceptances WHERE user_id = $1
         ORDER BY created_at, id",
         user.uuid(),
     )
@@ -62,7 +62,7 @@ pub(in crate::modules::accounts) async fn exported(
     Ok(rows
         .into_iter()
         .map(|row| ExportedAcceptance {
-            version: TermsVersion::from_stored(row.version),
+            terms_version: TermsVersion::from_stored(row.terms_version),
             created_at: Timestamp::from_database(row.created_at),
         })
         .collect())

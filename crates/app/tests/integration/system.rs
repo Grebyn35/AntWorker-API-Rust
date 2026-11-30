@@ -585,7 +585,7 @@ async fn system_012_while_the_deployment_names_its_terms_seed_registers_each_acc
         database
             .owner_reads(
                 "SELECT (SELECT count(DISTINCT user_id) FROM terms_acceptances \
-                 WHERE version = '2027-01-15')::text || ' ' \
+                 WHERE terms_version = '2027-01-15')::text || ' ' \
                  || (SELECT count(*) FROM audit_entries WHERE action = 'terms.accepted')"
             )
             .await,
