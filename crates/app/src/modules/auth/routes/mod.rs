@@ -234,6 +234,9 @@ fn device(errors: &mut FieldErrors, id: Option<&str>, name: Option<&str>) -> Opt
 
 /// The version of the terms of service that a registration names as `version`, which may be
 /// absent, or `None` when it isn't one, which `errors` then holds (AUTH-107).
+// part: workspace_setup
+/// A reset's confirmation reads its own through it too (AUTH-109).
+// end part: workspace_setup
 fn terms(errors: &mut FieldErrors, version: Option<&str>) -> Option<Option<TermsVersion>> {
     match version {
         None => Some(None),

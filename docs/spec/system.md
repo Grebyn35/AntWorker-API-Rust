@@ -46,7 +46,7 @@ ID 011 is retired.
 
   So one client serves every fork, whatever parts it keeps, rather than a field that names the workspace shape, which couldn't state a fork that leaves out a part that no shape needs, or adds a part of its own. A part that changes nothing a client offers has no member. The members tell what anyone could learn from the routes anyway, since a route that a fork left out answers 404 where one it kept asks for a credential.
   Users creating workspaces are the member `workspace_creation`: a client offers a user to create a workspace only where it is present, and otherwise tells a user who belongs to none that someone else gives them theirs. <!-- part: workspace_creation -->
-  The setup subcommand is a part without a member, since only an operator runs it. <!-- part: workspace_setup -->
+  The setup subcommand is a part without a member, since only an operator runs it: where a reset sets the first password of an account that it created, a client learns from the reset's refusal that the terms of service are to be named (AUTH-109), and needs nothing beforehand. <!-- part: workspace_setup -->
   The `invitations` module is the member `invitations`: a client offers a workspace's members to invite others only where it is present. <!-- part: invitations -->
   The `files` module is the member `files`: a client offers its user to upload files, an avatar and a workspace's picture only where it is present. <!-- part: files -->
   The `superadmins` module is the member `superadmins`: a client offers a superadmin's pages only where it is present, and only to a caller who reads that they are a superadmin (SUPERADMINS-006). <!-- part: superadmins -->

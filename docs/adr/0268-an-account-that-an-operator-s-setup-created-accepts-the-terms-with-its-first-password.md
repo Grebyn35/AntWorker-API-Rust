@@ -17,7 +17,7 @@ The alternatives were:
 
 A confirmation of a reset for an account that has no identity names the version of the terms of service that its user was shown, as a registration does: while the deployment names its terms, one that names the version in force stores the account's acceptance in the reset's unit of work, and one that names another, or none, is refused once its reset code has matched, and its unit of work rolls back (AUTH-109). A reset of an account that has an identity compares no version and accepts nothing.
 
-The owner decided the guarantee: every account accepts the terms in force before it has a way in, whether a registration or an operator's setup created it.
+The owner decided the guarantee: while the deployment names its terms, every account accepts the version in force before it has a way in, whether a registration or an operator's setup created it.
 
 ## Consequences
 

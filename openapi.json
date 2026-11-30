@@ -497,7 +497,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/TermsOfService",
-                "description": "The deployment's terms of service, which a registration accepts by naming their version,\nor null while the deployment names none (ACCOUNTS-035, AUTH-107)."
+                "description": "The deployment's terms of service, which a registration accepts by naming their version,\nor null while the deployment names none (ACCOUNTS-035, AUTH-107).\nA reset that sets an account's first password accepts them by naming their version too\n(AUTH-109)."
               },
               {
                 "type": "null"
@@ -5098,7 +5098,7 @@
             "type": "boolean"
           },
           "terms_acceptance_due": {
-            "description": "Whether its account has yet to accept the terms of service in force: true while the\ndeployment names its terms and the account hasn't accepted that version. The API refuses\nno request for it (AUTH-108).",
+            "description": "Whether its account has yet to accept the terms of service in force: true while the\ndeployment names its terms and the account hasn't accepted that version. The API refuses\nno request that a session authenticates for it (AUTH-108).",
             "type": "boolean"
           },
           "user_id": {
@@ -5502,7 +5502,7 @@
             "type": "boolean"
           },
           "terms_acceptance_due": {
-            "description": "Whether its account has yet to accept the terms of service in force: true while the\ndeployment names its terms and the account hasn't accepted that version. The API refuses\nno request for it (AUTH-108).",
+            "description": "Whether its account has yet to accept the terms of service in force: true while the\ndeployment names its terms and the account hasn't accepted that version. The API refuses\nno request that a session authenticates for it (AUTH-108).",
             "type": "boolean"
           },
           "user_id": {

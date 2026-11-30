@@ -1,6 +1,9 @@
 //! A user's acceptances of the deployment's terms of service: what `auth` stores as a
 //! registration creates an account, and reads for each answer that holds a session but a
 //! registration's, and reading and accepting the terms (the accounts spec's "Terms of service").
+// part: workspace_setup
+//! `auth` stores one too as a reset sets an account's first password (AUTH-109).
+// end part: workspace_setup
 
 use platform::{
     authn::{AuditScope, Principal},

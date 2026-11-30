@@ -191,7 +191,7 @@ How each part creates a workspace is in the [workspaces spec](spec/workspaces.md
 In every shape, the same authorization and the same tenancy checks guard the data (DATA-16, TEST-08).
 
 <!-- part: workspace_setup -->
-Only an operator runs the setup subcommand, so keeping it changes nothing for the template's users.
+Only an operator runs the setup subcommand, which adds no route of its own.
 In the one organization shape, a user usually works in one workspace, and a client offers a choice only to a user who belongs to several, such as the owner of two subsidiaries. <!-- part: invitations -->
 <!-- end part: workspace_setup -->
 

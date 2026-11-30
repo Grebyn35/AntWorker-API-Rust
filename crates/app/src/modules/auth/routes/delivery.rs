@@ -61,7 +61,7 @@ pub(crate) struct SessionResponse {
     second_factor_setup_required: bool,
     /// Whether its account has yet to accept the terms of service in force: true while the
     /// deployment names its terms and the account hasn't accepted that version. The API refuses
-    /// no request for it (AUTH-108).
+    /// no request that a session authenticates for it (AUTH-108).
     terms_acceptance_due: bool,
     /// The access token, unless the tokens went in cookies.
     #[serde(skip_serializing_if = "Option::is_none")]
