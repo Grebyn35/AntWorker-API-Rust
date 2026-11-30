@@ -30,4 +30,4 @@ The owner decided the guarantee: every account that gets its first way in while 
 
 ## Status
 
-Proposed.
+Accepted.
