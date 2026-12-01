@@ -4,7 +4,7 @@
 //! event name the user (the accounts spec's "Deleting an account", CLIENT_TELEMETRY-003).
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     personal_data::{Column, ErasureError, ExportArchive, PersonalData},
@@ -38,10 +38,10 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
         Box::pin(async move {
-            repo::delete(uow, principal.user_id()).await?;
+            repo::delete(uow, erasure.user_id()).await?;
             Ok(())
         })
     }

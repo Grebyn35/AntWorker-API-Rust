@@ -4,11 +4,12 @@
 # Grafana through import-grafana.sh (ADR-0042), takes and restores the bundled database's backups
 # (OPS-15), shows the deployment's state and its services' logs, checks what a deploy needs, and
 # writes a new key in place of one that a deploy generated (OPS-19), removes a lost second factor
-# from an account (AUTH-072), and ends an account's sessions, or every account's (AUTH-094).
-# `just deploy`, `just backup`, `just restore`, `just status`, `just logs`, `just server-check`,
-# `just replace-key`, `just remove-second-factor` and `just end-sessions` run it over SSH from a
-# developer's machine; docs/operations/deploy.md describes the deployment. Each task's code is a
-# file of tasks/, which this script sources.
+# from an account (AUTH-072), ends an account's sessions, or every account's (AUTH-094), and
+# deletes an account (ACCOUNTS-039). `just deploy`, `just backup`, `just restore`, `just status`,
+# `just logs`, `just server-check`, `just replace-key`, `just remove-second-factor`,
+# `just end-sessions` and `just delete-account` run it over SSH from a developer's machine;
+# docs/operations/deploy.md describes the deployment. Each task's code is a file of tasks/, which
+# this script sources.
 # It also sets up a workspace (WORKSPACES-023), which `just setup-workspace` runs. # part: workspace_setup
 # It also makes an account a superadmin, ends one, or lists them (SUPERADMINS-001), which `just superadmin` runs. # part: superadmins
 # It also writes back the files' bytes that were deleted or replaced in their bucket since a moment (FILES-028), which `just restore-files` runs. # part: files
@@ -71,6 +72,12 @@
 #       Ends every session of the account that holds <email>, or, with --all, of every account,
 #       through the API's subcommand of the same name, with the image of the color that serves.
 #       Fails, changing nothing, when no account holds the address, or no session is there to end.
+#   deploy.sh delete-account <email> [--confirm]
+#       Shows what deleting the account that holds <email> would delete, changing nothing, or,
+#       with --confirm, deletes it, through the API's subcommand of the same name, with the image
+#       of the color that serves. Fails, changing nothing, when no account holds the address, when
+#       its user owns a workspace that has another member, or, with --confirm, when a request of
+#       the user's held what the deletion deletes.
 # part: files
 #   deploy.sh restore-files <moment>
 #       Writes again each object of the files bucket whose version at <moment> isn't its current
@@ -142,7 +149,7 @@ allowed() {
 }
 
 # The tasks, for the usage that an unknown one gets.
-tasks="deploy|apply|backup|restore|restore-inputs|status|logs|replace-key|remove-second-factor|end-sessions|check|check-images"
+tasks="deploy|apply|backup|restore|restore-inputs|status|logs|replace-key|remove-second-factor|end-sessions|delete-account|check|check-images"
 # part: files
 tasks="$tasks|restore-files"
 # end part: files
@@ -196,6 +203,14 @@ case $command in
     end-sessions)
         if [ "$#" -ne 2 ]; then fail "usage: deploy.sh end-sessions <email>, or deploy.sh end-sessions --all"; fi
         end_sessions "$2"
+        ;;
+    delete-account)
+        case "$#:${3:-}" in
+            2: | 3:--confirm) ;;
+            *) fail "usage: deploy.sh delete-account <email> [--confirm]" ;;
+        esac
+        shift
+        delete_account "$@"
         ;;
     # part: files
     restore-files)

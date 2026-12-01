@@ -323,10 +323,8 @@ const OPERATOR_CONNECTIONS: u32 = 1;
 /// Runs `operation`, the subcommand named `area`, which an operator runs against the accounts:
 /// connects to the database, builds the deployment's emails as `config` describes them, runs it,
 /// and logs what it answers it did, or, as a failure that ends the subcommand, why it changed
-/// nothing; neither holds personal data, which the logs never hold (OPS-03, OBS-04).
-// part: superadmins
-/// What it shows the operator, it prints first.
-// end part: superadmins
+/// nothing; neither holds personal data, which the logs never hold (OPS-03, OBS-04). What it
+/// shows the operator, it prints first.
 async fn operate(area: String, config: OperatorConfig, operation: app::Operation) -> ExitCode {
     let database =
         match Database::connect(&config.database_url, OPERATOR_CONNECTIONS, &app::MIGRATIONS).await
@@ -340,11 +338,9 @@ async fn operate(area: String, config: OperatorConfig, operation: app::Operation
         Err(error) => return failed("mail", &error),
     };
     let done = operation.run(&database, &mail).await;
-    // part: superadmins
     if let Ok(done) = &done {
         show(&done.shown);
     }
-    // end part: superadmins
     ended(&area, done.map(|done| done.outcome))
 }
 
@@ -360,10 +356,9 @@ fn ended(area: &str, done: Result<String, impl Error + 'static>) -> ExitCode {
     }
 }
 
-// part: superadmins
-/// Prints what a subcommand shows the operator who ran it, a line each, such as the deployment's
-/// superadmins with their addresses: on the standard output, outside the logging setup, so no
-/// log holds a line's personal data (SUPERADMINS-008, OBS-04).
+/// Prints what a subcommand shows the operator who ran it, a line each, such as the name of the
+/// account that `delete-account` would delete: on the standard output, outside the logging setup,
+/// so no log holds a line's personal data (ACCOUNTS-040, OBS-04).
 #[expect(
     clippy::print_stdout,
     reason = "the lines are the subcommand's answer to the operator who ran it (CODE-03)"
@@ -373,7 +368,6 @@ fn show(lines: &[String]) {
         println!("{line}");
     }
 }
-// end part: superadmins
 
 /// Prints how to sign in to what `seed` created (SYSTEM-003).
 #[expect(

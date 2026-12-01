@@ -8,7 +8,7 @@
 //! "Deleting an account").
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     personal_data::{Column, ErasureError, ExportArchive, PersonalData, next_after},
@@ -96,8 +96,8 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
-        Box::pin(async move { Ok(service::erase(uow, principal.user_id()).await?) })
+        Box::pin(async move { Ok(service::erase(uow, erasure.user_id()).await?) })
     }
 }

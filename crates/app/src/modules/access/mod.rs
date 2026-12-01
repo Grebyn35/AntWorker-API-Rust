@@ -8,7 +8,7 @@ mod repo;
 mod service;
 
 pub(crate) use error::AccessError;
-pub(crate) use model::{MemberFilter, Membership, Role};
+pub(crate) use model::{Erasable, MemberFilter, Membership, Role};
 // part: invitations
 pub(crate) use permissions::{
     InvitationsCancel, InvitationsCreate, InvitationsRead, InvitationsUpdate,

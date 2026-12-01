@@ -104,6 +104,19 @@ remove-second-factor host email:
 end-sessions host whose:
     {{ xtask }} end-sessions {{ host }} {{ quote(whose) }}
 
+# Shows what deleting the account that holds `email` on the reference deployment on `host` would
+# delete, changing nothing, or, with `--confirm` as `confirm`, deletes it, as its user's own
+# deletion deletes it, with each workspace whose only member is its user, once you have checked,
+# your own way, that the person who asks owns the address (ACCOUNTS-039, ADR-0271). It runs the
+# API's subcommand `delete-account` with the image of the color that serves, and exits 1,
+# changing nothing, when no account holds the address, when its user owns a workspace that has
+# another member, or, with `--confirm`, when a request of the user's held what the deletion
+# deletes. docs/operations/deploy.md says when to run it.
+[doc("Shows what deleting an account on a server deletes, or deletes it")]
+[group('server')]
+delete-account host email confirm="":
+    {{ xtask }} delete-account {{ host }} {{ quote(email) }} {{ if confirm != "" { quote(confirm) } else { "" } }}
+
 # part: files
 # Writes again each object of the files bucket of the reference deployment on `host` whose
 # version at `moment` isn't its current one, as one deleted or replaced since, such as by someone

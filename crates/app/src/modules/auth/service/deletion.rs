@@ -2,7 +2,7 @@
 //! erasure of what `auth` keeps of them (AUTH-023, the auth spec's "Deleting an account").
 
 use platform::{
-    authn::Principal,
+    authn::{Erasure, Principal},
     db::UnitOfWork,
     errors::Internal,
     events::{self, AccessChange},
@@ -70,7 +70,11 @@ impl Auth {
     /// their row, and commits, or answers why it doesn't (AUTH-023). An account that another
     /// deletion took while `uow` waited for the row is deleted already (ACCOUNTS-019).
     async fn delete_in(&self, mut uow: UnitOfWork, principal: &Principal) -> Result<(), AuthError> {
-        match self.deletion.delete(&mut uow, principal).await? {
+        match self
+            .deletion
+            .delete(&mut uow, &Erasure::own(principal))
+            .await?
+        {
             DeletionOutcome::Deleted => Ok(uow.commit().await?),
             DeletionOutcome::OwnsSharedWorkspace => Err(AuthError::OwnsSharedWorkspace),
             DeletionOutcome::AccountChanged => Err(AuthError::AccountChanged),

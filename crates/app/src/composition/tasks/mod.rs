@@ -1,16 +1,29 @@
 //! The subcommands that an operator runs (ARCH-14): [`Operation`], such as
 //! `remove-second-factor`, each with what it takes and what it does, as a [`Done`], which
 //! `main.rs` takes into its own.
+// part: removal
+//! An optional part's subcommand is in a file of its own.
+// end part: removal
 
-use platform::{db::Database, errors::Internal, mail::Mail};
-
-use crate::modules::auth;
-// part: superadmins
-use crate::modules::superadmins;
-// end part: superadmins
 // part: workspace_setup
-use crate::modules::workspaces;
+mod setup;
 // end part: workspace_setup
+// part: superadmins
+mod superadmin;
+// end part: superadmins
+
+use platform::{db::Database, errors::Internal, mail::Mail, types::EmailAddress};
+
+use crate::modules::{accounts, auth};
+
+// part: workspace_setup
+pub use self::setup::SetupRefused;
+use self::setup::setup_workspace;
+// end part: workspace_setup
+// part: superadmins
+use self::superadmin::superadmin;
+pub use self::superadmin::{SuperadminCommand, SuperadminRefused};
+// end part: superadmins
 
 /// A subcommand that an operator runs against the accounts, on a deployment's server, with what
 /// the operator gives it (ARCH-14). Each is one variant here, with its arm in [`Operation::run`],
@@ -35,6 +48,19 @@ pub enum Operation {
         /// Ends the sessions of every account.
         #[arg(long)]
         all: bool,
+    },
+    /// Deletes the account that holds an address, as the account's own deletion deletes it, with
+    /// each workspace whose only member is its user, once the operator has checked that the
+    /// person who asks owns the address. Without `--confirm`, it changes nothing, and shows what
+    /// the deletion would delete. Exits 1, changing nothing, when no account holds the address,
+    /// when its user owns a workspace that has another member, or, with `--confirm`, when a
+    /// request of the user's held what the deletion deletes.
+    DeleteAccount {
+        /// The account's email address.
+        email: String,
+        /// Deletes the account, where the subcommand otherwise shows what it would delete.
+        #[arg(long)]
+        confirm: bool,
     },
     // part: workspace_setup
     /// Creates a workspace, owned by the account that holds an address, and, with email on,
@@ -65,49 +91,22 @@ pub enum Operation {
     // end part: superadmins
 }
 
-// part: superadmins
-/// What the subcommand `superadmin` does.
-#[derive(clap::Subcommand)]
-pub enum SuperadminCommand {
-    /// Makes the account that holds an address a superadmin. Exits 1, changing nothing, when no
-    /// account holds the address, when, with email on, the account hasn't proved it, or when
-    /// the account is one already.
-    Add {
-        /// The account's email address.
-        email: String,
-    },
-    /// Ends the being a superadmin of the account that holds an address. Exits 1, changing
-    /// nothing, when no account holds the address, or the account is none.
-    Remove {
-        /// The account's email address.
-        email: String,
-    },
-    /// Shows the deployment's superadmins, each with the address of their account, the one made
-    /// first first.
-    List,
-}
-// end part: superadmins
-
 /// What a subcommand that an operator runs did.
 pub struct Done {
     /// What it did, for the subcommand's log, without personal data (OPS-03, OBS-04).
     pub outcome: String,
-    // part: superadmins
     /// What it shows the operator who ran it, a line each, which the binary prints to its
-    /// standard output, outside the logs, since a line may hold personal data, as the list of
-    /// the deployment's superadmins holds their addresses (SUPERADMINS-008).
+    /// standard output, outside the logs, since a line may hold personal data, as what
+    /// `delete-account` would delete holds the account's name (ACCOUNTS-040).
     pub shown: Vec<String>,
-    // end part: superadmins
 }
 
 impl Done {
-    /// A subcommand that did `outcome`.
+    /// A subcommand that did `outcome`, and shows nothing.
     fn of(outcome: impl Into<String>) -> Self {
         Self {
             outcome: outcome.into(),
-            // part: superadmins
             shown: Vec::new(),
-            // end part: superadmins
         }
     }
 }
@@ -122,6 +121,9 @@ pub enum Refused {
     /// Why `end-sessions` changed nothing.
     #[error(transparent)]
     EndSessions(#[from] EndingRefused),
+    /// Why `delete-account` changed nothing.
+    #[error(transparent)]
+    DeleteAccount(#[from] DeletionRefused),
     // part: workspace_setup
     /// Why `setup-workspace` changed nothing.
     #[error(transparent)]
@@ -146,6 +148,10 @@ impl Operation {
             Self::EndSessions { email, .. } => {
                 let done = end_sessions(database, email.as_deref()).await?;
                 Ok(Done::of(done))
+            }
+            Self::DeleteAccount { email, confirm } => {
+                let deletion = accounts::Deletion::new(super::contracts(mail));
+                Ok(delete_account(database, mail, &deletion, &email, confirm).await?)
             }
             // part: superadmins
             Self::Superadmin { command } => superadmin(database, mail, command)
@@ -258,199 +264,95 @@ async fn end_sessions(database: &Database, email: Option<&str>) -> Result<String
     }
 }
 
-// part: workspace_setup
-/// Why the subcommand `setup-workspace` changed nothing, which its message says without the
-/// workspace's name or the address, since the logs hold no personal data (WORKSPACES-028,
-/// OBS-04).
+/// Why the subcommand `delete-account` changed nothing, which its message says without the
+/// address, since the logs hold no personal data (ACCOUNTS-041, OBS-04).
 #[derive(Debug, thiserror::Error)]
-pub enum SetupRefused {
-    /// What the operator gave as the workspace's name is none.
-    #[error("the name given isn't a workspace's name, of 1 to 255 characters: nothing changed")]
-    NotAName,
-    /// What the operator gave as the owner's address isn't an email address.
-    #[error("the address given isn't an email address: nothing changed")]
-    NotAnAddress,
-    /// What the operator gave as the owner's name is none.
-    #[error("the owner's name given isn't a name, of 1 to 100 characters: nothing changed")]
-    NotAnOwnerName,
-    /// An earlier run was given the name.
-    #[error("an earlier run was given the name, and set its workspace up: nothing changed")]
-    NameUsed,
-    /// The account that holds the address has an identity, and hasn't proved the address.
-    #[error(
-        "the account that holds the address hasn't proved it, so it may not be its owner's: \
-         nothing changed; run it again once the account has proved the address"
-    )]
-    AddressUnproved,
-    /// No account holds the address, and the run was given no name for the one it would create.
-    #[error(
-        "no account holds the address, and the account to create needs its owner's name, which \
-         wasn't given: nothing changed"
-    )]
-    OwnerNameMissing,
-    /// An account took the address while the run created its own.
-    #[error("an account took the address while the subcommand ran: nothing changed; run it again")]
-    AddressTaken,
-    /// Email is off, and no account holds the address.
-    #[error(
-        "no account holds the address, and with email off the subcommand creates none, since \
-         its owner could set no password: nothing changed; run it again once the owner has \
-         registered"
-    )]
-    NoAccount,
-    /// Email is off, and the account that holds the address has no identity.
-    #[error(
-        "the account that holds the address has no password and no sign-in provider, and with \
-         email off its owner can set no password: nothing changed"
-    )]
-    NoIdentity,
-    /// The setup couldn't run.
-    #[error(transparent)]
-    Internal(#[from] Internal),
-}
-
-impl From<workspaces::SetupRefusal> for SetupRefused {
-    fn from(refusal: workspaces::SetupRefusal) -> Self {
-        match refusal {
-            workspaces::SetupRefusal::NotAName => Self::NotAName,
-            workspaces::SetupRefusal::NotAnAddress => Self::NotAnAddress,
-            workspaces::SetupRefusal::NotAnOwnerName => Self::NotAnOwnerName,
-            workspaces::SetupRefusal::NameUsed => Self::NameUsed,
-            workspaces::SetupRefusal::AddressUnproved => Self::AddressUnproved,
-            workspaces::SetupRefusal::OwnerNameMissing => Self::OwnerNameMissing,
-            workspaces::SetupRefusal::AddressTaken => Self::AddressTaken,
-            workspaces::SetupRefusal::NoAccount => Self::NoAccount,
-            workspaces::SetupRefusal::NoIdentity => Self::NoIdentity,
-        }
-    }
-}
-
-/// Creates the workspace named `name` on `database`, owned by the account that holds `email`,
-/// which it creates, named `owner_name`, when, with email on, no account holds the address, and
-/// tells the address through `mail` while email is on, for the subcommand `setup-workspace`,
-/// which an operator runs, and answers what it did, with the workspace's ID, for the
-/// subcommand's log (WORKSPACES-023 to WORKSPACES-028, ADR-0065).
-async fn setup_workspace(
-    database: &Database,
-    mail: &Mail,
-    name: &str,
-    email: &str,
-    owner_name: Option<&str>,
-) -> Result<String, SetupRefused> {
-    let setup = workspaces::Setup::new(name, email, owner_name)?;
-    let done: workspaces::SetupDone = workspaces::set_up(database, mail, setup).await??;
-    let workspace = done.workspace;
-    Ok(match (done.owner, mail.is_on()) {
-        (workspaces::SetupOwner::Created, _) => format!(
-            "set up the workspace {workspace}, and created its owner's account, which has no \
-             password; its address is told how to set one"
-        ),
-        (workspaces::SetupOwner::WithoutIdentity, _) => format!(
-            "set up the workspace {workspace}, whose owner is the account that holds the \
-             address, which has no password yet; its address is told how to set one"
-        ),
-        (workspaces::SetupOwner::SignsIn, true) => format!(
-            "set up the workspace {workspace}, whose owner is the account that holds the \
-             address, which is told"
-        ),
-        (workspaces::SetupOwner::SignsIn, false) => format!(
-            "set up the workspace {workspace}, whose owner is the account that holds the \
-             address; email is off, so its address isn't told"
-        ),
-    })
-}
-// end part: workspace_setup
-
-// part: superadmins
-/// Why the subcommand `superadmin` changed nothing, which its message says without the address,
-/// since the logs hold no personal data (SUPERADMINS-002, SUPERADMINS-003, OBS-04).
-#[derive(Debug, thiserror::Error)]
-pub enum SuperadminRefused {
+pub enum DeletionRefused {
     /// What the operator gave isn't an email address.
     #[error("the address given isn't an email address, so no account holds it: nothing changed")]
     NotAnAddress,
     /// No account holds the address.
     #[error("no account holds the address: nothing changed")]
     NoAccount,
-    /// Email is on, and the account that holds the address hasn't proved it.
+    /// The account's user owns workspaces that have another member (ACCOUNTS-012).
     #[error(
-        "the account that holds the address hasn't proved it, so the address may not be the \
-         account's user's: nothing changed; run it again once the account has proved the address"
+        "the account's user owns workspaces that have another member, {workspaces} of them, and \
+         the account is deleted only once each has another owner, or no other member: nothing \
+         changed"
     )]
-    AddressUnproved,
-    /// The account is a superadmin already.
-    #[error("the account that holds the address is a superadmin already: nothing changed")]
-    AlreadySuperadmin,
-    /// The account is no superadmin.
-    #[error("the account that holds the address is no superadmin: nothing changed")]
-    NotSuperadmin,
-    /// The change couldn't run.
+    OwnsSharedWorkspaces {
+        /// How many.
+        workspaces: usize,
+    },
+    /// A request of the user's held what the deletion deletes (ACCOUNTS-016).
+    #[error(
+        "a request of the account's user held what the deletion deletes: nothing changed; run it \
+         again"
+    )]
+    AccountChanged,
+    /// The deletion couldn't run.
     #[error(transparent)]
     Internal(#[from] Internal),
 }
 
-impl From<superadmins::Refusal> for SuperadminRefused {
-    fn from(refusal: superadmins::Refusal) -> Self {
-        match refusal {
-            superadmins::Refusal::NoAccount => Self::NoAccount,
-            superadmins::Refusal::AddressUnproved => Self::AddressUnproved,
-            superadmins::Refusal::AlreadySuperadmin => Self::AlreadySuperadmin,
-            superadmins::Refusal::NotSuperadmin => Self::NotSuperadmin,
-        }
-    }
-}
-
-/// Does what `command` says on `database`, for the subcommand `superadmin`, which an operator
-/// runs, and answers what it did: makes the account that holds an address a superadmin, or ends
-/// its being one, or lists the deployment's superadmins. While `mail` is on, only an account
-/// that has proved the address becomes one (SUPERADMINS-001 to SUPERADMINS-003,
-/// SUPERADMINS-008, ADR-0062).
-async fn superadmin(
+/// Deletes, on `database`, through `deletion`, the account that holds `email`, as its user's own
+/// deletion deletes it, when `confirm`, which tells the address through `mail` while email is on,
+/// and otherwise shows what the deletion would delete, changing nothing, for the subcommand
+/// `delete-account`, which the operator runs once they have checked that the person who asks
+/// owns the address, and answers what it did, for the subcommand's log, with the user's ID and
+/// no name or address, and what it shows the operator (ACCOUNTS-039 to ACCOUNTS-041, ADR-0271).
+async fn delete_account(
     database: &Database,
     mail: &Mail,
-    command: SuperadminCommand,
-) -> Result<Done, SuperadminRefused> {
-    let (change, email, done) = match command {
-        SuperadminCommand::Add { email } => (
-            superadmins::Change::Add,
-            email,
-            "made the account that holds the address a superadmin; a superadmin's routes serve \
-             it once it has an authenticator app",
-        ),
-        SuperadminCommand::Remove { email } => (
-            superadmins::Change::Remove,
-            email,
-            "the account that holds the address is no superadmin any more",
-        ),
-        SuperadminCommand::List => return Ok(listed(superadmins::listed(database).await?)),
+    deletion: &accounts::Deletion,
+    email: &str,
+    confirm: bool,
+) -> Result<Done, DeletionRefused> {
+    let Ok(email) = EmailAddress::parse(email) else {
+        return Err(DeletionRefused::NotAnAddress);
     };
-    let Ok(email) = platform::types::EmailAddress::parse(&email) else {
-        return Err(SuperadminRefused::NotAnAddress);
-    };
-    superadmins::change(database, mail.is_on(), change, &email).await??;
-    Ok(Done::of(done))
-}
-
-/// What the subcommand's list did, for its log, which holds how many superadmins it listed and
-/// no address, and the lines that it shows the operator: each of `superadmins` with the address
-/// of their account, their ID and when they became one, or that the deployment has none
-/// (SUPERADMINS-008).
-fn listed(superadmins: Vec<superadmins::Listed>) -> Done {
-    let outcome = format!("listed the deployment's superadmins: {}", superadmins.len());
-    let shown = if superadmins.is_empty() {
-        vec!["The deployment has no superadmin.".to_owned()]
+    let step = if confirm {
+        accounts::DeletionStep::Delete
     } else {
-        let title = "The deployment's superadmins, with the ID of each one's user:".to_owned();
-        let lines = superadmins.into_iter().map(|superadmin| {
-            format!(
-                "  {}  {}  since {}",
-                superadmin.email.as_str(),
-                superadmin.user,
-                superadmin.since
-            )
-        });
-        std::iter::once(title).chain(lines).collect()
+        accounts::DeletionStep::Show
     };
-    Done { outcome, shown }
+    match accounts::delete_for_operator(database, deletion, &email, step).await? {
+        accounts::OperatorDeletion::Shown(shown) => Ok(Done {
+            outcome: format!(
+                "showed what deleting the account of the user {} would delete: workspaces whose \
+                 only member is the user {}, workspaces whose membership it ends {}; nothing \
+                 changed",
+                shown.user, shown.sole, shown.joined
+            ),
+            shown: vec![
+                "The account that holds the address:".to_owned(),
+                format!("  user {}", shown.user),
+                format!("  name {}", shown.name.as_str()),
+                format!("  created {}", shown.created_at),
+                format!(
+                    "Deleting it deletes the workspaces whose only member is its user, {}, and \
+                     ends the user's membership of other workspaces, {}.",
+                    shown.sole, shown.joined
+                ),
+                "Nothing changed: run it again with --confirm to delete the account.".to_owned(),
+            ],
+        }),
+        accounts::OperatorDeletion::Deleted(deleted) => {
+            let told = if mail.is_on() {
+                "its address is told"
+            } else {
+                "email is off, so its address isn't told"
+            };
+            Ok(Done::of(format!(
+                "deleted the account of the user {}: workspaces whose only member was the user {}, \
+                 workspaces whose membership it ended {}; {told}",
+                deleted.user, deleted.sole, deleted.joined
+            )))
+        }
+        accounts::OperatorDeletion::NoAccount => Err(DeletionRefused::NoAccount),
+        accounts::OperatorDeletion::OwnsSharedWorkspaces { workspaces } => {
+            Err(DeletionRefused::OwnsSharedWorkspaces { workspaces })
+        }
+        accounts::OperatorDeletion::AccountChanged => Err(DeletionRefused::AccountChanged),
+    }
 }
-// end part: superadmins

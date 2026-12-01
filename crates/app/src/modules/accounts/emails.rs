@@ -15,6 +15,8 @@ use crate::modules::PRODUCT;
 pub(super) struct Deleted {
     /// The deleted account's address.
     pub(super) to: EmailAddress,
+    /// Whether the operator deleted the account, rather than its user (ACCOUNTS-039).
+    pub(super) by_operator: bool,
 }
 
 impl Deleted {
@@ -23,6 +25,7 @@ impl Deleted {
         let values = Values {
             product: PRODUCT,
             to: self.to.as_str(),
+            by_operator: self.by_operator,
         };
         let subject = format!("Your {PRODUCT} account is deleted");
         let text = Text { email: &values }.render().map_err(Internal::new)?;
@@ -40,6 +43,7 @@ impl Deleted {
 struct Values<'a> {
     product: &'a str,
     to: &'a str,
+    by_operator: bool,
 }
 
 /// The values of the email that says an export is ready (ACCOUNTS-025).
@@ -123,7 +127,12 @@ mod tests {
     #[test]
     fn accounts_015_the_email_says_the_account_and_its_data_are_deleted_and_carries_no_link() {
         let to = EmailAddress::parse("alice@example.com").unwrap();
-        let email = Deleted { to }.render().unwrap();
+        let email = Deleted {
+            to,
+            by_operator: false,
+        }
+        .render()
+        .unwrap();
         assert_eq!(email.to.as_str(), "alice@example.com");
         assert_eq!(email.subject, "Your AntWorker account is deleted");
         for part in [&email.text, &email.html] {
@@ -134,6 +143,35 @@ mod tests {
                 ),
                 "{part}"
             );
+            assert!(!part.contains("operator"), "{part}");
+            assert!(!part.contains("http"), "{part}");
+        }
+    }
+
+    #[test]
+    fn accounts_015_the_operator_s_deletion_s_email_says_that_the_operator_deleted_the_account() {
+        let to = EmailAddress::parse("alice@example.com").unwrap();
+        let email = Deleted {
+            to,
+            by_operator: true,
+        }
+        .render()
+        .unwrap();
+        assert_eq!(email.to.as_str(), "alice@example.com");
+        assert_eq!(email.subject, "Your AntWorker account is deleted");
+        for part in [&email.text, &email.html] {
+            assert!(
+                part.contains(
+                    "AntWorker's operator deleted your AntWorker account for alice@example.com, \
+                     with everything it held and every workspace whose only member you were."
+                ),
+                "{part}"
+            );
+            assert!(
+                part.contains("If you didn't ask for it, tell AntWorker's operator."),
+                "{part}"
+            );
+            assert!(!part.contains("as you asked"), "{part}");
             assert!(!part.contains("http"), "{part}");
         }
     }

@@ -319,23 +319,23 @@ pub(super) async fn held(
         .collect()
 }
 
-/// Whether any of `workspaces`, which came from the user's own memberships, has a member other
+/// How many of `workspaces`, which came from the user's own memberships, have a member other
 /// than `user` (ACCESS-008).
-pub(super) async fn others_in(
+pub(super) async fn shared(
     uow: &mut UnitOfWork,
     workspaces: &[WorkspaceId],
     user: UserId,
-) -> Result<bool, Internal> {
+) -> Result<usize, Internal> {
     let workspaces: Vec<uuid::Uuid> = workspaces.iter().map(|id| id.uuid()).collect();
-    Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-            SELECT 1 FROM workspace_memberships WHERE workspace_id = ANY($1) AND user_id <> $2
-        ) AS "exists!""#,
+    let count = sqlx::query_scalar!(
+        r#"SELECT count(DISTINCT workspace_id) AS "count!" FROM workspace_memberships
+        WHERE workspace_id = ANY($1) AND user_id <> $2"#,
         &workspaces,
         user.uuid(),
     )
     .fetch_one(uow.executor())
-    .await?)
+    .await?;
+    usize::try_from(count).map_err(Internal::new)
 }
 
 /// Every membership of each of `users`, with its workspace, role and the transaction that added

@@ -3,7 +3,7 @@
 //! foreign key deletes the user's row as their account goes (SUPERADMINS-007).
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     personal_data::{Column, ErasureError, ExportArchive, PersonalData},
@@ -37,7 +37,7 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         _uow: &'a mut UnitOfWork,
-        _principal: &'a Principal,
+        _erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
         Box::pin(async { Ok(()) })
     }

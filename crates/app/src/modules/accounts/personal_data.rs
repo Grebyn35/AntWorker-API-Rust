@@ -8,7 +8,7 @@
 //! spec's "What an export holds", ACCOUNTS-038).
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     mail::Mail,
@@ -64,22 +64,23 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
         Box::pin(async move {
-            let user = principal.user_id();
+            let user = erasure.user_id();
             let current = repo::profile(uow, user)
                 .await?
                 .ok_or_else(|| Internal::new("the caller's user doesn't exist"))?;
             let email = emails::Deleted {
                 to: current.profile.email,
+                by_operator: erasure.by_operator(),
             }
             .render()?;
             #[expect(
                 clippy::disallowed_methods,
                 reason = "the deletion's email runs for no one, once the user is erased (the accounts spec)"
             )]
-            let scope = principal.erased_job_scope();
+            let scope = erasure.erased_job_scope();
             self.mail.send(uow, scope, email).await?;
             // The deletion holds the row since its first step, so the lock finds it.
             if !repo::lock(uow, user).await? {

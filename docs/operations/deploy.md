@@ -259,6 +259,22 @@ just end-sessions production --all
 
 ends every session of every account, for when the tokens of many may have reached someone else, such as after a fault that wrote them where they don't belong. It ends them one account after another, so a run that stops partway has ended those it came to, and a second run ends the rest; a session that starts while it runs, once its account's turn has passed, stays. Each runs the API's subcommand `end-sessions` as `remove-second-factor` runs, with the image of the color that serves, so it needs a replica running, and exits 1, changing nothing, when no account holds the address, or no session is there to end.
 
+## Deleting an account
+
+When someone asks you to erase what the deployment holds of them, or an account is one that nobody took, once you have checked, your own way, that the person who asks owns the address,
+
+```
+just delete-account production ada@example.com
+```
+
+shows what deleting the account that holds the address would delete, and changes nothing: the user's ID, the account's name and when it was created, how many workspaces whose only member is the user would go with it, and of how many workspaces it would end the user's membership. These lines reach your terminal alone: the task prints them outside the logs. Then
+
+```
+just delete-account production ada@example.com --confirm
+```
+
+deletes the account, as its user's own deletion would: everything it holds, and each workspace whose only member is the user, with everything in it ([accounts spec](../spec/accounts.md#the-operators-deletion), ADR-0271). Nothing but a restore of the whole database undoes it ([backups.md](backups.md#restoring)). With email on, the address is told that the deployment's operator deleted the account. The task logs the user's ID, and never the address or the name. An account whose user owns a workspace that has another member stays until the workspace has another owner, or no other member. Each runs the API's subcommand `delete-account` as `remove-second-factor` runs, with the image of the color that serves, so it needs a replica running, and exits 1, changing nothing, when no account holds the address, or its user owns such a workspace, with a line that says how many, or, with `--confirm`, when a request of the user's held what the deletion deletes, so run it again.
+
 <!-- part: workspace_setup -->
 ## Setting up a workspace
 

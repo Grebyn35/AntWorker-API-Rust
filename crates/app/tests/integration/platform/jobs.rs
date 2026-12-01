@@ -12,7 +12,7 @@ use std::{
 
 use opentelemetry_proto::tonic::metrics::v1::{metric, number_data_point};
 use platform::{
-    authn::Principal,
+    authn::{Erasure, Principal},
     clock::{SharedClock, TestClock},
     db::Database,
     errors::Internal,
@@ -240,18 +240,28 @@ async fn platform_013_a_job_that_an_account_s_deletion_enqueues_once_it_is_erase
     );
     #[expect(
         clippy::disallowed_methods,
-        reason = "the test proves the scope of a job that an account's deletion enqueues"
+        reason = "the test proves the scope of a job that the operator's deletion enqueues"
     )]
-    let scope = principal.erased_job_scope();
-    enqueue(&database, scope, &probe("farewell")).await;
+    let operators = Erasure::operator(UserId::from_uuid(uuid::Uuid::from_u128(9)));
+    // The user's own deletion and the operator's (ACCOUNTS-039).
+    for erasure in [Erasure::own(&principal), operators] {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test proves the scope of a job that an account's deletion enqueues"
+        )]
+        let scope = erasure.erased_job_scope();
+        enqueue(&database, scope, &probe("farewell")).await;
+    }
 
     let clock: SharedClock = Arc::new(TestClock::default());
     jobs.run_pending(&database, &clock).await;
 
     let contexts = steering.contexts.lock().unwrap();
-    assert_eq!(contexts.len(), 1);
-    assert_eq!(contexts[0].scope().user(), None);
-    assert_eq!(contexts[0].scope().workspace(), None);
+    assert_eq!(contexts.len(), 2);
+    for context in contexts.iter() {
+        assert_eq!(context.scope().user(), None);
+        assert_eq!(context.scope().workspace(), None);
+    }
 }
 
 #[tokio::test]

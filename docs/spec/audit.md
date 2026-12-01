@@ -20,7 +20,7 @@
   `AuditScope::setup(workspace_id)`, the log of the workspace that the subcommand `setup-workspace`'s operation just created, with no actor, since an operator is no user, for that operation (WORKSPACES-023). <!-- part: workspace_setup -->
   `Superadmin::owner_scope(workspace_id)`, the log of the workspace that a superadmin just created, with them as the actor, for that creation (WORKSPACES-031). <!-- part: superadmins -->
   `Superadmin::transfer_scope(workspace_id)`, the log of the workspace that a superadmin transfers, though they may be no member of it, with them as the actor, for that transfer (WORKSPACES-032). <!-- part: superadmins -->
-  `Principal::leaver_scope(workspace_id)`, the log of a workspace that the caller leaves as their account is deleted, for the personal data contract of `workspaces` (ACCOUNTS-014).
+  `Erasure::leaver_scope(workspace_id)`, the log of a workspace that the user leaves as their account is deleted, with them as the actor where a `Principal` proves them, for the personal data contract of `workspaces` (ACCOUNTS-014).
 - `record_unless_log_gone(uow, scope, Entry)` records as `record` does, but for an entry that its log's foreign key refuses, which it records nowhere, and answers whether the log held it, so a failed sign-in, and a failed check of a reset's code, whose account a deletion took answer as for an address that no account holds (AUTH-005, AUTH-038).
 - `Retention`, which registers the periodic job `audit.expire_entries`, with the deployment's `AUDIT_RETENTION_DAYS` (AUDIT-011).
 - `SecurityEventSink`, implemented for `platform::authz`.

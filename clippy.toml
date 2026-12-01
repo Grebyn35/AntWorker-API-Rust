@@ -144,8 +144,9 @@ disallowed-methods = [
     { path = "opentelemetry::metrics::MeterProvider::meter_with_scope", reason = "metrics are declared through platform::telemetry::metrics (OBS-11)" },
     { path = "platform::authn::Principal::new", reason = "outside tests, only auth builds a Principal, after a credential check or a registration (the auth spec)" },
     { path = "platform::authn::Principal::founder_scope", reason = "only a user's creation of a workspace records them as its founder (the workspaces spec)" }, # part: workspace_creation
-    { path = "platform::authn::Principal::erased_job_scope", reason = "only the deletion of an account enqueues a job for no one, once it has erased the user (the accounts spec)" },
-    { path = "platform::authn::Principal::leaver_scope", reason = "only the personal data contract of workspaces records a deleted user leaving (the workspaces spec)" },
+    { path = "platform::authn::Erasure::erased_job_scope", reason = "only the deletion of an account enqueues a job for no one, once it has erased the user (the accounts spec)" },
+    { path = "platform::authn::Erasure::leaver_scope", reason = "only the personal data contract of workspaces records a deleted user leaving (the workspaces spec)" },
+    { path = "platform::authn::Erasure::operator", reason = "only the operator's deletion in accounts deletes an account that no proof names (the accounts spec's \"The operator's deletion\")" },
     { path = "platform::authn::Principal::invitee_scope", reason = "only accepting and declining an invitation record in its workspace's log as its invitee (the invitations spec)" }, # part: invitations
     { path = "platform::authn::AuditScope::setup", reason = "only the operator's setup of a workspace records in the log of a workspace that no member's proof names (the workspaces spec)" }, # part: workspace_setup
     { path = "platform::authz::superadmin::Superadmin::owner_scope", reason = "only a superadmin's creation of a workspace records them in its log as the owner it creates it for (the workspaces spec)" }, # part: superadmins

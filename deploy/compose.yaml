@@ -418,6 +418,18 @@ services:
     command: ["end-sessions"]
     image: ${API_IMAGE_GREEN:?the image of the green replicas, in state/deploy.env}
 
+  # The operator's deletion of an account (ACCOUNTS-039), which `just delete-account` runs as it
+  # runs the removal above, with the settings that the removal reads.
+  delete-account-blue:
+    <<: *operator
+    command: ["delete-account"]
+    image: ${API_IMAGE_BLUE:?the image of the blue replicas, in state/deploy.env}
+
+  delete-account-green:
+    <<: *operator
+    command: ["delete-account"]
+    image: ${API_IMAGE_GREEN:?the image of the green replicas, in state/deploy.env}
+
   # part: workspace_setup
   # The operator's setup of a workspace (WORKSPACES-023), which `just setup-workspace` runs as it
   # runs the removal above, with the settings that the removal reads.

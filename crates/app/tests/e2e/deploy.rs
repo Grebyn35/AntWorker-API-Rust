@@ -1326,6 +1326,10 @@ struct Operated {
     ending: Output,
     /// `end-sessions --all`.
     every_ending: Output,
+    /// `delete-account` with the account's address, without `--confirm`.
+    shown: Output,
+    /// `delete-account --confirm` with an address that no account holds.
+    no_deletion: Output,
     // part: workspace_setup
     /// `setup-workspace` with the account's address.
     set_up: Output,
@@ -1351,6 +1355,8 @@ fn operator_subcommands_run(deployment: &Deployment) -> Operated {
         removal: run(&["remove-second-factor", "nobody@example.com"]),
         ending: run(&["end-sessions", "nobody@example.com"]),
         every_ending: run(&["end-sessions", "--all"]),
+        shown: run(&["delete-account", "ada@example.com"]),
+        no_deletion: run(&["delete-account", "nobody@example.com", "--confirm"]),
         // part: workspace_setup
         set_up: run(&["setup-workspace", "Acme Labs", "ada@example.com"]),
         no_owner: run(&["setup-workspace", "Globex", "nobody@example.com"]),
@@ -1394,6 +1400,7 @@ fn assert_the_subcommands_ended(operated: &Operated) {
         "{written}"
     );
     assert!(!written.contains("ada@example.com"), "{written}");
+    assert_the_deletion_ended(operated);
     // part: workspace_setup
     // The setup of a workspace (WORKSPACES-023): with email off, it makes the account that holds
     // the address the workspace's owner, and sets nothing up for an address that no account
@@ -1416,6 +1423,44 @@ fn assert_the_subcommands_ended(operated: &Operated) {
     // part: superadmins
     assert_the_superadmin_subcommand_ended(operated);
     // end part: superadmins
+}
+
+/// Asserts what the subcommand `delete-account` wrote, as [`assert_the_subcommands_ended`]
+/// asserts what the others did: without `--confirm`, it showed the operator the account that
+/// holds the address, which its log doesn't name, and changed nothing (ACCOUNTS-040), and with
+/// it, refused an address that no account holds (ACCOUNTS-041).
+fn assert_the_deletion_ended(operated: &Operated) {
+    let written = lossy(&operated.shown);
+    assert_eq!(operated.shown.status.code(), Some(0), "{written}");
+    assert!(
+        written
+            .lines()
+            .any(|line| line == "The account that holds the address:"),
+        "{written}"
+    );
+    assert!(
+        written.lines().any(|line| line.starts_with("  name ")),
+        "{written}"
+    );
+    let logged: Vec<&str> = written
+        .lines()
+        .filter(|line| line.contains("subcommand finished"))
+        .collect();
+    assert_eq!(logged.len(), 1, "{written}");
+    assert!(
+        logged[0].contains("showed what deleting the account of the user"),
+        "{written}"
+    );
+    assert!(logged[0].contains("nothing changed"), "{written}");
+    assert!(!written.contains("ada@example.com"), "{written}");
+    let written = lossy(&operated.no_deletion);
+    assert_eq!(operated.no_deletion.status.code(), Some(1), "{written}");
+    assert!(written.contains("startup failed"), "{written}");
+    assert!(
+        written.contains(&app::DeletionRefused::NoAccount.to_string()),
+        "{written}"
+    );
+    assert!(!written.contains("nobody@example.com"), "{written}");
 }
 
 // part: superadmins

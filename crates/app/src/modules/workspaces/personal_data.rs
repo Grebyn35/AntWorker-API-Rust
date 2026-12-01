@@ -6,7 +6,7 @@
 //! (ACCOUNTS-013, ACCOUNTS-014, the workspaces spec's "Erasure").
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     personal_data::{Column, ErasureError, ExportArchive, PersonalData, pages},
@@ -60,19 +60,19 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
         Box::pin(async move {
-            let held = access::held(uow, principal).await.map_err(internal)?;
+            let held = access::held(uow, erasure).await.map_err(internal)?;
             for (workspace, role) in held {
-                access::end_membership(uow, principal, workspace)
+                access::end_membership(uow, erasure, workspace)
                     .await
                     .map_err(internal)?;
                 if role == Role::Owner {
                     // Its only member was the user.
                     service::erase(uow, workspace).await?;
                 } else {
-                    left(uow, principal, workspace).await?;
+                    left(uow, erasure, workspace).await?;
                 }
             }
             Ok(())
@@ -83,15 +83,15 @@ impl PersonalData for Contract {
 /// Records and publishes that the user left `workspace` (ACCOUNTS-014).
 async fn left(
     uow: &mut UnitOfWork,
-    principal: &Principal,
+    erasure: &Erasure,
     workspace: WorkspaceId,
 ) -> Result<(), Internal> {
     #[expect(
         clippy::disallowed_methods,
         reason = "the deletion of an account records its user leaving each workspace they shared (the workspaces spec)"
     )]
-    let scope = principal.leaver_scope(workspace);
-    service::left(uow, scope, workspace, principal.user_id()).await
+    let scope = erasure.leaver_scope(workspace);
+    service::left(uow, scope, workspace, erasure.user_id()).await
 }
 
 fn internal(error: AccessError) -> Internal {

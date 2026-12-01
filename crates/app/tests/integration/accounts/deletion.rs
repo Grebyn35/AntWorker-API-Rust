@@ -26,7 +26,7 @@ use crate::support::invitations;
 
 /// Each column that references `users`, as `table.column`, with how many of its rows name `user`,
 /// for each that any does (DATA-23).
-async fn naming(api: &Api, user: &str) -> Vec<String> {
+pub(super) async fn naming(api: &Api, user: &str) -> Vec<String> {
     let db = api.database();
     let columns = db
         .owner_reads(
@@ -527,6 +527,13 @@ async fn accounts_015_with_email_on_the_address_hears_that_the_account_is_delete
     assert_eq!(emails.len(), 1);
     assert_eq!(emails[0].subject, "Your AntWorker account is deleted");
     assert!(emails[0].text.contains(&address), "{}", emails[0].text);
+    // The user's own deletion is the one they asked for, which the operator's isn't.
+    assert!(
+        emails[0].text.contains("as you asked"),
+        "{}",
+        emails[0].text
+    );
+    assert!(!emails[0].text.contains("operator"), "{}", emails[0].text);
 }
 
 #[tokio::test]

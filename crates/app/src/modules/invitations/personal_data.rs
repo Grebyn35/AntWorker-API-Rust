@@ -5,7 +5,7 @@
 //! addressed to their email is the workspace's too (ACCOUNTS-018).
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     personal_data::{Column, ErasureError, ExportArchive, PersonalData, next_after},
@@ -56,7 +56,7 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         _uow: &'a mut UnitOfWork,
-        _principal: &'a Principal,
+        _erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
         Box::pin(async { Ok(()) })
     }

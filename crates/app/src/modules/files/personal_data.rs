@@ -9,7 +9,7 @@
 //! `uploader_id` to null as the user's row goes (ACCOUNTS-017).
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     db::UnitOfWork,
     errors::Internal,
     personal_data::{Column, ErasureError, ExportArchive, PersonalData},
@@ -45,10 +45,10 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
         Box::pin(async move {
-            let user = principal.user_id();
+            let user = erasure.user_id();
             repo::user::delete_all(uow, user).await?;
             repo::avatar::delete(uow, user).await?;
             Ok(())

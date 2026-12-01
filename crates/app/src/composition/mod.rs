@@ -1,7 +1,7 @@
 //! The composition root: builds every service once and mounts every module's routes (ARCH-12).
 //! `main.rs` opens the process's resources, and hands here those the services use. The
 //! modules' settings are in `config.rs`, the request pipeline that serves the routes in
-//! `pipeline.rs`, and the other subcommands that run the modules' logic in `tasks.rs`, those that
+//! `pipeline.rs`, and the other subcommands that run the modules' logic in `tasks/`, those that
 //! an operator runs against the database, and in `seed.rs`, the entry points of `seed`.
 // part: files
 //! The one that an operator runs against the bucket of files' bytes is in `restore_files.rs`.
@@ -22,7 +22,7 @@ pub use pipeline::pipeline;
 pub use restore_files::{RestoreFiles, RestoreRefused};
 // end part: files
 pub use seed::{SeedError, SeedReport, seed, seed_allowed};
-pub use tasks::{Done, EndingRefused, Operation, Refused, RemovalRefused};
+pub use tasks::{DeletionRefused, Done, EndingRefused, Operation, Refused, RemovalRefused};
 // part: superadmins
 pub use tasks::{SuperadminCommand, SuperadminRefused};
 // end part: superadmins

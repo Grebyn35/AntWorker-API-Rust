@@ -110,6 +110,19 @@ pub enum ServerTask {
         #[arg(allow_hyphen_values = true)]
         whose: String,
     },
+    /// Shows what deleting the account that holds `email` on the deployment at `host` would
+    /// delete, or, with `--confirm`, deletes it, through the subcommand of the image that serves
+    /// (ACCOUNTS-039, ADR-0271).
+    #[command(name = "delete-account")]
+    DeleteAccount {
+        /// The server, as SSH names it.
+        host: String,
+        /// The account's email address.
+        email: String,
+        /// Deletes the account, where the task otherwise shows what the deletion would delete.
+        #[arg(long)]
+        confirm: bool,
+    },
     // part: files
     /// Writes again each object of the files bucket of the deployment at `host` whose version at
     /// `moment` isn't its current one, as one deleted or replaced since, from the version that
@@ -216,6 +229,11 @@ impl ServerTask {
             Self::ReplaceKey { host, key } => deploy::replace_key(&host, &key),
             Self::RemoveSecondFactor { host, email } => deploy::remove_second_factor(&host, &email),
             Self::EndSessions { host, whose } => deploy::end_sessions(&host, &whose),
+            Self::DeleteAccount {
+                host,
+                email,
+                confirm,
+            } => deploy::delete_account(&host, &email, confirm),
             // part: files
             Self::RestoreFiles { host, moment } => deploy::restore_files(&host, &moment),
             // end part: files

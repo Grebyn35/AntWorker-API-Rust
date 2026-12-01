@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     archive,
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure},
     blocking::Workers,
     db::UnitOfWork,
     errors::Internal,
@@ -85,14 +85,14 @@ pub trait PersonalData: Send + Sync {
         export: &'a mut ExportArchive,
     ) -> BoxFuture<'a, Result<(), Internal>>;
 
-    /// Erases what the module keeps of the user that `principal` proves, in the unit of work of
-    /// their account's deletion, as the module's spec says: it deletes rows, or leaves them to
-    /// the foreign keys that delete them, or set to null what names the user, as the user's row
-    /// goes.
+    /// Erases what the module keeps of the user whose account `erasure` names, in the unit of
+    /// work of the account's deletion, as the module's spec says: it deletes rows, or leaves them
+    /// to the foreign keys that delete them, or set to null what names the user, as the user's
+    /// row goes.
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>>;
 }
 
@@ -127,9 +127,9 @@ impl PersonalData for Contract {
     fn erase<'a>(
         &'a self,
         uow: &'a mut UnitOfWork,
-        principal: &'a Principal,
+        erasure: &'a Erasure,
     ) -> BoxFuture<'a, Result<(), ErasureError>> {
-        Box::pin(async move { Ok(jobs::forget_user(uow, principal.user_id()).await?) })
+        Box::pin(async move { Ok(jobs::forget_user(uow, erasure.user_id()).await?) })
     }
 }
 

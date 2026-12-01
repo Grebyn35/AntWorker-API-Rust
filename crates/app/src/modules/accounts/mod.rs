@@ -24,7 +24,10 @@ pub(crate) use model::Profile;
 pub(crate) use service::profile;
 // end part: invitations
 pub(crate) use personal_data::Contract;
-pub(crate) use service::deletion::{Deletion, Outcome as DeletionOutcome};
+pub(crate) use service::deletion::{
+    Deletion, OperatorDeletion, Outcome as DeletionOutcome, Step as DeletionStep,
+    delete_for_operator,
+};
 pub(crate) use service::exports::Exports;
 pub(crate) use service::terms::{accept_terms, accepted_terms};
 pub(crate) use service::{

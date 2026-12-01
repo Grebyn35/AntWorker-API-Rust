@@ -422,7 +422,7 @@ fn subcommand_settings(subcommand: &str) -> Option<std::collections::BTreeSet<St
             settings.migrate()?;
             Ok(())
         }),
-        "remove-second-factor" | "end-sessions" => settings_read(|settings| {
+        "remove-second-factor" | "end-sessions" | "delete-account" => settings_read(|settings| {
             settings.telemetry()?;
             settings.operator()?;
             Ok(())
@@ -543,6 +543,7 @@ fn ops_02_each_setting_the_api_reads_is_documented_and_each_container_gets_only_
     }
     let expected = std::collections::BTreeSet::from([
         "bootstrap",
+        "delete-account",
         "end-sessions",
         "migrate",
         "remove-second-factor",

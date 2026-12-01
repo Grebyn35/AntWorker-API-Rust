@@ -10,7 +10,7 @@ mod superadmin;
 use std::collections::HashMap;
 
 use platform::{
-    authn::{BoxFuture, Principal},
+    authn::{BoxFuture, Erasure, Principal},
     authz::{AccessPolicy, Authorized, Decision, Memberships, Permission},
     db::UnitOfWork,
     errors::Internal,
@@ -30,7 +30,7 @@ pub(crate) use self::superadmin::{Census, Handover, census, dissolve_any, transf
 // end part: superadmins
 use super::{
     error::AccessError,
-    model::{MemberFilter, Membership, Role},
+    model::{Erasable, MemberFilter, Membership, Role},
     permissions::{self, MembersRead},
     repo,
 };
@@ -204,22 +204,33 @@ pub(crate) async fn is_member(
 }
 // end part: invitations
 
-/// Locks every membership of the caller, and answers whether their account may be deleted: that
-/// no workspace they own has another member (ACCESS-008, ACCOUNTS-012). Only the deletion of the
-/// caller's account calls it, once it holds the user's row, so it takes its locks before any other
-/// (the accounts spec's "Deleting an account").
+/// Locks every membership of the user whose account `erasure` names, and answers whether their
+/// account may be deleted: that no workspace they own has another member (ACCESS-008,
+/// ACCOUNTS-012), with how many workspaces they own that have one, how many whose only member
+/// they are, and of how many others they are a member. Only the deletion of an account calls it,
+/// once it holds the user's row, so it takes its locks before any other (the accounts spec's
+/// "Deleting an account").
 pub(crate) async fn erasable(
     uow: &mut UnitOfWork,
-    principal: &Principal,
-) -> Result<bool, AccessError> {
-    let user = principal.user_id();
-    let owned: Vec<WorkspaceId> = repo::held(uow, user)
-        .await?
-        .into_iter()
+    erasure: &Erasure,
+) -> Result<Erasable, AccessError> {
+    let user = erasure.user_id();
+    let held = repo::held(uow, user).await?;
+    let owned: Vec<WorkspaceId> = held
+        .iter()
         .filter(|(_, role)| *role == Role::Owner)
-        .map(|(workspace, _)| workspace)
+        .map(|(workspace, _)| *workspace)
         .collect();
-    Ok(owned.is_empty() || !repo::others_in(uow, &owned, user).await?)
+    let shared_owned = if owned.is_empty() {
+        0
+    } else {
+        repo::shared(uow, &owned, user).await?
+    };
+    Ok(Erasable {
+        shared_owned,
+        sole: owned.len().saturating_sub(shared_owned),
+        joined: held.len().saturating_sub(owned.len()),
+    })
 }
 
 /// The workspaces whose only member is `user`, the user whose export the caller's job builds,
@@ -231,24 +242,25 @@ pub(crate) async fn sole_workspaces(
     Ok(repo::sole(uow, user).await?)
 }
 
-/// Every membership of the caller, with its workspace and role, which the personal data contract
-/// of `workspaces` reads once [`erasable`] has locked them, so its lock holds them already.
+/// Every membership of the user whose account `erasure` names, with its workspace and role, which
+/// the personal data contract of `workspaces` reads once [`erasable`] has locked them, so its lock
+/// holds them already.
 pub(crate) async fn held(
     uow: &mut UnitOfWork,
-    principal: &Principal,
+    erasure: &Erasure,
 ) -> Result<Vec<(WorkspaceId, Role)>, AccessError> {
-    Ok(repo::held(uow, principal.user_id()).await?)
+    Ok(repo::held(uow, erasure.user_id()).await?)
 }
 
-/// Ends the caller's membership in `workspace`, with its signal (ACCESS-006), as their account is
-/// deleted: the personal data contract of `workspaces` calls it for each workspace they belong
-/// to, once [`erasable`] has locked their memberships.
+/// Ends the membership in `workspace` of the user whose account `erasure` names, with its signal
+/// (ACCESS-006), as their account is deleted: the personal data contract of `workspaces` calls it
+/// for each workspace they belong to, once [`erasable`] has locked their memberships.
 pub(crate) async fn end_membership(
     uow: &mut UnitOfWork,
-    principal: &Principal,
+    erasure: &Erasure,
     workspace: WorkspaceId,
 ) -> Result<(), AccessError> {
-    Ok(end(uow, workspace, principal.user_id()).await?)
+    Ok(end(uow, workspace, erasure.user_id()).await?)
 }
 
 /// A page of the caller's workspace's members, the latest joined first, kept to `filter`.

@@ -39,6 +39,15 @@ end_sessions() {
     operate end-sessions "$1"
 }
 
+# Deletes the account that holds the address $1, as its user's own deletion deletes it, with
+# --confirm as $2, through the API's subcommand delete-account, and, without it, shows what the
+# deletion would delete, changing nothing. It exits 1, changing nothing, when no account holds the
+# address, when its user owns a workspace that has another member, or, with --confirm, when a
+# request of the user's held what the deletion deletes (ACCOUNTS-039 to ACCOUNTS-041, ADR-0271).
+delete_account() {
+    operate delete-account "$@"
+}
+
 # part: workspace_setup
 # Creates the workspace named $1, owned by the account that holds the address $2, through the
 # API's subcommand setup-workspace, which, with email on, creates that account, named $3, when no

@@ -132,6 +132,7 @@ Tenancy is enforced by the application, and every query on user or workspace dat
   - in the setup subcommand, by its owner's email (WORKSPACES-023) <!-- part: workspace_setup -->
   - in the operator's removal of a second factor, by the address it is given (AUTH-072)
   - in the operator's end of an account's sessions, by the address it is given (AUTH-094)
+  - in the operator's deletion of an account, by the address it is given (ACCOUNTS-039)
   - in the operator's making of a superadmin, or ending of one, by the address it is given (SUPERADMINS-001) <!-- part: superadmins -->
   - in a superadmin's transfer of a workspace, by the address of the member who is to own it (WORKSPACES-032) <!-- part: superadmins -->
   - in a sign-in through a provider, of the user whose provider identity holds the provider's subject, by the provider and the subject (AUTH-073)

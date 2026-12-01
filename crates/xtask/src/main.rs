@@ -649,6 +649,32 @@ mod tests {
         assert!(cli(&["production"]).is_err());
     }
 
+    #[test]
+    fn ops_19_the_deletion_of_an_account_takes_a_server_an_address_and_a_confirmation() {
+        let cli = |arguments: &[&str]| {
+            Cli::try_parse_from(
+                ["xtask", "delete-account"]
+                    .into_iter()
+                    .chain(arguments.iter().copied()),
+            )
+        };
+        let shown = cli(&["production", "ada@example.com"]).unwrap();
+        let confirmed = cli(&["production", "ada@example.com", "--confirm"]).unwrap();
+
+        assert!(matches!(
+            shown.command,
+            Command::Server(ServerTask::DeleteAccount { host, email, confirm })
+                if host == "production" && email == "ada@example.com" && !confirm
+        ));
+        assert!(matches!(
+            confirmed.command,
+            Command::Server(ServerTask::DeleteAccount { host, email, confirm })
+                if host == "production" && email == "ada@example.com" && confirm
+        ));
+        assert!(cli(&["production"]).is_err());
+        assert!(cli(&["production", "ada@example.com", "yes"]).is_err());
+    }
+
     // part: files
     #[test]
     fn ops_19_the_writing_back_of_files_takes_a_server_and_a_moment() {

@@ -224,6 +224,26 @@ pub(super) async fn hold(uow: &mut UnitOfWork, id: UserId) -> Result<bool, Inter
     Ok(held.is_some())
 }
 
+/// The name of the user `id` and when their account was created, which the operator's deletion
+/// shows (ACCOUNTS-040).
+pub(super) async fn created(
+    uow: &mut UnitOfWork,
+    id: UserId,
+) -> Result<Option<(DisplayName, Timestamp)>, Internal> {
+    let row = sqlx::query!(
+        "SELECT name, created_at FROM users WHERE id = $1",
+        id.uuid()
+    )
+    .fetch_optional(uow.executor())
+    .await?;
+    Ok(row.map(|row| {
+        (
+            DisplayName::from_stored(row.name),
+            Timestamp::from_database(row.created_at),
+        )
+    }))
+}
+
 /// The foreign key that keeps a user's membership from going with them: a membership that a
 /// request of theirs added while their deletion ran (ACCOUNTS-016).
 const MEMBERSHIP_OF_USER: &str = "workspace_memberships_user_id_fkey";

@@ -95,25 +95,6 @@ impl Principal {
     }
     // end part: workspace_creation
 
-    /// The scope of a job that the deletion of this caller's account enqueues once it has erased
-    /// their data, such as the email that tells their address: no one's, since the user is gone,
-    /// so no job names them (DATA-23, ACCOUNTS-015). Only the personal data contract of
-    /// `accounts` calls it; clippy bans it elsewhere.
-    pub fn erased_job_scope(&self) -> JobScope {
-        JobScope::none()
-    }
-
-    /// The scope of the entry that records this caller leaving `workspace` as their account is
-    /// deleted: the workspace's log, with them as the actor, whom deleting their row then sets to
-    /// null (ACCOUNTS-014, AUDIT-006). Only the personal data contract of `workspaces` calls it;
-    /// clippy bans it elsewhere.
-    pub fn leaver_scope(&self, workspace: WorkspaceId) -> AuditScope {
-        AuditScope {
-            log: Log::Workspace(workspace),
-            actor: Some(self.user_id),
-        }
-    }
-
     // part: invitations
     /// The scope of the entry that records this caller accepting or declining an invitation of
     /// `workspace` addressed to them: the workspace's log, with them as the actor, though no
@@ -127,6 +108,78 @@ impl Principal {
         }
     }
     // end part: invitations
+}
+
+/// The account that a deletion erases, whose user each module's personal data contract erases
+/// what it keeps of (ADR-0031): one that its user deletes, whom their [`Principal`] proves, or one
+/// that the operator deletes through the subcommand `delete-account`, which no proof names
+/// (ACCOUNTS-039, ADR-0271).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Erasure {
+    user_id: UserId,
+    by: Deleter,
+}
+
+/// Who deletes an account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Deleter {
+    /// Its user, whom their session proved.
+    User,
+    /// The operator, through the subcommand `delete-account`.
+    Operator,
+}
+
+impl Erasure {
+    /// The deletion of the account of `principal`, the user who deletes it.
+    pub fn own(principal: &Principal) -> Self {
+        Self {
+            user_id: principal.user_id,
+            by: Deleter::User,
+        }
+    }
+
+    /// The operator's deletion of the account of `user_id`, which no proof names (ACCOUNTS-039).
+    /// Only the operator's deletion in `accounts` calls it; clippy bans it elsewhere.
+    pub fn operator(user_id: UserId) -> Self {
+        Self {
+            user_id,
+            by: Deleter::Operator,
+        }
+    }
+
+    /// The user whose account the deletion erases.
+    pub fn user_id(&self) -> UserId {
+        self.user_id
+    }
+
+    /// Whether the operator deletes the account, rather than its user (ACCOUNTS-015).
+    pub fn by_operator(&self) -> bool {
+        self.by == Deleter::Operator
+    }
+
+    /// The scope of a job that the deletion enqueues once it has erased the user's data, such as
+    /// the email that tells their address: no one's, since the user is gone, so no job names them
+    /// (DATA-23, ACCOUNTS-015). Only the personal data contract of `accounts` calls it; clippy
+    /// bans it elsewhere.
+    pub fn erased_job_scope(&self) -> JobScope {
+        JobScope::none()
+    }
+
+    /// The scope of the entry that records the user leaving `workspace` as their account is
+    /// deleted: the workspace's log, with them as the actor where their own deletion's
+    /// [`Principal`] proves them, whom deleting their row then sets to null, and with none where
+    /// the operator deletes it, since only a proof gives an entry an actor (ACCOUNTS-014,
+    /// AUDIT-002, AUDIT-006). Only the personal data contract of `workspaces` calls it; clippy
+    /// bans it elsewhere.
+    pub fn leaver_scope(&self, workspace: WorkspaceId) -> AuditScope {
+        AuditScope {
+            log: Log::Workspace(workspace),
+            actor: match self.by {
+                Deleter::User => Some(self.user_id),
+                Deleter::Operator => None,
+            },
+        }
+    }
 }
 
 /// The log an audit entry belongs to.

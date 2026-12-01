@@ -43,7 +43,7 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Validation, sanitization and encoding | ADR-0025, ADR-0008 |
 | Cryptography and stored data protection | ADR-0014, ADR-0026 |
 | Error handling and logging | ADR-0017, ADR-0007 |
-| Data protection and privacy | ADR-0006, ADR-0007, ADR-0014, ADR-0031, ADR-0040 |
+| Data protection and privacy | ADR-0006, ADR-0007, ADR-0014, ADR-0031, ADR-0040, ADR-0271 |
 | Secure communication | ADR-0026 (TLS and HTTP Strict Transport Security (HSTS) at Caddy) |
 | Supply chain and malicious code | ADR-0021, ADR-0026 |
 | Business logic and anti-automation | ADR-0011, the spec of each module |

@@ -88,6 +88,29 @@ pub(crate) struct Membership {
     pub(crate) joined_at: Timestamp,
 }
 
+/// The memberships of a user whose account a deletion erases, which [`erasable`] locks
+/// (ACCESS-008).
+///
+/// [`erasable`]: crate::modules::access::erasable
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Erasable {
+    /// How many workspaces the user owns that have another member, each of which refuses the
+    /// deletion (ACCOUNTS-012).
+    pub(crate) shared_owned: usize,
+    /// How many workspaces the user owns whose only member they are, which the deletion deletes.
+    pub(crate) sole: usize,
+    /// Of how many workspaces that another member owns the user is a member, whose memberships
+    /// the deletion ends.
+    pub(crate) joined: usize,
+}
+
+impl Erasable {
+    /// Whether the account may be deleted: no workspace that the user owns has another member.
+    pub(crate) fn allows(&self) -> bool {
+        self.shared_owned == 0
+    }
+}
+
 /// Which of a workspace's members a page of them holds (WORKSPACES-004).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct MemberFilter {

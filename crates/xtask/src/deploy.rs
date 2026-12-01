@@ -1,7 +1,7 @@
-//! `deploy`, `backup`, `restore`, `status`, `logs`, `replace-key`, `remove-second-factor` and
-//! `end-sessions`, which the `just` recipes of the same names run on a developer's machine: they
-//! run the reference deployment's deploy/deploy.sh on its server over SSH (OPS-14, OPS-15,
-//! OPS-19, AUTH-072, AUTH-094). A deploy takes a release by its version: it refuses
+//! `deploy`, `backup`, `restore`, `status`, `logs`, `replace-key`, `remove-second-factor`,
+//! `end-sessions` and `delete-account`, which the `just` recipes of the same names run on a
+//! developer's machine: they run the reference deployment's deploy/deploy.sh on its server over
+//! SSH (OPS-14, OPS-15, OPS-19, AUTH-072, AUTH-094, ACCOUNTS-039). A deploy takes a release by its version: it refuses
 //! a version that no release has, sends the server the deployment's files from the release's tag,
 //! and runs that release's deploy.sh, which verifies the release's images before it pulls them.
 //! The other tasks run the deploy.sh of the release that the last deploy installed. The server
@@ -243,6 +243,20 @@ pub fn end_sessions(host: &str, whose: &str) -> ExitCode {
             quoted(whose)
         ),
     )
+}
+
+/// Shows what deleting the account that holds `email` on the deployment that SSH reaches at
+/// `host` would delete, or, when `confirm`, deletes it, through the API's subcommand
+/// `delete-account` (ACCOUNTS-039, ACCOUNTS-040).
+pub fn delete_account(host: &str, email: &str, confirm: bool) -> ExitCode {
+    let mut command = format!(
+        "DEPLOYMENT={DEPLOYMENT} sh {DEPLOYMENT}/deploy.sh delete-account {}",
+        quoted(email)
+    );
+    if confirm {
+        command.push_str(" --confirm");
+    }
+    on_server(host, &command)
 }
 
 // part: files

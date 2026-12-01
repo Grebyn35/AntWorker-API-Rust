@@ -203,6 +203,7 @@ parts:
   - name: workspace_setup
     creates_workspaces: true
     paths:
+      - crates/app/src/composition/tasks/setup.rs
       - crates/app/src/modules/workspaces/emails/set_up.rs
       - crates/app/src/modules/workspaces/repo/setup.rs
       - crates/app/src/modules/workspaces/service/setup.rs
@@ -230,6 +231,7 @@ parts:
     module: superadmins
     creates_workspaces: true
     paths:
+      - crates/app/src/composition/tasks/superadmin.rs
       - crates/app/src/modules/access/repo/superadmin.rs
       - crates/app/src/modules/access/service/superadmin.rs
       - crates/app/src/modules/auth/service/second_factors/presence.rs
