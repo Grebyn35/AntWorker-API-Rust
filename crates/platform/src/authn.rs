@@ -385,7 +385,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Principal {
         let limits = RateLimits::from_request_parts(parts, state).await?;
         let user = principal.user_id.uuid();
         limits
-            .check(authenticator.user_bucket, user.as_bytes())
+            .check_user(authenticator.user_bucket, user.as_bytes())
             .await
             .map_err(|error| match error {
                 LimitError::RateLimited => rejection(RequestError::RateLimited),

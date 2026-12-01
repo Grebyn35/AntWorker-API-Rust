@@ -15,7 +15,7 @@ use crate::{
     authn::{Principal, SessionVerifier},
     authz::{AccessPolicy, Memberships, Snapshot},
     clock::{Clock, SharedClock},
-    db::{self, Checked, Database, UnitOfWork},
+    db::{self, ConnectionState, Database, UnitOfWork},
     errors::{self, Internal},
     lifecycle::Readiness,
     types::UserId,
@@ -88,7 +88,7 @@ pub struct ListenError(String);
 /// commits from then on is one the hub loads.
 pub async fn listen(database: &Database, clock: &dyn Clock) -> Result<Listener, ListenError> {
     let mut listener = database.listener();
-    if let Checked::Failed(failure) = listener.check(clock).await {
+    if let ConnectionState::Failed(failure) = listener.check(clock).await {
         return Err(ListenError(failure));
     }
     let failed = |error: Internal| ListenError(errors::chain(&error));

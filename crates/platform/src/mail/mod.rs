@@ -1,8 +1,8 @@
 //! Sending email (architecture §4, the platform spec's Sending email). A module renders each email it
 //! declares in its `emails.rs` into an [`Email`], [`Mail::send`] enqueues it in the module's unit
 //! of work, and the job `platform.send_email` sends it through the mail server, never inside a request
-//! (PLATFORM-021, ADR-0001). Each send takes the proof that a per-action limit counted the action
-//! that sends the email, a [`Checked`] (SEC-13, ADR-0272).
+//! (PLATFORM-021, ADR-0001). Each send takes a [`Checked`], the proof that the email may be sent,
+//! which says where one comes from (SEC-13, ADR-0272).
 //!
 //! The job `platform.send_email` (OPS-09) is owned by this area, triggered by `Mail::send`, and touches no
 //! table but the queue's own. A run that sent the email and then stopped, before its success was written,
@@ -134,7 +134,9 @@ struct Delivery {
     email: Email,
 }
 
-impl Job for Delivery {
+/// A job whose run sends an email, which only [`Mail::send`] enqueues, with the [`Checked`] that
+/// it takes (SEC-13).
+impl Job<Checked> for Delivery {
     const KIND: &'static str = "platform.send_email";
     /// The platform spec's Sending email says why 12 (PLATFORM-021).
     const MOST_ATTEMPTS: u32 = 12;
@@ -179,14 +181,14 @@ impl Mail {
     }
 
     /// Enqueues `email` in `uow`, to be sent for `scope` once `uow` commits (PLATFORM-021), or
-    /// does nothing with email off (PLATFORM-022), given the proof that a per-action limit
-    /// counted the action that sends it (SEC-13).
+    /// does nothing with email off (PLATFORM-022), given a [`Checked`], the proof that the email
+    /// may be sent (SEC-13).
     pub async fn send(
         &self,
         uow: &mut UnitOfWork,
         scope: JobScope,
         email: Email,
-        _checked: &Checked,
+        checked: &Checked,
     ) -> Result<(), Internal> {
         let Some(sender) = &self.sender else {
             return Ok(());
@@ -196,13 +198,13 @@ impl Mail {
             message_id: format!("<{id}@{}>", sender.transport.domain()),
             email,
         };
-        uow.enqueue(scope, &delivery).await
+        uow.enqueue_email(scope, &delivery, checked).await
     }
 
     /// Registers the job that sends what [`Mail::send`] enqueued.
     pub fn register(&self, jobs: &mut Jobs) -> Result<(), Duplicate> {
         let mail = self.clone();
-        jobs.queued(move |_, delivery: Delivery| {
+        jobs.queued_email(move |_, delivery: Delivery, _| {
             let mail = mail.clone();
             async move { mail.deliver(delivery).await }
         })
@@ -230,10 +232,9 @@ impl Mail {
     /// Sends `email` at once, with a new `Message-ID`, from the run of a job that made a secret
     /// the email holds, such as a verification code, so no job's payload holds it (SEC-03); or
     /// sends nothing with email off (PLATFORM-022). A failure tells the job whether its next
-    /// attempt may succeed, as `platform.send_email`'s does (PLATFORM-021), given the proof that
-    /// a per-action limit counted the action that enqueued the job, which the dispatcher gave its
-    /// run (SEC-13). Only a job's handler calls it, since no request waits on the mail server;
-    /// clippy bans it elsewhere.
+    /// attempt may succeed, as `platform.send_email`'s does (PLATFORM-021), given the [`Checked`]
+    /// that the dispatcher gave the run (SEC-13). Only a job's handler calls it, since no request
+    /// waits on the mail server; clippy bans it elsewhere.
     pub async fn send_now(&self, email: Email, _checked: &Checked) -> Result<(), JobFailure> {
         let Some(sender) = &self.sender else {
             return Ok(());

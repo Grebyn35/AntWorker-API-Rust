@@ -27,7 +27,7 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions},
 };
 
-pub(crate) use listener::{Checked, Listener, Received};
+pub(crate) use listener::{ConnectionState, Listener, Received};
 pub use migrations::{MigrateError, SchemaProblem, Versions, migrate};
 pub(crate) use queue::{ClaimedJob, ClaimedSchedule};
 pub use roles::{Admin, BootstrapError, RoleProblem, bootstrap};

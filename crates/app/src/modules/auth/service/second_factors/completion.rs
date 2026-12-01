@@ -7,13 +7,13 @@ use platform::{
     db::UnitOfWork,
     hashing::sha256,
     random,
-    rate_limit::{self, RateLimits},
+    rate_limit::{Checked, RateLimits},
     types::{Client, Secret, Timestamp, UserId},
 };
 
 use super::{
     FactorChange,
-    checks::{Checked, count},
+    checks::{Verdict, count},
 };
 use crate::modules::{
     accounts,
@@ -132,8 +132,8 @@ impl Auth {
             )
             .await?
         {
-            Checked::Passed(used) => used,
-            Checked::Wrong => {
+            Verdict::Passed(used) => used,
+            Verdict::Wrong => {
                 return Err(self
                     .wrong_factor(
                         uow,
@@ -144,7 +144,7 @@ impl Auth {
                     .await?);
             }
             // A removal of the app deleted the challenge too, which the claim below would find.
-            Checked::NoApp | Checked::Missing => return Err(AuthError::InvalidChallenge),
+            Verdict::NoApp | Verdict::Missing => return Err(AuthError::InvalidChallenge),
         };
         if !factors::claim_challenge(&mut uow, user_id, challenge.id).await? {
             return Err(AuthError::InvalidChallenge);
@@ -161,7 +161,7 @@ impl Auth {
         &self,
         mut uow: UnitOfWork,
         (challenge, held): (factors::StoredChallenge, Held),
-        (used, checked): (Option<i64>, &rate_limit::Checked),
+        (used, checked): (Option<i64>, &Checked),
     ) -> Result<(Session, Tokens, DeviceToken), AuthError> {
         let user_id = challenge.user_id;
         let address = accounts::address(&mut uow, user_id)

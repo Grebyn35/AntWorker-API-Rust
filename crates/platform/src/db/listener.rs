@@ -39,9 +39,9 @@ pub(crate) struct Listener {
     connection: Option<PgListener>,
 }
 
-/// What a check of the connection found.
+/// The state of the connection, as a check found it.
 #[derive(Debug)]
-pub(crate) enum Checked {
+pub(crate) enum ConnectionState {
     /// The connection that was open answered.
     Answered,
     /// A new connection opened and listens, so notifications sent without one were lost.
@@ -90,14 +90,14 @@ impl Database {
 impl Listener {
     /// Checks the connection, or opens it and listens when it has none, within the check's
     /// timeout, and records the result in `platform.database_reachable` (PLATFORM-069).
-    pub(crate) async fn check(&mut self, clock: &dyn Clock) -> Checked {
+    pub(crate) async fn check(&mut self, clock: &dyn Clock) -> ConnectionState {
         let checked = self.answer(clock).await;
-        let reachable = !matches!(checked, Checked::Failed(_));
+        let reachable = !matches!(checked, ConnectionState::Failed(_));
         DATABASE_REACHABLE.set(u64::from(reachable), [self.database.clone().into()]);
         checked
     }
 
-    async fn answer(&mut self, clock: &dyn Clock) -> Checked {
+    async fn answer(&mut self, clock: &dyn Clock) -> ConnectionState {
         if let Some(connection) = self.connection.as_mut() {
             let answered = within(
                 clock,
@@ -105,7 +105,7 @@ impl Listener {
             )
             .await;
             if matches!(answered, Ok(Ok(_))) {
-                return Checked::Answered;
+                return ConnectionState::Answered;
             }
             // A connection that failed its check is dropped: sqlx then sends it `UNLISTEN` in a
             // task of its own, and returns it to the pool of one, which the next connection waits
@@ -115,10 +115,12 @@ impl Listener {
         match within(clock, self.connect()).await {
             Ok(Ok(connection)) => {
                 self.connection = Some(connection);
-                Checked::Connected
+                ConnectionState::Connected
             }
-            Ok(Err(error)) => Checked::Failed(errors::chain(&error)),
-            Err(TimedOut) => Checked::Failed("no answer within the check's timeout".to_owned()),
+            Ok(Err(error)) => ConnectionState::Failed(errors::chain(&error)),
+            Err(TimedOut) => {
+                ConnectionState::Failed("no answer within the check's timeout".to_owned())
+            }
         }
     }
 

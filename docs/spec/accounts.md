@@ -160,7 +160,7 @@ The account that the setup subcommand creates for an owner registered nowhere, a
 
 ### Deleting an account
 
-`auth` confirms a user's deletion of their own account, as AUTH-023 says, opens the unit of work, and calls `Deletion::delete` with the user's `Erasure`, which `Erasure::own` builds from their `Principal`; the operator's subcommand calls it as its own section says (The operator's deletion). `Deletion::delete`:
+`auth` confirms a user's deletion of their own account, as AUTH-023 says, opens the unit of work, and calls `Deletion::delete` with the user's `Erasure`, which `Erasure::own` builds from their `Principal` and the proof that the deletion counted in its bucket (AUTH-024); the operator's subcommand calls it as its own section says (The operator's deletion). `Deletion::delete`:
 
 1. Holds the user's row `FOR NO KEY UPDATE`, against every other change of it. When another deletion of the account deleted the row while this one waited for it, this deletion finds none, and is done (ACCOUNTS-019).
 2. Has `access` lock every membership of the user, `FOR UPDATE`, and refuse the deletion while a workspace they own has another member (ACCOUNTS-012, ACCESS-008). It then locks every export of the user's, `FOR UPDATE`, waiting for a lock only as long as the deletion of the user's row does in step 4, and refuses as ACCOUNTS-016 says while one is locked (Exporting).

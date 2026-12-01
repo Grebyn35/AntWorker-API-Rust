@@ -18,7 +18,7 @@ use crate::{
     authn::{Principal, SessionVerifier},
     authz::{AccessPolicy, Memberships},
     clock::SharedClock,
-    db::{self, Checked, Database, Received},
+    db::{self, ConnectionState, Database, Received},
     errors::{self, Internal},
     lifecycle::Readiness,
     telemetry::{
@@ -155,12 +155,12 @@ impl Task {
     /// so the hub closes every stream; otherwise it tries again what it owes.
     async fn check(&mut self) {
         match self.listener.check(self.clock.as_ref()).await {
-            Checked::Failed(failure) => self.reached(Some(failure)),
-            Checked::Connected => {
+            ConnectionState::Failed(failure) => self.reached(Some(failure)),
+            ConnectionState::Connected => {
                 self.reached(None);
                 self.reconnected().await;
             }
-            Checked::Answered => {
+            ConnectionState::Answered => {
                 self.reached(None);
                 self.settle().await;
             }

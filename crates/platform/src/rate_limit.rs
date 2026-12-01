@@ -158,27 +158,44 @@ impl RateLimits {
         Self { limiter, counted }
     }
 
-    /// Counts the request in the bucket of `bucket`'s kind for `value`, and refuses it once the
-    /// bucket is full (PLATFORM-011). A request it lets through gets the proof that a per-action
-    /// limit counted it, which sending an email takes (SEC-13).
+    /// Counts the request in the bucket of `bucket`'s kind for `value`, a per-action limit's that
+    /// the module names, and refuses it once the bucket is full (PLATFORM-011). A request it lets
+    /// through gets the proof that a per-action limit counted it, which sending an email takes
+    /// (SEC-13).
     pub async fn check(&self, bucket: Bucket, value: &[u8]) -> Result<Checked, LimitError> {
+        self.count(bucket, value).await?;
+        Ok(Checked(()))
+    }
+
+    /// Counts the request in the user limit's bucket, `bucket`, for `value`, the user's ID, and
+    /// refuses it once the bucket is full, as [`RateLimits::check`] counts a per-action limit's,
+    /// but gives no proof: the user limit counts each request of the user, and no action
+    /// (PLATFORM-054).
+    pub(crate) async fn check_user(&self, bucket: Bucket, value: &[u8]) -> Result<(), LimitError> {
+        self.count(bucket, value).await
+    }
+
+    /// Counts the request in the bucket of `bucket`'s kind for `value`, records the count among
+    /// the request's, and refuses the request once the bucket is full (PLATFORM-011).
+    async fn count(&self, bucket: Bucket, value: &[u8]) -> Result<(), LimitError> {
         let count = self.limiter.count(bucket, value).await?;
         self.counted.push(count);
         if count.refused() {
             return Err(LimitError::RateLimited);
         }
-        Ok(Checked(()))
+        Ok(())
     }
 }
 
-/// The proof that a per-action limit counted an action, and let it through, which sending an
-/// email takes, so that no action sends one that no bucket counted (SEC-13, ADR-0272): through
-/// `Mail::send` or `Mail::send_now`, or by enqueuing a job whose run sends one, through
-/// `UnitOfWork::enqueue_email`. [`RateLimits::check`] gives one. So do the dispatcher, to each
-/// run of a job that `enqueue_email` enqueued, and an account's `Erasure`, for the deletion that
-/// it was built for, each standing for a proof that `platform` took; and, for an email that a
-/// subcommand that an operator runs sends, which no route's action sends,
-/// [`Checked::operator`].
+/// The proof that an email may be sent, which sending one takes, through `Mail::send` or
+/// `Mail::send_now`, or by enqueuing a job whose run sends one, through
+/// `UnitOfWork::enqueue_email`, so that no route's action sends one that no per-action limit
+/// counted (SEC-13, ADR-0272). [`RateLimits::check`] gives one once a per-action limit counted the
+/// route's action and let it through. The dispatcher gives one to each run of a job that
+/// `enqueue_email` enqueued, for the one that the enqueue took, and an account's `Erasure` one to
+/// its deletion's email, for the one that `Erasure::own` took, or, for the operator's deletion,
+/// for the operator's. [`Checked::operator`] gives one for an email that a subcommand that an
+/// operator runs sends, which no per-action limit counts, since no route's action sends it.
 #[derive(Debug)]
 pub struct Checked(());
 

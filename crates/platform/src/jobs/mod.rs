@@ -72,10 +72,11 @@ static DELAY: Gauge<0> = Gauge::new(
 /// change is a new kind.
 ///
 /// A job whose run sends an email implements `Job<Checked>`, which only
-/// [`UnitOfWork::enqueue_email`](crate::db::UnitOfWork::enqueue_email) enqueues, given the proof
-/// that a per-action limit counted the request, and only [`Jobs::queued_email`] registers, whose
-/// handler gets a proof to send with; any other job implements `Job`, which `enqueue` enqueues
-/// and `queued` registers (SEC-13, ADR-0272).
+/// [`UnitOfWork::enqueue_email`](crate::db::UnitOfWork::enqueue_email) enqueues, given a
+/// `Checked`, the proof that the email may be sent, and only [`Jobs::queued_email`] registers,
+/// whose handler gets one to send with; any other job implements `Job`, which `enqueue` enqueues
+/// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so a kind is
+/// declared by one payload type (OPS-09, SEC-13, ADR-0272).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a `Job<{Proof}>`",
     note = "a job whose run sends an email implements `Job<Checked>`, which `UnitOfWork::enqueue_email` enqueues and `Jobs::queued_email` registers, and any other implements `Job`, which `enqueue` and `queued` take (SEC-13)"
@@ -176,9 +177,8 @@ impl Jobs {
     }
 
     /// Registers `handler` for the jobs of kind `J`, whose run sends an email, as `queued`
-    /// registers a job, handing it, for each run, the proof to send with: a request enqueued the
-    /// job through `UnitOfWork::enqueue_email`, once a per-action limit counted it (SEC-13,
-    /// ADR-0272).
+    /// registers a job, handing it, for each run, a `Checked` to send with, for the one that
+    /// `UnitOfWork::enqueue_email` took when it enqueued the job (SEC-13, ADR-0272).
     pub fn queued_email<J, F, Fut>(&mut self, handler: F) -> Result<(), Duplicate>
     where
         J: Job<Checked>,

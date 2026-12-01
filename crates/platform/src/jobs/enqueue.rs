@@ -1,5 +1,5 @@
-//! What a unit of work does to the queue: enqueuing a job, with the proof that a per-action limit
-//! counted the request for one whose run sends an email (SEC-13), and deleting the jobs of a
+//! What a unit of work does to the queue: enqueuing a job, with a `Checked`, the proof that an
+//! email may be sent, for one whose run sends an email (SEC-13), and deleting the jobs of a
 //! workspace or a user that it deletes (DATA-23).
 
 use super::{Job, JobScope};
@@ -19,10 +19,9 @@ impl UnitOfWork {
         self.insert(J::KIND, scope, serde_json::to_value(job)).await
     }
 
-    /// Enqueues `job`, whose run sends an email, as [`UnitOfWork::enqueue`] enqueues a job, given
-    /// the proof that a per-action limit counted the request, so that the job sends no email that
-    /// no bucket counted; the dispatcher gives each of its runs a proof of its own, to send with
-    /// (SEC-13, ADR-0272).
+    /// Enqueues `job`, whose run sends an email, as [`UnitOfWork::enqueue`] enqueues a job, given a
+    /// [`Checked`], the proof that the email may be sent, which the action that enqueues it holds;
+    /// the dispatcher gives each of its runs one of its own, to send with (SEC-13, ADR-0272).
     pub async fn enqueue_email<J: Job<Checked>>(
         &mut self,
         scope: JobScope,

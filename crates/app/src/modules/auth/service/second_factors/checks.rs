@@ -10,7 +10,7 @@ use platform::{
     errors::{Internal, RequestError},
     hashing::sha256,
     jobs::JobScope,
-    rate_limit::{self, Bucket, LimitError, RateLimits},
+    rate_limit::{Bucket, Checked, LimitError, RateLimits},
     types::{EmailAddress, UserId},
 };
 
@@ -30,7 +30,7 @@ use crate::modules::{
 };
 
 /// What a check of a second factor found.
-pub(super) enum Checked {
+pub(super) enum Verdict {
     /// The account has no app, so no code is asked for.
     NoApp,
     /// The account has an app, and the request gave no code.
@@ -46,15 +46,15 @@ impl Auth {
     /// change of the password's, once their password matched in `uow`: nothing for an account
     /// without an app, or else `proof`, which must be the app's code or a recovery code. A wrong
     /// one is recorded in the caller's log, whose unit of work commits before the answer
-    /// (AUTH-065, ARCH-11). Its bucket counted the request before `uow` opened (AUTH-061), and
-    /// the check of the password counted it in the user's (AUTH-022), which `checked` proves, as
+    /// (AUTH-065, ARCH-11). Its bucket counted the request before `uow` opened (AUTH-061), and so
+    /// did the user's bucket of password checks (AUTH-022, AUTH-080), which `checked` proves, as
     /// the email that tells of a recovery code's use takes (SEC-13). It locks the password
     /// identity, then the app, the order of every operation that locks both (DATA-20).
     pub(in crate::modules::auth::service) async fn check_signed_in_factor(
         &self,
         mut uow: UnitOfWork,
         principal: &Principal,
-        (proof, checked): (Option<&FactorProof>, &rate_limit::Checked),
+        (proof, checked): (Option<&FactorProof>, &Checked),
     ) -> Result<UnitOfWork, AuthError> {
         let user_id = principal.user_id();
         // The password identity before the app, as a sign-in's completion locks them, since a
@@ -65,9 +65,9 @@ impl Auth {
             .check_factor(&mut uow, principal.audit_scope(), user_id, proof)
             .await?
         {
-            Checked::NoApp => Ok(uow),
-            Checked::Missing => Err(AuthError::SecondFactorRequired),
-            Checked::Wrong => Err(self
+            Verdict::NoApp => Ok(uow),
+            Verdict::Missing => Err(AuthError::SecondFactorRequired),
+            Verdict::Wrong => Err(self
                 .wrong_factor(
                     uow,
                     principal.audit_scope(),
@@ -75,7 +75,7 @@ impl Auth {
                     AuthError::WrongSecondFactor,
                 )
                 .await?),
-            Checked::Passed(used) => {
+            Verdict::Passed(used) => {
                 if let Some(left) = used {
                     let address = accounts::address(&mut uow, user_id)
                         .await?
@@ -105,18 +105,18 @@ impl Auth {
         &self,
         mut uow: UnitOfWork,
         user_id: UserId,
-        (address, scope, checked): (&EmailAddress, JobScope, &rate_limit::Checked),
+        (address, scope, checked): (&EmailAddress, JobScope, &Checked),
         proof: Option<&FactorProof>,
     ) -> Result<UnitOfWork, AuthError> {
         let attempt = AuditScope::attempt(user_id);
         repo::password_identity_for_update(&mut uow, user_id).await?;
         match self.check_factor(&mut uow, attempt, user_id, proof).await? {
-            Checked::NoApp | Checked::Passed(None) => Ok(uow),
-            Checked::Missing => Err(AuthError::SecondFactorMissing),
-            Checked::Wrong => Err(self
+            Verdict::NoApp | Verdict::Passed(None) => Ok(uow),
+            Verdict::Missing => Err(AuthError::SecondFactorMissing),
+            Verdict::Wrong => Err(self
                 .wrong_factor(uow, attempt, user_id, AuthError::InvalidSecondFactor)
                 .await?),
-            Checked::Passed(Some(left)) => {
+            Verdict::Passed(Some(left)) => {
                 self.tell_factor_changed(
                     &mut uow,
                     scope,
@@ -176,12 +176,12 @@ impl Auth {
         scope: AuditScope,
         user_id: UserId,
         proof: Option<&FactorProof>,
-    ) -> Result<Checked, AuthError> {
+    ) -> Result<Verdict, AuthError> {
         let Some(app) = factors::app_for_update(uow, user_id).await? else {
-            return Ok(Checked::NoApp);
+            return Ok(Verdict::NoApp);
         };
         let Some(proof) = proof else {
-            return Ok(Checked::Missing);
+            return Ok(Verdict::Missing);
         };
         let checked = match proof {
             FactorProof::App(code) => {
@@ -193,9 +193,9 @@ impl Auth {
                     Some(step) => {
                         let resealed = self.reseal(&binding, &app.secret, &secret)?;
                         factors::record_step(uow, user_id, app.id, step, resealed.as_ref()).await?;
-                        Checked::Passed(None)
+                        Verdict::Passed(None)
                     }
-                    None => Checked::Wrong,
+                    None => Verdict::Wrong,
                 }
             }
             FactorProof::Recovery(code) => {
@@ -211,14 +211,14 @@ impl Auth {
                             Entry::new(audit::RECOVERY_CODE_USED, audit::RECOVERY_CODE, id),
                         )
                         .await?;
-                        Checked::Passed(Some(factors::count_recovery_codes(uow, user_id).await?))
+                        Verdict::Passed(Some(factors::count_recovery_codes(uow, user_id).await?))
                     }
-                    None => Checked::Wrong,
+                    None => Verdict::Wrong,
                 }
             }
         };
         metrics::factor_check(match checked {
-            Checked::Wrong => FactorCheck::WrongCode,
+            Verdict::Wrong => FactorCheck::WrongCode,
             _ => FactorCheck::Passed,
         });
         Ok(checked)
@@ -281,7 +281,7 @@ pub(super) async fn count(
     limits: &RateLimits,
     bucket: Bucket,
     key: &[u8],
-) -> Result<rate_limit::Checked, AuthError> {
+) -> Result<Checked, AuthError> {
     limits.check(bucket, key).await.map_err(|error| {
         if matches!(error, LimitError::RateLimited) {
             metrics::factor_check(FactorCheck::RateLimited);
