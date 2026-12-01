@@ -72,6 +72,7 @@ Three actions are exceptions to the rank of members, and each has its own rule:
 - Check: `test` (ACCESS-004, WORKSPACES-006, WORKSPACES-013, WORKSPACES-014, WORKSPACES-015, WORKSPACES-017). Each route that changes or removes a member, or assigns a role, has tests that act on a target of equal rank, and of higher rank wherever one can exist, and that assign an equal and a higher role.
   So has each route that acts on an invitation, an offer of a role. <!-- part: invitations -->
   Transfer, leave and deletion each have tests, including an owner trying to leave, and an admin trying to delete.
+  So have a superadmin's transfer and deletion, including a transfer to the owner (WORKSPACES-030, WORKSPACES-032, WORKSPACES-033). <!-- part: superadmins -->
 
 ## Requests and responses
 
