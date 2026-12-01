@@ -622,18 +622,21 @@ impl Server {
              \x20 - {name: logs, uid: grafanacloud-logs, type: loki, url: http://127.0.0.1:3100}\n\
              \x20 - {name: traces, uid: grafanacloud-traces, type: tempo, url: http://127.0.0.1:3200}\n",
         );
+        // Grafana's first start migrates its database, whose every step waits for the disk; the
+        // stand-in keeps it in memory, since nothing it holds outlives the test. The database,
+        // SQLite, keeps a write-ahead log, so that a read goes on while Grafana writes: in
+        // SQLite's default mode, a request whose read meets the lock of a write can answer 500,
+        // `database is locked`, and the import's requests don't ask again.
         self.shell_ok(&format!(
             "set -e
             mkdir -p {DEPLOYMENT}/certs
             cp /root/grafana/ca.crt {DEPLOYMENT}/certs/managed-grafana-ca.crt
             docker run --detach --quiet --name grafana --publish 3443:3000 --volume /root/grafana:/grafana:ro \
                 --volume /root/grafana/datasources:/etc/grafana/provisioning/datasources:ro \
-                --tmpfs /var/lib/grafana:uid=472,gid=0,mode=0775 \
+                --tmpfs /var/lib/grafana:uid=472,gid=0,mode=0775 --env GF_DATABASE_WAL=true \
                 --env GF_SERVER_PROTOCOL=https --env GF_SERVER_CERT_FILE=/grafana/server.crt \
                 --env GF_SERVER_CERT_KEY=/grafana/server.key {image} > /dev/null"
         ));
-        // Grafana's first start migrates its database, whose every step waits for the disk; the
-        // stand-in keeps it in memory, since nothing it holds outlives the test.
         self.managed_grafana_until_ready();
         let account = self.managed_grafana(
             "POST",
@@ -674,7 +677,10 @@ impl Server {
 
     /// Sends `method` for `path` to the stand-in managed Grafana as its administrator, with the
     /// JSON `body` unless it is empty, once Grafana answers, asking every two seconds under a
-    /// timeout of a minute, and returns the answer's body. Panics if Grafana refuses.
+    /// timeout of a minute, and returns the body of its last answer. Panics if Grafana refuses,
+    /// with that body. curl writes the body to a file, which it empties before it asks again: on
+    /// its standard output, the body of an answer that it asks again after would precede the next
+    /// one's.
     pub fn managed_grafana(&self, method: &str, path: &str, body: &str) -> String {
         let curl = curl_image();
         let address = self
@@ -686,13 +692,19 @@ impl Server {
         } else {
             "--data-binary @/request.json"
         };
+        // curl's image runs it as a user of its own, which writes into the directory.
         self.shell_ok(&format!(
-            "docker run --rm --quiet --volume /root/grafana/ca.crt:/ca.crt:ro \
-                --volume /root/grafana/request.json:/request.json:ro {curl} --silent --show-error \
+            "mkdir -p -m 0777 /root/grafana/answer && rm -f /root/grafana/answer/body
+            docker run --rm --quiet --volume /root/grafana/ca.crt:/ca.crt:ro \
+                --volume /root/grafana/request.json:/request.json:ro \
+                --volume /root/grafana/answer:/answer {curl} --silent --show-error \
                 --fail-with-body --retry 1000 --retry-max-time 60 --max-time 10 --retry-all-errors \
-                --retry-delay 2 --cacert /ca.crt \
+                --retry-delay 2 --cacert /ca.crt --output /answer/body \
                 --user admin:admin --header 'Content-Type: application/json' --request {method} {data} \
-                https://{address}:3443{path}"
+                https://{address}:3443{path}
+            answered=$?
+            cat /root/grafana/answer/body 2> /dev/null
+            exit $answered"
         ))
     }
 
