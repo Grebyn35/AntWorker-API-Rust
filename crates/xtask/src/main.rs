@@ -165,8 +165,9 @@ enum Command {
     #[command(name = "check-table-ownership")]
     TableOwnership,
     /// Fails on a source file or a deploy script over 500 lines, a module's file outside ARCH-03's
-    /// set, a module without its error.rs, an exception to `dead_code`, and a job declared outside
-    /// its module's jobs.rs or with a kind of another module's.
+    /// set, a module without its error.rs, an exception to `dead_code`, a job declared outside its
+    /// module's jobs.rs or with a kind of another module's, and a job's kind that another
+    /// implementation of `Job` declares, or that it can't read.
     #[command(name = "check-layout")]
     Layout,
     /// Fails on a migration whose name holds no module, on a migration that the newest release

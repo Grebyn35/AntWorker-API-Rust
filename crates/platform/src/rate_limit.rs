@@ -201,9 +201,9 @@ pub struct Checked(());
 
 impl Checked {
     /// A proof that stands for one that `platform` took: the one that the dispatcher gives each
-    /// run of a job that a request enqueued with one, and the one that an account's `Erasure`
-    /// gives its deletion's email, for the proof that `Erasure::own` took, or for the operator's
-    /// deletion.
+    /// run of a job that `UnitOfWork::enqueue_email` enqueued, and the one that an account's
+    /// `Erasure` gives its deletion's email, for the proof that `Erasure::own` took, or for the
+    /// operator's deletion.
     pub(crate) fn new() -> Self {
         Self(())
     }
@@ -216,7 +216,8 @@ impl Checked {
         Self(())
     }
 
-    /// The proof for the tests, which send emails and enqueue jobs that no request counted.
+    /// The proof for the tests, which send emails and enqueue jobs that no per-action limit
+    /// counted.
     #[cfg(feature = "test-support")]
     pub fn for_tests() -> Self {
         Self(())

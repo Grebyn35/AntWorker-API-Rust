@@ -30,7 +30,7 @@ use crate::modules::{
 };
 
 /// What a check of a second factor found.
-pub(super) enum Verdict {
+pub(super) enum FactorFound {
     /// The account has no app, so no code is asked for.
     NoApp,
     /// The account has an app, and the request gave no code.
@@ -65,9 +65,9 @@ impl Auth {
             .check_factor(&mut uow, principal.audit_scope(), user_id, proof)
             .await?
         {
-            Verdict::NoApp => Ok(uow),
-            Verdict::Missing => Err(AuthError::SecondFactorRequired),
-            Verdict::Wrong => Err(self
+            FactorFound::NoApp => Ok(uow),
+            FactorFound::Missing => Err(AuthError::SecondFactorRequired),
+            FactorFound::Wrong => Err(self
                 .wrong_factor(
                     uow,
                     principal.audit_scope(),
@@ -75,7 +75,7 @@ impl Auth {
                     AuthError::WrongSecondFactor,
                 )
                 .await?),
-            Verdict::Passed(used) => {
+            FactorFound::Passed(used) => {
                 if let Some(left) = used {
                     let address = accounts::address(&mut uow, user_id)
                         .await?
@@ -111,12 +111,12 @@ impl Auth {
         let attempt = AuditScope::attempt(user_id);
         repo::password_identity_for_update(&mut uow, user_id).await?;
         match self.check_factor(&mut uow, attempt, user_id, proof).await? {
-            Verdict::NoApp | Verdict::Passed(None) => Ok(uow),
-            Verdict::Missing => Err(AuthError::SecondFactorMissing),
-            Verdict::Wrong => Err(self
+            FactorFound::NoApp | FactorFound::Passed(None) => Ok(uow),
+            FactorFound::Missing => Err(AuthError::SecondFactorMissing),
+            FactorFound::Wrong => Err(self
                 .wrong_factor(uow, attempt, user_id, AuthError::InvalidSecondFactor)
                 .await?),
-            Verdict::Passed(Some(left)) => {
+            FactorFound::Passed(Some(left)) => {
                 self.tell_factor_changed(
                     &mut uow,
                     scope,
@@ -176,14 +176,14 @@ impl Auth {
         scope: AuditScope,
         user_id: UserId,
         proof: Option<&FactorProof>,
-    ) -> Result<Verdict, AuthError> {
+    ) -> Result<FactorFound, AuthError> {
         let Some(app) = factors::app_for_update(uow, user_id).await? else {
-            return Ok(Verdict::NoApp);
+            return Ok(FactorFound::NoApp);
         };
         let Some(proof) = proof else {
-            return Ok(Verdict::Missing);
+            return Ok(FactorFound::Missing);
         };
-        let checked = match proof {
+        let found = match proof {
             FactorProof::App(code) => {
                 let binding = Binding::new(APPS, SECRET, app.id);
                 let secret =
@@ -193,9 +193,9 @@ impl Auth {
                     Some(step) => {
                         let resealed = self.reseal(&binding, &app.secret, &secret)?;
                         factors::record_step(uow, user_id, app.id, step, resealed.as_ref()).await?;
-                        Verdict::Passed(None)
+                        FactorFound::Passed(None)
                     }
-                    None => Verdict::Wrong,
+                    None => FactorFound::Wrong,
                 }
             }
             FactorProof::Recovery(code) => {
@@ -211,17 +211,19 @@ impl Auth {
                             Entry::new(audit::RECOVERY_CODE_USED, audit::RECOVERY_CODE, id),
                         )
                         .await?;
-                        Verdict::Passed(Some(factors::count_recovery_codes(uow, user_id).await?))
+                        FactorFound::Passed(Some(
+                            factors::count_recovery_codes(uow, user_id).await?,
+                        ))
                     }
-                    None => Verdict::Wrong,
+                    None => FactorFound::Wrong,
                 }
             }
         };
-        metrics::factor_check(match checked {
-            Verdict::Wrong => FactorCheck::WrongCode,
+        metrics::factor_check(match found {
+            FactorFound::Wrong => FactorCheck::WrongCode,
             _ => FactorCheck::Passed,
         });
-        Ok(checked)
+        Ok(found)
     }
 
     /// `secret`, sealed anew under the key ring's current version, when `stored` is sealed under

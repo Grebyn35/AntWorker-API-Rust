@@ -13,7 +13,7 @@ use platform::{
 
 use super::{
     FactorChange,
-    checks::{Verdict, count},
+    checks::{FactorFound, count},
 };
 use crate::modules::{
     accounts,
@@ -132,8 +132,8 @@ impl Auth {
             )
             .await?
         {
-            Verdict::Passed(used) => used,
-            Verdict::Wrong => {
+            FactorFound::Passed(used) => used,
+            FactorFound::Wrong => {
                 return Err(self
                     .wrong_factor(
                         uow,
@@ -144,7 +144,7 @@ impl Auth {
                     .await?);
             }
             // A removal of the app deleted the challenge too, which the claim below would find.
-            Verdict::NoApp | Verdict::Missing => return Err(AuthError::InvalidChallenge),
+            FactorFound::NoApp | FactorFound::Missing => return Err(AuthError::InvalidChallenge),
         };
         if !factors::claim_challenge(&mut uow, user_id, challenge.id).await? {
             return Err(AuthError::InvalidChallenge);

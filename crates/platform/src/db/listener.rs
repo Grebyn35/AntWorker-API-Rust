@@ -91,10 +91,10 @@ impl Listener {
     /// Checks the connection, or opens it and listens when it has none, within the check's
     /// timeout, and records the result in `platform.database_reachable` (PLATFORM-069).
     pub(crate) async fn check(&mut self, clock: &dyn Clock) -> ConnectionState {
-        let checked = self.answer(clock).await;
-        let reachable = !matches!(checked, ConnectionState::Failed(_));
+        let state = self.answer(clock).await;
+        let reachable = !matches!(state, ConnectionState::Failed(_));
         DATABASE_REACHABLE.set(u64::from(reachable), [self.database.clone().into()]);
-        checked
+        state
     }
 
     async fn answer(&mut self, clock: &dyn Clock) -> ConnectionState {

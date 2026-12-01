@@ -46,7 +46,7 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Data protection and privacy | ADR-0006, ADR-0007, ADR-0014, ADR-0031, ADR-0040, ADR-0271 |
 | Secure communication | ADR-0026 (TLS and HTTP Strict Transport Security (HSTS) at Caddy) |
 | Supply chain and malicious code | ADR-0021, ADR-0026 |
-| Business logic and anti-automation | ADR-0011, the spec of each module |
+| Business logic and anti-automation | ADR-0011, ADR-0272, the spec of each module |
 | Outbound requests | ADR-0026 on server-side request forgery (SSRF) |
 | Files | the `files` spec, ADR-0106 <!-- part: files --> |
 | API and web services | ADR-0008, ADR-0012 |
