@@ -128,6 +128,7 @@ The conversion of a request may read what the handler's state holds of the confi
 `ranges::Wanted` is such a type: it holds what a download asks of the bytes it serves.
 A service may take `Authorize<P>`, which only a request builds, where the handler hands it over (architecture §6): on a workspace route with a per-action limit, which counts before the service opens the unit of work.
 And on a workspace's upload route, whose service opens the unit of work once the bytes are stored (PLATFORM-073). <!-- part: files -->
+A service may take `AuthorizeSuperadmin` the same way, on a superadmin's route with a per-action limit (WORKSPACES-035, ADR-0270). <!-- part: superadmins -->
 - Why: business rules can be called from jobs and tests without HTTP.
 - Check: `ci: check-layers`.
 

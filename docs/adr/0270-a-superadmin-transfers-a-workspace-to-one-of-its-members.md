@@ -16,9 +16,11 @@ The alternatives were:
 - **A transfer that waits some days for the owner, who may cancel it.** It needs a pending transfer, a job that ends it and a route that cancels it, and an owner who is gone, whom the transfer serves, answers nothing.
 - **A superadmin naming the new owner by their user's ID**, or reading a workspace's members to find it. A superadmin sees no member but the owner, and a request for help names a person by their address.
 
+The transfer sends an email, so it has a per-action limit (SEC-13), and a count commits by itself, before the unit of work opens, since no request holds a pooled connection while it waits for a second (PLATFORM-011). The limit could count in the handler, which no route's does, or after an authorization in a transaction of its own that writes nothing, which would give the extractor a second way of authorizing, for one route; or the route could hand its service the extractor, as a workspace route with a per-action limit hands its service `Authorize<P>` (ARCH-09).
+
 ## Decision
 
-A superadmin transfers any workspace to one of its members other than its owner, whatever their role, whom they name by the address of the member's account, through `POST /v1/superadmin/workspaces/{workspace_id}/transfer`: the member becomes the owner, and the owner before an admin, as in an owner's transfer (ADR-0269, WORKSPACES-032). It needs what their deletion of a workspace needs: an authenticator app, and a session that proved its user within the last 5 minutes (SUPERADMINS-005, ADR-0148). It counts in a bucket of the superadmin's, since it sends an email (SEC-13, WORKSPACES-035). It is recorded in the workspace's log, which the owner before reads as an admin, and in the superadmin's own, each as a superadmin's act, and, with email on, an email tells the owner before (WORKSPACES-034). A path that names no workspace, an address that no member holds and one that the owner's account holds are refused, and change nothing (WORKSPACES-033).
+A superadmin transfers any workspace to one of its members other than its owner, whatever their role, whom they name by the address of the member's account, through `POST /v1/superadmin/workspaces/{workspace_id}/transfer`: the member becomes the owner, and the owner before an admin, as in an owner's transfer (ADR-0269, WORKSPACES-032). It needs what their deletion of a workspace needs: an authenticator app, and a session that proved its user within the last 5 minutes (SUPERADMINS-005, ADR-0148). It counts in a bucket of the superadmin's, since it sends an email (SEC-13, WORKSPACES-035): its route hands the service `AuthorizeSuperadmin`, which the service opens once the count passes, so a caller who is no superadmin counts too, and their requests beyond the limit answer 429, before anything authorizes or records them, as any request refused before its authorization. It is recorded in the workspace's log, which the owner before reads as an admin, and in the superadmin's own, each as a superadmin's act, and, with email on, an email tells the owner before (WORKSPACES-034). A path that names no workspace, an address that no member holds and one that the owner's account holds are refused, and change nothing (WORKSPACES-033).
 
 The owner decided the guarantee on 2026-11-29: a superadmin transfers any workspace, one that they don't own among them, to a member of it, whatever their role, and to nobody else. A superadmin who owns a workspace transfers it through their route as they would any other.
 
@@ -26,10 +28,10 @@ The owner decided the guarantee on 2026-11-29: a superadmin transfers any worksp
 
 - A workspace whose owner is gone keeps its content and its members, without an edit of the database.
 - A superadmin hands a workspace only to someone who has joined it, so to themselves only when they are a member.
-- The owner before can't refuse the transfer: they learn of it from the workspace's log, and, with email on, from the email.
+- The owner before can't refuse the transfer: they learn of it from the workspace's log, and, with email on, from the email, unless a deletion of the superadmin's account takes the email's job with the superadmin's other jobs before it is sent (DATA-23).
 - An answer tells a superadmin whether a member's account holds an address, which ADR-0062 doesn't give them otherwise: an address that no member holds changes nothing, and one that a member holds transfers the workspace, which both logs record.
 - A fork without superadmins has the owner's transfer alone.
 
 ## Status
 
-Proposed.
+Accepted.

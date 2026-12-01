@@ -25,4 +25,4 @@ The owner decided the guarantee on 2026-11-29.
 
 ## Status
 
-Proposed.
+Accepted.

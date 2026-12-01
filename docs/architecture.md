@@ -286,12 +286,15 @@ sequenceDiagram
   H->>H: timeout, body limit, query check, Principal (authn),<br/>user rate limit, idempotency key, parse to domain types
   H->>DB: on a workspace route without a per-action limit, BEGIN and authorize (authz)
   %% part: superadmins
-  H->>DB: on a superadmin's route, BEGIN and authorize (authz)
+  H->>DB: on a superadmin's route without a per-action limit, BEGIN and authorize (authz)
   %% end part: superadmins
   H->>S: call with domain types, and the unit of work where the handler began it
   %% part: files
   S->>DB: on a workspace's upload route, whose handler authorized in a transaction<br/>that wrote nothing, BEGIN and authorize again once the bytes are stored
   %% end part: files
+  %% part: superadmins
+  S->>DB: on a superadmin's route with a per-action limit, once it has counted,<br/>BEGIN and authorize (authz)
+  %% end part: superadmins
   S->>DB: on every other route, once any per-action limit has counted, BEGIN,<br/>and on a workspace route authorize (authz)
   S->>DB: domain writes + audit entries + events + jobs
   S->>DB: COMMIT
@@ -322,7 +325,7 @@ sequenceDiagram
    - On an upload route, whose group has a timeout and no body limit of its own, the order differs: once `Upload` has checked a `POST`'s `Idempotency-Key`, then the body's media type, without reading the body, the handler refuses a declared length over its module's limit, then, on a workspace's, checks that the caller may upload, through `Authorize::check`, in a short transaction that writes nothing, and only then reads the body, through `Upload`, in one of the replica's turns, before its service opens the unit of work, which on a workspace's authorizes the caller again (PLATFORM-073, PLATFORM-074). <!-- part: files -->
    - On a route that takes a batch of telemetry, whose group has a timeout and no body limit of its own, the handler reads the body through `Batch`, in one of the replica's turns, up to its module's limit, and parses none of it into request types: the service takes its bytes (PLATFORM-090). <!-- part: client_telemetry -->
    - The unit of work opens last, so no transaction waits on a slow client, and no request holds a pooled connection while it waits for a second one. On workspace routes, opening it produces `Authorized<P>`: inside the unit of work, the caller's membership in the workspace from the path is loaded and permission `P` checked (ADR-0002, ADR-0003). A missing membership is a 404, so the response never reveals whether the workspace exists.
-     On a superadmin's route, opening it produces `Superadmin`: inside the unit of work, the caller is read to be a superadmin, with a second factor (ADR-0062, ADR-0063), and a keyed route claims its key as its first statement after that. <!-- part: superadmins -->
+     On a superadmin's route, opening it produces `Superadmin`: inside the unit of work, the caller is read to be a superadmin, with a second factor (ADR-0062, ADR-0063), and a keyed route claims its key as its first statement after that. On one with a per-action limit, the handler hands the service its `AuthorizeSuperadmin`, which the service opens once the limit has counted (WORKSPACES-035). <!-- part: superadmins -->
      On other routes, and on a workspace route with a per-action limit, whose handler hands the service its `Authorize<P>`, the service opens it, once any per-action limit it checks has counted, such as the sign-in's (AUTH-006), after a read, in a transaction of its own that writes nothing, of what decides which limit counts, such as the sign-in's device token (ARCH-11).
 4. **The handler** calls the service with domain types only.
 5. **The service** performs its writes in its unit of work, and in the same transaction records audit entries, publishes events and enqueues jobs (ADR-0001, ADR-0006). For a request with an `Idempotency-Key`, the same transaction stores the operation's result under the key (API-12). Then it commits.

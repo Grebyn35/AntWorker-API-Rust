@@ -1,7 +1,7 @@
 //! The deployment's superadmins: the operator's subcommand `superadmin`, what authorizes a
 //! superadmin's routes, the list of every workspace, and a superadmin's creation, transfer and
 //! deletion of one (the superadmins spec, SUPERADMINS-001 to SUPERADMINS-008, the workspaces
-//! spec's "A superadmin's routes", WORKSPACES-029 to WORKSPACES-034, and ACCESS-011), with what a
+//! spec's "A superadmin's routes", WORKSPACES-029 to WORKSPACES-035, and ACCESS-011), with what a
 //! subcommand shows its operator (OPS-03).
 
 use http::Method;
@@ -1497,6 +1497,36 @@ async fn workspaces_035_each_superadmin_s_transfers_count_in_one_bucket_of_their
     );
     assert!(recorded.iter().all(|entry| entry.contains(&tom.user_id)));
     assert_eq!(told_jobs(&api).await, [format!("{} -", tom.user_id)]);
+}
+
+#[tokio::test]
+async fn workspaces_035_a_request_counts_once_its_body_parses_before_its_caller_is_authorized() {
+    let (api, [ada, _, bob, sam], workspace) = acme_and_a_superadmin().await;
+    second_factors::add_app(&api, &ada).await;
+    // Ten transfers of a caller who is no superadmin, each refused by the authorization.
+    for _ in 0..10 {
+        let refused = transfer(&api, &ada, &workspace, "bob@example.com").await;
+        assert_eq!(refused.status, 403);
+        assert_eq!(refused.json()["code"], "request.permission_denied");
+    }
+    // Ten of the superadmin's, each refused for its body.
+    for _ in 0..10 {
+        assert_eq!(transfer(&api, &sam, &workspace, "bob").await.status, 400);
+    }
+
+    let counted = transfer(&api, &ada, &workspace, "bob@example.com").await;
+    let not_counted = transfer(&api, &sam, &workspace, "bob@example.com").await;
+
+    // The refusals by the authorization counted, so the eleventh answers 429, unrecorded.
+    assert_eq!(counted.status, 429);
+    assert_eq!(counted.json()["code"], "request.rate_limited");
+    assert_eq!(entries(&api, "access.denied").await.0.len(), 10);
+    // The refusals of a body didn't count.
+    assert_eq!(not_counted.status, 204);
+    assert_eq!(
+        roles(&api, &workspace).await[2],
+        format!("{} owner", bob.user_id)
+    );
 }
 
 #[tokio::test]

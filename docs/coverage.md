@@ -38,8 +38,8 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Architecture and threat model | ADR-0022, ADR-0026 |
 | Authentication | ADR-0018, ADR-0026, ADR-0061, ADR-0063, ADR-0067, ADR-0139, ADR-0140, the `auth` spec |
 | Session management | ADR-0005, ADR-0018, ADR-0061 |
-| Access control | ADR-0002, ADR-0003, ADR-0004 |
-| A superadmin's access to every workspace | ADR-0062 <!-- part: superadmins --> |
+| Access control | ADR-0002, ADR-0003, ADR-0004, ADR-0269 |
+| A superadmin's access to every workspace | ADR-0062, ADR-0270 <!-- part: superadmins --> |
 | Validation, sanitization and encoding | ADR-0025, ADR-0008 |
 | Cryptography and stored data protection | ADR-0014, ADR-0026 |
 | Error handling and logging | ADR-0017, ADR-0007 |

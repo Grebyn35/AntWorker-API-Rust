@@ -42,8 +42,9 @@ pub trait SuperadminPolicy: Send + Sync {
 }
 
 /// The extractor of a superadmin's route: the caller, which proves nothing until
-/// [`AuthorizeSuperadmin::open`]. The handler calls it once its input is parsed, so the unit of
-/// work opens last (architecture §6).
+/// [`AuthorizeSuperadmin::open`]. The handler calls it once its input is parsed, or, on a route
+/// with a per-action limit, hands the extractor to the service, which calls it once the limit
+/// has counted, so the unit of work opens last (architecture §6).
 pub struct AuthorizeSuperadmin {
     principal: Principal,
     client: Client,
