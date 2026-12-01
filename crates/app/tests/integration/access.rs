@@ -617,7 +617,8 @@ const FIXTURES: &[Fixture] = &[
         headers: &[],
         success: StatusCode::NO_CONTENT,
     },
-    // The owner's target is an admin, the one role a transfer goes to (SEC-09).
+    // The owner's target is an admin, the role below the owner's, whom a transfer reaches as it
+    // reaches any other member (SEC-09).
     Fixture {
         method: "post",
         template: "/v1/workspaces/{workspace_id}/transfer",
@@ -1624,6 +1625,38 @@ async fn access_010_a_join_that_waited_for_a_superadmin_s_deletion_adds_no_membe
     assert_eq!(accepted.status, StatusCode::NOT_FOUND);
     assert_eq!(accepted.json()["code"], "invitations.not_found");
     assert!(joined(&api, &bob, &workspace).await.is_empty());
+}
+
+#[tokio::test]
+async fn access_010_a_join_that_waited_for_a_superadmin_s_transfer_joins_under_the_new_owner() {
+    let superadmin: Actor = |api, _| {
+        Box::pin(async move {
+            let sam = users::register(api, "sam@example.com").await;
+            crate::support::superadmins::make_with_app(api, &sam).await;
+            sam.access
+        })
+    };
+
+    let (api, bob, workspace, transferred, accepted) = answering_while(
+        superadmin,
+        ACCEPT,
+        Method::POST,
+        |workspace| format!("/v1/superadmin/workspaces/{workspace}/transfer"),
+        |_| Some(serde_json::json!({ "email": "grace@example.com" })),
+    )
+    .await;
+
+    assert_eq!(transferred, StatusCode::NO_CONTENT);
+    assert_eq!(accepted.status, StatusCode::OK);
+    assert_eq!(joined(&api, &bob, &workspace).await, ["member"]);
+    let owners = api
+        .database()
+        .owner_reads(&format!(
+            "SELECT role::text FROM workspace_memberships m JOIN users u ON u.id = m.user_id \
+             WHERE m.workspace_id = '{workspace}' AND u.email = 'grace@example.com'"
+        ))
+        .await;
+    assert_eq!(owners, ["owner"]);
 }
 // end part: superadmins
 

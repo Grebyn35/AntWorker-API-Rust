@@ -240,10 +240,11 @@ pub(crate) async fn matching(
 }
 // end part: invitations
 
-/// Makes the member that `transfer` names, an admin, the owner of the caller's workspace, and the
-/// caller an admin, in the unit of work it was authorized in, once the caller's session has
-/// proved who its user is: the two roles, the audit entry, the members' event and the two
-/// access-change signals commit together (WORKSPACES-015, WORKSPACES-016, WORKSPACES-018).
+/// Makes the member that `transfer` names, whatever their role, the owner of the caller's
+/// workspace, and the caller an admin, in the unit of work it was authorized in, once the
+/// caller's session has proved who its user is: the two roles, the audit entry, the members'
+/// event and the two access-change signals commit together (WORKSPACES-015, WORKSPACES-016,
+/// WORKSPACES-018).
 pub(crate) async fn transfer(
     mut uow: UnitOfWork,
     authorized: &Authorized<WorkspaceTransfer>,
@@ -252,7 +253,7 @@ pub(crate) async fn transfer(
     auth::require_recent_proof(&mut uow, authorized.principal()).await?;
     match access::transfer(&mut uow, authorized, transfer.to).await? {
         access::Transfer::NotMember => return Err(WorkspacesError::MemberNotFound),
-        access::Transfer::NotAdmin => return Err(WorkspacesError::TransferRequiresAdmin),
+        access::Transfer::Owner => return Err(WorkspacesError::AlreadyOwner),
         access::Transfer::Transferred => {}
     }
     let workspace = authorized.workspace_id();

@@ -1,24 +1,27 @@
 //! What a superadmin does with the deployment's workspaces: listing every one, creating one,
-//! and deleting any (the workspaces spec's "A superadmin's routes").
+//! transferring any, and deleting any (the workspaces spec's "A superadmin's routes").
 
 use std::collections::HashMap;
 
 use platform::{
     authz::Superadmin,
     db::UnitOfWork,
+    errors::Internal,
     idempotency::{Claimed, IdempotencyKey},
     lists::{List, Page, Search, key},
-    types::{UserId, WorkspaceId},
+    mail::Mail,
+    types::{EmailAddress, UserId, WorkspaceId},
 };
 
 use super::{Founder, erase, found};
 use crate::modules::{
-    access::{self, Census},
+    access::{self, Census, Handover},
     accounts::{self, PublicProfile},
     audit::{self as log, Access, Entry},
     auth,
     workspaces::{
         audit::{self, Acted},
+        emails::TransferredEmail,
         error::WorkspacesError,
         events as published,
         model::{Current, WorkspaceName, WorkspaceOverview, WorkspaceOwner},
@@ -151,4 +154,88 @@ pub(in crate::modules::workspaces) async fn delete(
     }
     erase(&mut uow, workspace).await?;
     Ok(uow.commit().await?)
+}
+
+/// Makes the member of `workspace`, the workspace that the path names, whose account holds the
+/// address `to`, whatever their role, its owner, and the owner before an admin, whoever its
+/// members are, for a superadmin, in the unit of work that their proof opened, once their session
+/// has proved who its user is: the two roles, the two access-change signals, the entry in the
+/// workspace's log and the one in the superadmin's own, the members' event and, with email on,
+/// the email that tells the owner before commit together. `workspace` is `None` when the path's
+/// ID isn't a UUID, which names no workspace, as an ID that no workspace has names none
+/// (WORKSPACES-032 to WORKSPACES-034, PLATFORM-072).
+pub(in crate::modules::workspaces) async fn transfer(
+    mut uow: UnitOfWork,
+    superadmin: &Superadmin,
+    mail: &Mail,
+    workspace: Option<WorkspaceId>,
+    to: &EmailAddress,
+) -> Result<(), WorkspacesError> {
+    let caller = superadmin.principal();
+    auth::require_recent_proof(&mut uow, caller).await?;
+    let workspace = workspace.ok_or(WorkspacesError::NotFound)?;
+    // No lock: an account that a deletion takes once it is read has no membership left for the
+    // transfer to find (the workspaces spec's "A superadmin's routes").
+    let user = accounts::find_by_email(&mut uow, to).await?;
+    let Some(Handover { from, transfer }) =
+        access::transfer_any(&mut uow, superadmin, workspace, user).await?
+    else {
+        return Err(WorkspacesError::NotFound);
+    };
+    let to = match (transfer, user) {
+        (access::Transfer::Transferred, Some(user)) => user,
+        (access::Transfer::Owner, _) => return Err(WorkspacesError::AlreadyOwner),
+        _ => return Err(WorkspacesError::MemberNotFound),
+    };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a superadmin who transfers a workspace is recorded in its log, of which they may \
+                  be no member (the workspaces spec)"
+    )]
+    let scope = superadmin.transfer_scope(workspace);
+    for scope in [scope, caller.audit_scope()] {
+        let entry = Entry::detailed(
+            audit::WORKSPACE_TRANSFERRED,
+            audit::WORKSPACE,
+            workspace.uuid(),
+            AS_SUPERADMIN,
+        )
+        .targeting(Some(to));
+        log::record(&mut uow, scope, entry).await?;
+    }
+    let payload = published::WorkspaceTransferred {
+        workspace_id: workspace,
+        owner_id: to,
+        previous_owner_id: from,
+    };
+    uow.publish_to_workspace(&published::WORKSPACE_TRANSFERRED, workspace, &payload)
+        .await?;
+    if mail.is_on() {
+        tell_owner_before(&mut uow, superadmin, mail, workspace, from).await?;
+    }
+    Ok(uow.commit().await?)
+}
+
+/// Enqueues in `uow` the email that tells `from`, the owner before of `workspace`, of a
+/// superadmin's transfer of it (WORKSPACES-034).
+async fn tell_owner_before(
+    uow: &mut UnitOfWork,
+    superadmin: &Superadmin,
+    mail: &Mail,
+    workspace: WorkspaceId,
+    from: UserId,
+) -> Result<(), WorkspacesError> {
+    // The transfer holds the owner before's membership, so their account is there.
+    let address = accounts::address(uow, from)
+        .await?
+        .ok_or_else(|| Internal::new("the owner before has no account"))?;
+    let (name, _, _) = repo::read(uow, workspace).await?;
+    let told = TransferredEmail {
+        to: address.email,
+        workspace: name,
+    }
+    .render()?;
+    mail.send(uow, superadmin.principal().job_scope(), told)
+        .await?;
+    Ok(())
 }

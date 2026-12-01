@@ -1099,7 +1099,7 @@ async fn sec_19_workspace_updated_reaches_every_member_s_every_device_and_no_rep
 }
 
 /// The members of `workspace`, each as their user ID and their role, in the order they joined.
-async fn roles(api: &Api, workspace: &str) -> Vec<String> {
+pub async fn roles(api: &Api, workspace: &str) -> Vec<String> {
     api.database()
         .owner_reads(&format!(
             "SELECT user_id || ' ' || role FROM workspace_memberships \
@@ -1607,7 +1607,7 @@ async fn workspaces_014_the_owner_may_not_leave_and_an_admin_may() {
 }
 
 #[tokio::test]
-async fn workspaces_015_transferring_swaps_the_roles_records_it_publishes_it_and_signals_both() {
+async fn workspaces_015_transferring_to_an_admin_records_it_publishes_it_and_signals_both() {
     let api = Api::new().await;
     let ada = users::register(&api, "ada@example.com").await;
     let grace = users::register(&api, "grace@example.com").await;
@@ -1676,7 +1676,7 @@ async fn workspaces_015_transferring_swaps_the_roles_records_it_publishes_it_and
 }
 
 #[tokio::test]
-async fn workspaces_015_a_transfer_closes_the_streams_of_the_two_whose_roles_it_swaps() {
+async fn workspaces_015_a_transfer_closes_the_streams_of_the_two_whose_roles_it_changes() {
     let api = Api::new().await;
     let ada = users::register(&api, "ada@example.com").await;
     let grace = users::register(&api, "grace@example.com").await;
@@ -1729,28 +1729,83 @@ async fn workspaces_015_an_admin_or_a_member_may_not_transfer() {
 }
 
 #[tokio::test]
-async fn workspaces_016_a_transfer_goes_only_to_a_member_who_is_an_admin() {
+async fn workspaces_015_a_transfer_makes_a_member_who_is_no_admin_the_owner() {
     let api = Api::new().await;
-    let owner = users::register(&api, "owner@example.com").await;
-    let admin = users::register(&api, "admin@example.com").await;
-    let member = users::register(&api, "member@example.com").await;
-    let stranger = users::register(&api, "stranger@example.com").await;
+    let ada = users::register(&api, "ada@example.com").await;
+    let grace = users::register(&api, "grace@example.com").await;
+    let bob = users::register(&api, "bob@example.com").await;
     let db = api.database();
     let workspace = workspaces::arrange(
         db,
         "Acme",
         &[
-            (&owner.user_id, "owner"),
-            (&admin.user_id, "admin"),
-            (&member.user_id, "member"),
+            (&ada.user_id, "owner"),
+            (&grace.user_id, "admin"),
+            (&bob.user_id, "member"),
         ],
+    )
+    .await;
+    db.owner_executes("DELETE FROM events").await;
+    let mut signals = db.signals().await;
+
+    let transferred = workspaces::transfer(&api, &ada, &workspace, &bob.user_id).await;
+
+    assert_eq!(transferred.status, 204);
+    // The owner before becomes an admin, whatever role the new owner held, and the admin who
+    // wasn't named keeps their role.
+    assert_eq!(
+        roles(&api, &workspace).await,
+        [
+            format!("{} admin", ada.user_id),
+            format!("{} admin", grace.user_id),
+            format!("{} owner", bob.user_id)
+        ]
+    );
+    assert_eq!(
+        entries(&api, "workspace.transferred").await,
+        [format!(
+            "workspace {workspace} {} {} workspace {workspace} {{}} members.read",
+            ada.user_id, bob.user_id
+        )]
+    );
+    assert_eq!(
+        published(&api).await,
+        [format!(
+            "workspace.transferred workspace {workspace} members.read \
+             {{\"owner_id\": \"{}\", \"workspace_id\": \"{workspace}\", \
+             \"previous_owner_id\": \"{}\"}}",
+            bob.user_id, ada.user_id
+        )]
+    );
+    let transaction: u64 = db.owner_reads("SELECT xact::text FROM events").await[0]
+        .parse()
+        .unwrap();
+    assert_eq!(
+        signals.received().await,
+        [
+            workspaces::signal(&ada.user_id, &workspace, transaction),
+            workspaces::signal(&bob.user_id, &workspace, transaction)
+        ]
+    );
+}
+
+#[tokio::test]
+async fn workspaces_016_a_transfer_to_its_owner_or_to_no_member_changes_nothing() {
+    let api = Api::new().await;
+    let owner = users::register(&api, "owner@example.com").await;
+    let admin = users::register(&api, "admin@example.com").await;
+    let stranger = users::register(&api, "stranger@example.com").await;
+    let db = api.database();
+    let workspace = workspaces::arrange(
+        db,
+        "Acme",
+        &[(&owner.user_id, "owner"), (&admin.user_id, "admin")],
     )
     .await;
     // The owner of another workspace is no member of this one.
     workspaces::arrange(db, "Other", &[(&stranger.user_id, "owner")]).await;
     let before = roles(&api, &workspace).await;
 
-    let to_member = workspaces::transfer(&api, &owner, &workspace, &member.user_id).await;
     let to_myself = workspaces::transfer(&api, &owner, &workspace, &owner.user_id).await;
     let to_stranger = workspaces::transfer(&api, &owner, &workspace, &stranger.user_id).await;
     let not_an_id = api
@@ -1762,14 +1817,12 @@ async fn workspaces_016_a_transfer_goes_only_to_a_member_who_is_an_admin() {
         .send()
         .await;
 
-    for refused in [&to_member, &to_myself] {
-        assert_eq!(refused.status, 422);
-        assert_eq!(refused.json()["code"], "workspaces.transfer_requires_admin");
-        assert_eq!(
-            refused.json()["detail"],
-            "A workspace goes to one of its admins: name a member who is one."
-        );
-    }
+    assert_eq!(to_myself.status, 422);
+    assert_eq!(to_myself.json()["code"], "workspaces.already_owner");
+    assert_eq!(
+        to_myself.json()["detail"],
+        "The member that the transfer names owns the workspace already: name another."
+    );
     assert_eq!(to_stranger.status, 404);
     assert_eq!(to_stranger.json()["code"], "workspaces.member_not_found");
     assert_eq!(not_an_id.status, 400);

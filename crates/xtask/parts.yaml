@@ -203,10 +203,11 @@ parts:
   - name: workspace_setup
     creates_workspaces: true
     paths:
-      - crates/app/src/modules/workspaces/emails.rs
+      - crates/app/src/modules/workspaces/emails/set_up.rs
       - crates/app/src/modules/workspaces/repo/setup.rs
       - crates/app/src/modules/workspaces/service/setup.rs
-      - crates/app/templates/workspaces
+      - crates/app/templates/workspaces/set_up.html
+      - crates/app/templates/workspaces/set_up.txt
       - crates/app/tests/integration/workspace_setup.rs
       - docs/adr/0065-the-setup-subcommand-creates-a-workspace-on-each-run.md
       - docs/adr/0150-with-email-off-the-setup-subcommand-creates-no-account.md
@@ -234,9 +235,12 @@ parts:
       - crates/app/src/modules/auth/service/second_factors/presence.rs
       - crates/app/src/modules/superadmins
       - crates/app/src/modules/system/seed/superadmin.rs
+      - crates/app/src/modules/workspaces/emails/transferred.rs
       - crates/app/src/modules/workspaces/repo/superadmin.rs
       - crates/app/src/modules/workspaces/routes/superadmin.rs
       - crates/app/src/modules/workspaces/service/superadmin.rs
+      - crates/app/templates/workspaces/transferred.html
+      - crates/app/templates/workspaces/transferred.txt
       - crates/app/tests/integration/superadmins.rs
       - crates/app/tests/integration/support/superadmins.rs
       - crates/platform/src/authz/superadmin.rs
@@ -249,6 +253,7 @@ parts:
       - docs/adr/0158-superadmin-list-prints-addresses-to-the-operator.md
       - docs/adr/0159-superadmins-create-workspaces-in-every-fork.md
       - docs/adr/0160-seed-makes-a-superadmin.md
+      - docs/adr/0270-a-superadmin-transfers-a-workspace-to-one-of-its-members.md
       - docs/spec/superadmins.md
       - migrations/20261115120100_workspaces_created_at_index.sql
     words:

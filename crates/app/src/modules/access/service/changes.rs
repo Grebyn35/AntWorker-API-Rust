@@ -158,32 +158,47 @@ pub(crate) async fn leave(
 /// What transferring a workspace came to (SEC-09).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Transfer {
-    /// The member is the owner, and the caller an admin.
+    /// The member is the owner, and the owner before an admin.
     Transferred,
     /// The user isn't a member of the workspace.
     NotMember,
-    /// The member isn't an admin, so nothing changed.
-    NotAdmin,
+    /// The member owns the workspace already, so nothing changed.
+    Owner,
 }
 
-/// Makes `to`, an admin of the caller's workspace, its owner, and the caller, its owner, an
-/// admin, and signals both changes (SEC-09, ACCESS-006). The proof holds the caller's membership
-/// locked; this locks the other only while it is an admin's, so it never waits on a member it
-/// doesn't change (DATA-20).
+/// Makes `to`, another member of the caller's workspace, whatever their role, its owner, and the
+/// caller, its owner, an admin, and signals both changes (SEC-09, ACCESS-006). The proof holds
+/// the caller's membership locked.
 pub(crate) async fn transfer(
     uow: &mut UnitOfWork,
     authorized: &Authorized<WorkspaceTransfer>,
     to: UserId,
 ) -> Result<Transfer, AccessError> {
-    let workspace = authorized.workspace_id();
     let owner = authorized.principal().user_id();
-    if repo::changes::hold_at(uow, workspace, to, &[Role::Admin])
+    Ok(hand_over(uow, authorized.workspace_id(), owner, to).await?)
+}
+
+/// Makes `to`, a member of `workspace`, whatever their role, the owner, and `owner`, the owner,
+/// whose membership the unit of work holds locked, an admin, and signals both changes (SEC-09,
+/// ACCESS-006), or answers that `to` is no member, or is the owner, and changes nothing. It locks
+/// the other membership only while it is no owner's: the owner's is the one that the unit of work
+/// holds already (DATA-20).
+pub(super) async fn hand_over(
+    uow: &mut UnitOfWork,
+    workspace: WorkspaceId,
+    owner: UserId,
+    to: UserId,
+) -> Result<Transfer, Internal> {
+    if repo::changes::hold_at(uow, workspace, to, &below(Role::Owner))
         .await?
         .is_none()
     {
+        // The lock skips only the owner's membership, which the unit of work holds, and nothing
+        // adds a member to a workspace while its owner's membership is held, so a membership
+        // that the read finds is the owner's.
         return Ok(match repo::role(uow, workspace, to).await? {
             None => Transfer::NotMember,
-            Some(_) => Transfer::NotAdmin,
+            Some(_) => Transfer::Owner,
         });
     }
     // The index that keeps one owner is checked as each row changes, so the owner's role goes

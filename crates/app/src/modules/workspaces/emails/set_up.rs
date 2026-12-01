@@ -4,24 +4,23 @@
 use askama::Template;
 use platform::{errors::Internal, mail::Email, types::EmailAddress};
 
-use super::model::WorkspaceName;
-use crate::modules::PRODUCT;
+use crate::modules::{PRODUCT, workspaces::model::WorkspaceName};
 
 /// The values of the email that tells an address a workspace was set up for its account
 /// (WORKSPACES-025).
-pub(super) struct SetUpEmail {
+pub(in crate::modules::workspaces) struct SetUpEmail {
     /// The owner's address.
-    pub(super) to: EmailAddress,
+    pub(in crate::modules::workspaces) to: EmailAddress,
     /// The workspace's name.
-    pub(super) workspace: WorkspaceName,
+    pub(in crate::modules::workspaces) workspace: WorkspaceName,
     /// Whether the account has no identity yet, so its owner sets a password before they sign in.
-    pub(super) sets_password: bool,
+    pub(in crate::modules::workspaces) sets_password: bool,
 }
 
 impl SetUpEmail {
     /// The email, rendered from its templates: which workspace was set up, and how its owner
     /// signs in. It holds no secret and no link.
-    pub(super) fn render(self) -> Result<Email, Internal> {
+    pub(in crate::modules::workspaces) fn render(self) -> Result<Email, Internal> {
         let workspace = self.workspace.as_str();
         let to = self.to.as_str();
         let subject = format!("The workspace {workspace} was set up for you on {PRODUCT}");

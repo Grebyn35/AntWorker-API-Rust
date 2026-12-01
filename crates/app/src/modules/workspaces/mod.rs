@@ -1,9 +1,7 @@
 //! The workspace itself, and the members endpoints ([spec](../../../../../docs/spec/workspaces.md)).
 
 mod audit;
-// part: workspace_setup
 mod emails;
-// end part: workspace_setup
 mod error;
 mod events;
 mod model;
@@ -25,6 +23,9 @@ pub(crate) use routes::routes;
 pub(crate) use routes::picture_routes;
 pub(crate) use service::picture::Pictures;
 // end part: files
+// part: superadmins
+pub(crate) use routes::superadmin_routes;
+// end part: superadmins
 // part: workspace_setup
 pub(crate) use service::setup::{Setup, SetupDone, SetupOwner, SetupRefusal, set_up};
 // end part: workspace_setup

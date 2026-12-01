@@ -160,8 +160,9 @@ pub(crate) struct NoDetails {}
 
 // part: superadmins
 /// How a caller acted, other than as a member of a workspace: as a superadmin, whose route a
-/// refusal names, or whose creation or deletion of a workspace the superadmin's own log records
-/// (SUPERADMINS-004, WORKSPACES-030, WORKSPACES-031).
+/// refusal names, or whose creation, transfer or deletion of a workspace the superadmin's own
+/// log records, and the workspace's log too for a transfer (SUPERADMINS-004, WORKSPACES-030 to
+/// WORKSPACES-032).
 #[derive(Clone, Copy, Debug, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Access {

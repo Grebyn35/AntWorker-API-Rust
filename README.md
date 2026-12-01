@@ -15,7 +15,7 @@ Each module has a spec, and [docs/architecture.md](docs/architecture.md) says ho
 - [platform](docs/spec/platform.md): the mechanisms every module uses, such as the unit of work, background jobs, sending email, events and telemetry.
 - [invitations](docs/spec/invitations.md): inviting someone to a workspace by email. <!-- part: invitations -->
 - [files](docs/spec/files.md): the files that users upload, a workspace's and a user's own. <!-- part: files -->
-- [superadmins](docs/spec/superadmins.md): a deployment's superadmins, who list every workspace, and create and delete workspaces. <!-- part: superadmins -->
+- [superadmins](docs/spec/superadmins.md): a deployment's superadmins, who list every workspace, and create, transfer and delete workspaces. <!-- part: superadmins -->
 - [client_telemetry](docs/spec/client_telemetry.md): the telemetry that a consenting user's clients send to the deployment. <!-- part: client_telemetry -->
 
 Around the API, the repository holds a reference deployment on one server, with its backups, an observability stack, and the pipeline that builds, checks and releases the images: [Documentation](#documentation) lists where each is described.

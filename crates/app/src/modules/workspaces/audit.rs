@@ -41,11 +41,14 @@ pub(super) const MEMBER_REMOVED: Action = Action::new(
 )
 .in_workspace_log::<MembersRead>();
 /// A workspace has another owner (WORKSPACES-015).
-pub(super) const WORKSPACE_TRANSFERRED: Action = Action::new(
+pub(super) const WORKSPACE_TRANSFERRED: Action<Acted> = Action::new(
     "workspace.transferred",
-    "The workspace's owner made an admin its owner, and became an admin.",
+    "Another member of the workspace became its owner, and the owner before an admin.",
     &[WORKSPACE],
 )
+// part: superadmins
+.in_own_log()
+// end part: superadmins
 .in_workspace_log::<MembersRead>();
 /// A workspace was deleted, recorded in the own log of whoever deleted it (WORKSPACES-017).
 pub(super) const WORKSPACE_DELETED: Action<Acted> = Action::new(
@@ -135,15 +138,15 @@ pub(crate) struct ChangedRole {
     pub(crate) to: Role,
 }
 
-/// The details of `workspace.created` and `workspace.deleted`.
+/// The details of `workspace.created`, `workspace.transferred` and `workspace.deleted`.
 // part: superadmins
 /// They say how the caller acted, when they acted other than as a user of the workspace.
 // end part: superadmins
 #[derive(Clone, Copy, Debug, Default, Serialize, ToSchema)]
 pub(super) struct Acted {
     // part: superadmins
-    /// `superadmin` for a superadmin's creation or deletion of the workspace (WORKSPACES-030,
-    /// WORKSPACES-031).
+    /// `superadmin` for a superadmin's creation, transfer or deletion of the workspace
+    /// (WORKSPACES-030 to WORKSPACES-032).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pub(super) access: Option<Access>,

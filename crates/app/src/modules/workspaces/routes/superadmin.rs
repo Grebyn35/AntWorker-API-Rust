@@ -1,15 +1,15 @@
-//! A superadmin's routes on the deployment's workspaces: listing every one, creating one, and
-//! deleting any (the workspaces spec's "A superadmin's routes").
+//! A superadmin's routes on the deployment's workspaces: listing every one, creating one,
+//! transferring any, and deleting any (the workspaces spec's "A superadmin's routes").
 
-use axum::http::StatusCode;
+use axum::{extract::State, http::StatusCode};
 use platform::{
     authz::AuthorizeSuperadmin,
-    db::Database,
     errors::{Problem, RequestError},
-    http::{FieldErrors, Idempotent, PathIds, Query, ResourceResponse, Routes},
+    http::{FieldErrors, Idempotent, Json, PathIds, Query, ResourceResponse, Routes},
     idempotency::IdempotencyKey,
     lists::{Cursor, Limit, List, Page, Search},
-    types::WorkspaceId,
+    mail::Mail,
+    types::{EmailAddress, WorkspaceId},
 };
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
@@ -21,8 +21,9 @@ use crate::modules::workspaces::{
     service::superadmin as service,
 };
 
-/// A superadmin's routes, which take the database as their state, as the module's others do.
-pub(super) fn routes() -> Routes<Database> {
+/// A superadmin's routes, which take the deployment's emails as their state, through which a
+/// transfer tells the owner before (WORKSPACES-034).
+pub(crate) fn superadmin_routes() -> Routes<Mail> {
     Routes::new()
         .superadmin(routes!(every), &[])
         .superadmin(routes!(create_own), &[])
@@ -31,6 +32,15 @@ pub(super) fn routes() -> Routes<Database> {
             &[
                 &RequestError::ReauthenticationRequired,
                 &WorkspacesError::NotFound,
+            ],
+        )
+        .superadmin(
+            routes!(transfer_any),
+            &[
+                &RequestError::ReauthenticationRequired,
+                &WorkspacesError::NotFound,
+                &WorkspacesError::MemberNotFound,
+                &WorkspacesError::AlreadyOwner,
             ],
         )
 }
@@ -150,5 +160,52 @@ async fn delete_any(
     let workspace = params.id("workspace_id").map(WorkspaceId::from_uuid);
     let (uow, superadmin) = authorize.open().await.map_err(WorkspacesError::from)?;
     service::delete(uow, &superadmin, workspace).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// What a superadmin's transfer of a workspace takes (WORKSPACES-032).
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TransferAnyRequest {
+    /// The address of the account of the member who is to own the workspace, whatever their role
+    /// (WORKSPACES-032).
+    #[schema(value_type = EmailAddress)]
+    email: String,
+}
+
+impl TryFrom<TransferAnyRequest> for EmailAddress {
+    type Error = RequestError;
+
+    fn try_from(request: TransferAnyRequest) -> Result<Self, Self::Error> {
+        let mut errors = FieldErrors::new();
+        let email = errors.check("/email", Self::parse(&request.email));
+        errors.finish(email)
+    }
+}
+
+/// Transfers a workspace of the deployment to one of its members, whatever their role, and makes
+/// its owner before an admin, whoever its members are.
+#[utoipa::path(
+    post,
+    path = "/v1/superadmin/workspaces/{workspace_id}/transfer",
+    tag = "workspaces",
+    request_body = TransferAnyRequest,
+    params(
+        ("workspace_id" = WorkspaceId, Path, description = "The workspace."),
+    ),
+    responses(
+        (status = 204, description = "The member owns the workspace, and its owner before is an admin."),
+    )
+)]
+async fn transfer_any(
+    State(mail): State<Mail>,
+    authorize: AuthorizeSuperadmin,
+    params: PathIds,
+    request: Json<TransferAnyRequest>,
+) -> Result<StatusCode, Problem<WorkspacesError>> {
+    let to = EmailAddress::try_from(request.0).map_err(WorkspacesError::from)?;
+    let workspace = params.id("workspace_id").map(WorkspaceId::from_uuid);
+    let (uow, superadmin) = authorize.open().await.map_err(WorkspacesError::from)?;
+    service::transfer(uow, &superadmin, &mail, workspace, &to).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -26,7 +26,7 @@ pub(crate) use self::changes::{
 pub(crate) use self::changes::offerable;
 // end part: invitations
 // part: superadmins
-pub(crate) use self::superadmin::{Census, census, dissolve_any};
+pub(crate) use self::superadmin::{Census, Handover, census, dissolve_any, transfer_any};
 // end part: superadmins
 use super::{
     error::AccessError,

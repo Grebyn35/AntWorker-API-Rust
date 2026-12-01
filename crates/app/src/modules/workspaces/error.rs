@@ -30,9 +30,9 @@ pub(crate) enum WorkspacesError {
     /// WORKSPACES-016).
     #[error("the user isn't a member of the workspace")]
     MemberNotFound,
-    /// The member a transfer names isn't an admin (WORKSPACES-016).
-    #[error("the member a transfer names isn't an admin")]
-    TransferRequiresAdmin,
+    /// The member that a transfer names owns the workspace already (WORKSPACES-016).
+    #[error("the member that a transfer names owns the workspace already")]
+    AlreadyOwner,
     // part: superadmins
     /// The path of a superadmin's route names no workspace (WORKSPACES-030).
     #[error("the path names no workspace")]
@@ -110,7 +110,7 @@ impl ErrorCode for WorkspacesError {
             // end part: files
             Self::CannotRemoveSelf => "workspaces.cannot_remove_self",
             Self::MemberNotFound => "workspaces.member_not_found",
-            Self::TransferRequiresAdmin => "workspaces.transfer_requires_admin",
+            Self::AlreadyOwner => "workspaces.already_owner",
             // part: superadmins
             Self::NotFound => "workspaces.not_found",
             // end part: superadmins
@@ -128,7 +128,7 @@ impl ErrorCode for WorkspacesError {
             // end part: files
             Self::CannotRemoveSelf => "Can't remove yourself",
             Self::MemberNotFound => "Member not found",
-            Self::TransferRequiresAdmin => "Only an admin can become the owner",
+            Self::AlreadyOwner => "Already the owner",
             // part: superadmins
             Self::NotFound => "Workspace not found",
             // end part: superadmins
@@ -143,7 +143,7 @@ impl ErrorCode for WorkspacesError {
             Self::PictureNotImage | Self::PictureMalwareDetected => Category::BusinessRule,
             Self::PictureUnavailable(_) => Category::Unavailable,
             // end part: files
-            Self::CannotRemoveSelf | Self::TransferRequiresAdmin => Category::BusinessRule,
+            Self::CannotRemoveSelf | Self::AlreadyOwner => Category::BusinessRule,
             Self::MemberNotFound => Category::NotFound,
             // part: superadmins
             Self::NotFound => Category::NotFound,
@@ -169,9 +169,10 @@ impl ErrorCode for WorkspacesError {
                  first or delete it."
                     .to_owned(),
             ),
-            Self::TransferRequiresAdmin => {
-                Some("A workspace goes to one of its admins: name a member who is one.".to_owned())
-            }
+            Self::AlreadyOwner => Some(
+                "The member that the transfer names owns the workspace already: name another."
+                    .to_owned(),
+            ),
             Self::Platform(error) => error.detail(),
             _ => None,
         }

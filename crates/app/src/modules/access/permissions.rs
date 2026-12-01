@@ -26,7 +26,7 @@ impl Permission for WorkspaceLeave {
     const NAME: &'static str = "workspace.leave";
 }
 
-/// Transferring the workspace to an admin.
+/// Transferring the workspace to another member.
 pub(crate) struct WorkspaceTransfer;
 
 impl Permission for WorkspaceTransfer {

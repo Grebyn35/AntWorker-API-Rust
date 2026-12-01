@@ -51,16 +51,17 @@ use crate::modules::access::{
 // part: files
 pub(crate) use picture::picture_routes;
 // end part: files
+// part: superadmins
+pub(crate) use superadmin::superadmin_routes;
+// end part: superadmins
 
-/// The module's routes, which take the database as their state, and the events they publish.
+/// The module's routes that take the database as their state, and the events that the module
+/// publishes.
 pub(crate) fn routes() -> Routes<Database> {
     let routes = Routes::new();
     // part: workspace_creation
     let routes = routes.merge(creation::routes());
     // end part: workspace_creation
-    // part: superadmins
-    let routes = routes.merge(superadmin::routes());
-    // end part: superadmins
     routes
         .events(&[
             &MEMBERSHIP_CREATED,
@@ -78,7 +79,7 @@ pub(crate) fn routes() -> Routes<Database> {
             routes!(transfer),
             &[
                 &RequestError::ReauthenticationRequired,
-                &WorkspacesError::TransferRequiresAdmin,
+                &WorkspacesError::AlreadyOwner,
                 &WorkspacesError::MemberNotFound,
             ],
         )
@@ -225,7 +226,7 @@ async fn delete(
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TransferRequest {
-    /// The member who is to own the workspace, an admin (WORKSPACES-016).
+    /// The member who is to own the workspace, whatever their role (WORKSPACES-015).
     #[schema(value_type = MemberId)]
     user_id: String,
 }
@@ -240,7 +241,7 @@ impl TryFrom<TransferRequest> for Transfer {
     }
 }
 
-/// Transfers a workspace to one of its admins, and makes the caller an admin.
+/// Transfers a workspace to another of its members, and makes the caller an admin.
 #[utoipa::path(
     post,
     path = "/v1/workspaces/{workspace_id}/transfer",

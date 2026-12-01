@@ -127,4 +127,13 @@ impl Superadmin {
     pub fn owner_scope(&self, workspace: WorkspaceId) -> AuditScope {
         AuditScope::proven(Log::Workspace(workspace), self.principal.user_id())
     }
+
+    /// The scope of the entry that records this superadmin transferring `workspace`, the
+    /// workspace that the path of their route names: the workspace's log, with them as the
+    /// actor, though no `Authorized<P>` names them, since they may be no member of it
+    /// (WORKSPACES-032). Only a superadmin's transfer of a workspace calls it; clippy bans it
+    /// elsewhere.
+    pub fn transfer_scope(&self, workspace: WorkspaceId) -> AuditScope {
+        AuditScope::proven(Log::Workspace(workspace), self.principal.user_id())
+    }
 }

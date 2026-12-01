@@ -343,6 +343,7 @@ fn routes(resources: &Resources, states: States) -> Routes {
         // end part: files
         // part: superadmins
         .merge(superadmins::routes().with_state(database.clone()))
+        .merge(workspaces::superadmin_routes().with_state(resources.mail.clone()))
         // end part: superadmins
         // part: client_telemetry
         .merge(client_telemetry::routes().with_state(states.client_telemetry))
@@ -419,6 +420,7 @@ pub fn openapi(service: Service) -> OpenApi {
         // end part: invitations
         // part: superadmins
         superadmins::routes().openapi(service),
+        workspaces::superadmin_routes().openapi(service),
         // end part: superadmins
         // part: client_telemetry
         client_telemetry::routes().openapi(service),
