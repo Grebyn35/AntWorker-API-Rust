@@ -120,8 +120,9 @@ async fn platform_004_a_wait_for_another_run_s_lock_that_is_cancelled_fails_migr
     let url = db.owner_url();
     let waiting = format!(
         "SELECT pid::text || ' ' || query_start::text FROM pg_stat_activity \
-         WHERE datname = '{}' AND wait_event_type = 'Lock' AND query LIKE '%pg_advisory_lock%'",
-        db.name()
+         WHERE datname = '{}' AND {} AND query LIKE '%pg_advisory_lock%'",
+        db.name(),
+        support::WAITING_ON_A_LOCK
     );
 
     let migrating = tokio::spawn(async move { migrate(&url, &TWO_TABLES).await });
@@ -132,7 +133,8 @@ async fn platform_004_a_wait_for_another_run_s_lock_that_is_cancelled_fails_migr
         .await;
     let again = format!(
         "SELECT count(*)::text FROM pg_stat_activity WHERE pid = {pid} \
-         AND wait_event_type = 'Lock' AND query_start > '{started}'::timestamptz"
+         AND {} AND query_start > '{started}'::timestamptz",
+        support::WAITING_ON_A_LOCK
     );
     let waited_again = loop {
         if migrating.is_finished() {

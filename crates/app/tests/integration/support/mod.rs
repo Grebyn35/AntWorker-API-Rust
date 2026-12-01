@@ -878,8 +878,15 @@ pub async fn execute_on(executor: &mut PgConnection, sql: &str) {
     execute(executor, sql).await;
 }
 
-/// Waits until at least `count` queries of the test database wait on a lock, as the
-/// administrator sees them: other roles see only their own sessions' waits. The requests the test
+/// The condition on a row of `pg_stat_activity` that holds while its session waits on a lock: a
+/// request of the session's for a lock that the server hasn't granted, which `pg_locks` lists for
+/// as long as the wait goes on. The session's wait event isn't read: it can read none for a moment
+/// while the session still waits, so a test that read it once could find the wait ended (TEST-06).
+pub const WAITING_ON_A_LOCK: &str = "pid IN (SELECT pid FROM pg_locks WHERE NOT granted)";
+
+/// Waits until at least `count` queries of the test database wait on a lock, as
+/// [`WAITING_ON_A_LOCK`] reads one, as the administrator sees them: other roles see only their
+/// own sessions' queries. The requests the test
 /// sent lead there, so the wait has no bound of its own (TEST-06). A request that is refused
 /// before it reaches its lock never leads there, and the test then hangs rather than failing: one
 /// sent with the tokens that a proof replaced answers 401 first (AUTH-095), so a test that
@@ -887,7 +894,7 @@ pub async fn execute_on(executor: &mut PgConnection, sql: &str) {
 pub async fn queries_wait_on_locks(db: &TestDatabase, count: usize) {
     let sql = format!(
         "SELECT count(*)::text FROM pg_stat_activity \
-         WHERE datname = '{}' AND wait_event_type = 'Lock'",
+         WHERE datname = '{}' AND {WAITING_ON_A_LOCK}",
         db.name()
     );
     loop {
@@ -899,11 +906,12 @@ pub async fn queries_wait_on_locks(db: &TestDatabase, count: usize) {
     }
 }
 
-/// The text of each query of the test database that waits on a lock, as the administrator sees
-/// them, so a test shows which of a request's statements waits.
+/// The text of each query of the test database that waits on a lock, as [`WAITING_ON_A_LOCK`]
+/// reads one, as the administrator sees them, so a test shows which of a request's statements
+/// waits.
 pub async fn queries_waiting_on_locks(db: &TestDatabase) -> Vec<String> {
     db.admin_reads(&format!(
-        "SELECT query FROM pg_stat_activity WHERE datname = '{}' AND wait_event_type = 'Lock'",
+        "SELECT query FROM pg_stat_activity WHERE datname = '{}' AND {WAITING_ON_A_LOCK}",
         db.name()
     ))
     .await

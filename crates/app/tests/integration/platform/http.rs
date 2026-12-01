@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use crate::support::{
-    Api, Options, announcements,
+    Api, Options, WAITING_ON_A_LOCK, announcements,
     api::{self, Response},
     execute_on,
     fixtures::{self, Gate},
@@ -1023,8 +1023,9 @@ async fn platform_097_a_check_of_the_session_that_fails_or_outlasts_its_bound_le
     let (failing, release) = orphan_checked_while_the_sessions_are_held(&api, &ada.access).await;
     db.admin_executes(&format!(
         "SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE datname = '{}' \
-         AND wait_event_type = 'Lock' AND query LIKE '%FROM sessions%'",
-        db.name()
+         AND {} AND query LIKE '%FROM sessions%'",
+        db.name(),
+        WAITING_ON_A_LOCK
     ))
     .await;
     let failed = failing.await.unwrap();
