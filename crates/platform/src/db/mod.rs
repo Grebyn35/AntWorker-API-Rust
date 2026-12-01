@@ -34,14 +34,13 @@ pub use roles::{Admin, BootstrapError, RoleProblem, bootstrap};
 pub use url::{DatabaseUrl, InvalidDatabaseUrl};
 
 use serde::{Serialize, de::DeserializeOwned};
-use tracing::Instrument;
 
 use crate::{
     authn::Principal,
     errors::{Internal, PlatformError, RequestError},
     events,
     idempotency::{self, Claimed, IdempotencyKey, Outcome},
-    jobs::JobContext,
+    jobs::{EmailKinds, JobContext},
     types::{Client, UserId},
 };
 
@@ -62,6 +61,9 @@ pub(crate) const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct Database {
     pool: PgPool,
     options: PgConnectOptions,
+    /// The kinds of the jobs whose run sends an email, which its units of work refuse to
+    /// `enqueue` (PLATFORM-113).
+    email_kinds: EmailKinds,
 }
 
 /// `serve` can't use the database.
@@ -111,13 +113,23 @@ impl Database {
             return Err(ConnectError::UnsafeRole(problems));
         }
         migrations::check_schema(&mut conn, migrations).await?;
-        Ok(Self { pool, options })
+        Ok(Self {
+            pool,
+            options,
+            email_kinds: EmailKinds::default(),
+        })
     }
 
     /// The most connections the instance opens: the pool's, plus the one of its own on which the
     /// hub listens and readiness checks the database (OPS-18).
     pub fn connections(&self) -> u32 {
         self.pool.options().get_max_connections().saturating_add(1)
+    }
+
+    /// The kinds of the jobs whose run sends an email, which the registry that `Jobs::new` builds
+    /// on this database fills, and its units of work refuse to `enqueue` (PLATFORM-113).
+    pub(crate) fn email_kinds(&self) -> EmailKinds {
+        self.email_kinds.clone()
     }
 
     /// Opens a unit of work for a request from `client`, whose audit entries record it
@@ -195,44 +207,9 @@ impl Database {
             ordered: false,
             ran: false,
             snapshot: false,
+            email_kinds: self.email_kinds.clone(),
             _span: span,
         })
-    }
-
-    /// Adds one request to the rate-limit bucket keyed by `key_hash`, in one statement that
-    /// commits at once, and returns the window's count and how long until the window ends. A
-    /// window that has ended starts again with this request, all by the database's clock
-    /// (PLATFORM-011, PLATFORM-055).
-    pub(crate) async fn count(
-        &self,
-        key_hash: &[u8; 32],
-        window: Duration,
-    ) -> Result<(u32, Duration), Internal> {
-        let row = sqlx::query!(
-            r#"INSERT INTO rate_limit_buckets AS bucket (key_hash, count, window_started_at)
-            VALUES ($1, 1, now())
-            ON CONFLICT (key_hash) DO UPDATE SET
-                count = CASE
-                    WHEN bucket.window_started_at + make_interval(secs => $2) <= now() THEN 1
-                    ELSE LEAST(bucket.count, 2147483646) + 1
-                END,
-                window_started_at = CASE
-                    WHEN bucket.window_started_at + make_interval(secs => $2) <= now() THEN now()
-                    ELSE bucket.window_started_at
-                END
-            RETURNING
-                count,
-                extract(epoch FROM window_started_at + make_interval(secs => $2) - now())::float8
-                    AS "resets_in!""#,
-            key_hash.as_slice(),
-            window.as_secs_f64(),
-        )
-        .fetch_one(&self.pool)
-        .instrument(self.statement("INSERT rate_limit_buckets"))
-        .await?;
-        let count = u32::try_from(row.count).unwrap_or(u32::MAX);
-        let resets_in = Duration::try_from_secs_f64(row.resets_in.max(0.0)).unwrap_or(window);
-        Ok((count, resets_in))
     }
 }
 
@@ -250,6 +227,8 @@ pub struct UnitOfWork {
     ran: bool,
     /// Whether [`Database::for_snapshot_job`] opened the unit of work.
     snapshot: bool,
+    /// The kinds of the jobs whose run sends an email, which `enqueue` refuses (PLATFORM-113).
+    email_kinds: EmailKinds,
     /// The transaction's span, if it opened inside a span, which ends when the unit of work has
     /// committed or is dropped (PLATFORM-104).
     _span: tracing::Span,
@@ -284,6 +263,11 @@ impl UnitOfWork {
     /// it publishes no workspace event (PLATFORM-085).
     pub(crate) fn reads_one_snapshot(&self) -> bool {
         self.snapshot
+    }
+
+    /// The kinds of the jobs whose run sends an email, which `enqueue` refuses (PLATFORM-113).
+    pub(crate) fn email_kinds(&self) -> &EmailKinds {
+        &self.email_kinds
     }
 
     /// Commits every write the unit of work holds. A unit of work that claimed an idempotency

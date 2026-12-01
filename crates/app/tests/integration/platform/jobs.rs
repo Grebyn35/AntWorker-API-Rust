@@ -198,6 +198,61 @@ async fn platform_012_a_job_exists_only_if_its_unit_of_work_commits() {
     assert_eq!(jobs, ["tests.probe committed waiting 0"]);
 }
 
+/// A job whose run would send an email, which `queued_email` registers (PLATFORM-113).
+#[derive(Serialize, Deserialize)]
+struct Mailing {
+    label: String,
+}
+
+impl Job<Checked> for Mailing {
+    const KIND: &'static str = "tests.mailing";
+}
+
+/// A second payload type of [`Mailing`]'s kind, which implements `Job`.
+#[derive(Serialize, Deserialize)]
+struct Impostor {
+    label: String,
+}
+
+impl Job for Impostor {
+    const KIND: &'static str = "tests.mailing";
+}
+
+#[tokio::test]
+async fn platform_113_enqueue_refuses_a_kind_that_queued_email_registered() {
+    let db = TestDatabase::migrated().await;
+    let database = db.app().await;
+    let mut jobs = Jobs::new(&database, Duration::from_secs(14 * 86_400));
+    let impostor = |label: &str| Impostor {
+        label: label.to_owned(),
+    };
+    enqueue(&database, JobScope::for_tests(), &impostor("before")).await;
+
+    jobs.queued_email(|_, _: Mailing, _| async { Ok(()) })
+        .unwrap();
+    let mut uow = database.begin(&support::client(), None).await.unwrap();
+    let refused = uow.enqueue(JobScope::for_tests(), &impostor("after")).await;
+    uow.enqueue_email(
+        JobScope::for_tests(),
+        &Mailing {
+            label: "mailing".to_owned(),
+        },
+        &Checked::for_tests(),
+    )
+    .await
+    .unwrap();
+    uow.commit().await.unwrap();
+
+    assert!(
+        refused.is_err(),
+        "the impostor of a mailing kind was enqueued"
+    );
+    let labels = db
+        .owner_reads("SELECT payload->>'label' FROM jobs ORDER BY 1")
+        .await;
+    assert_eq!(labels, ["before", "mailing"]);
+}
+
 #[tokio::test]
 async fn platform_013_a_job_runs_with_the_scope_of_the_proof_that_enqueued_it() {
     let db = TestDatabase::migrated().await;

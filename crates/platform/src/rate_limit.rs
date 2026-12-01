@@ -200,10 +200,10 @@ impl RateLimits {
 pub struct Checked(());
 
 impl Checked {
-    /// A proof that stands for one that `platform` took: the one that the dispatcher gives each
-    /// run of a job that `UnitOfWork::enqueue_email` enqueued, and the one that an account's
-    /// `Erasure` gives its deletion's email, for the proof that `Erasure::own` took, or for the
-    /// operator's deletion.
+    /// The proof that `platform` gives: to each run of a job that `UnitOfWork::enqueue_email`
+    /// enqueued, for the one that the enqueue took, and to the email of an account's deletion,
+    /// through `Erasure::checked`, for the one that `Erasure::own` took, or, for the operator's
+    /// deletion, which no per-action limit counts, as the operator's.
     pub(crate) fn new() -> Self {
         Self(())
     }

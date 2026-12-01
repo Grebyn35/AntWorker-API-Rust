@@ -10,6 +10,7 @@ mod scheduler;
 mod sweeps;
 
 pub use context::{JobContext, JobScope};
+pub(crate) use enqueue::EmailKinds;
 pub use enqueue::{forget_user, forget_workspace};
 
 use std::{collections::HashMap, future::Future, sync::Arc, time::Duration};
@@ -75,8 +76,8 @@ static DELAY: Gauge<0> = Gauge::new(
 /// [`UnitOfWork::enqueue_email`](crate::db::UnitOfWork::enqueue_email) enqueues, given a
 /// `Checked`, the proof that the email may be sent, and only [`Jobs::queued_email`] registers,
 /// whose handler gets one to send with; any other job implements `Job`, which `enqueue` enqueues
-/// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so a kind is
-/// declared by one payload type (OPS-09, SEC-13, ADR-0272).
+/// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so `enqueue`
+/// refuses a job of a kind that `queued_email` registered (PLATFORM-113, SEC-13, ADR-0272).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a `Job<{Proof}>`",
     note = "a job whose run sends an email implements `Job<Checked>`, which `UnitOfWork::enqueue_email` enqueues and `Jobs::queued_email` registers, and any other implements `Job`, which `enqueue` and `queued` take (SEC-13)"
@@ -147,6 +148,9 @@ struct Periodic {
 pub struct Jobs {
     queued: HashMap<&'static str, Queued>,
     periodic: HashMap<&'static str, Periodic>,
+    /// The kinds that `queued_email` registers, which the database's units of work refuse to
+    /// `enqueue` (PLATFORM-113).
+    email_kinds: EmailKinds,
 }
 
 impl Jobs {
@@ -156,6 +160,7 @@ impl Jobs {
         let mut jobs = Self {
             queued: HashMap::new(),
             periodic: HashMap::new(),
+            email_kinds: database.email_kinds(),
         };
         sweeps::register(&mut jobs, database, retention);
         jobs
@@ -185,6 +190,7 @@ impl Jobs {
         F: Fn(JobContext, J, Checked) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
+        self.email_kinds.insert(J::KIND);
         let handler = Arc::new(handler);
         self.register::<J, Checked>(Arc::new(move |context, payload| {
             let handler = handler.clone();

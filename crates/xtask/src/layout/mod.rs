@@ -11,13 +11,12 @@
 //! - No code of `platform` or `app` allows or expects the `dead_code` lint, and no public item
 //!   of `platform` is one that only tests name (CODE-15, in `unused`).
 //! - A job is declared in its module's `jobs.rs`, or in an area of `platform`, and its kind starts
-//!   with its module's name, or `platform.` for one of `platform`'s, and is declared by one
-//!   implementation of `Job`, in a form that the check reads, as [`jobs::Kinds`] says (OPS-09,
-//!   SEC-13).
+//!   with its module's name, or `platform.` for one of `platform`'s, as [`jobs::jobs`] reads
+//!   them (OPS-09).
 
 mod jobs;
 
-use self::jobs::{Kinds, jobs};
+use self::jobs::jobs;
 use crate::{Finding, Outcome, repo::Repo, rust, shell, unused};
 
 /// The most lines a file holds (CODE-08).
@@ -61,7 +60,6 @@ const MODULE_EXTRAS: [(&str, &str); 3] = [
 /// Checks the repository's code against its layout.
 pub fn check(repo: &Repo) -> Outcome {
     let mut findings = Vec::new();
-    let mut kinds = Kinds::default();
     let scripts = shell::scripts(repo);
     let justfiles: Vec<&str> = shell::justfiles(repo)
         .iter()
@@ -77,7 +75,6 @@ pub fn check(repo: &Repo) -> Outcome {
             if path.starts_with(PLATFORM) || path.starts_with(APP) {
                 let code: Vec<&str> = file.text.lines().take(lines).collect();
                 findings.extend(jobs(path, &code.join("\n")));
-                kinds.read(path, &code, &mut findings);
                 findings.extend(templates(path, &code));
             }
         }
@@ -586,7 +583,11 @@ mod tests {
                 "crates/app/src/modules/things/service.rs",
                 "impl Job<Checked> for Thing {}\n\
                  fn f() { jobs.queued_email(handler); }\n\
-                 impl platform::jobs::Job for Other {}\n",
+                 impl platform::jobs::Job for Other {}\n\
+                 impl<\n    T: Send,\n> Job for Wrapper<T>\n{\n}\n\
+                 impl platform::jobs::Job\n    for crate::modules::things::Long\n{\n}\n\
+                 fn simple<J: Job<Checked>>(job: J) {}\n\
+                 fn f() -> impl Future<Output = ()> {}\n",
             ),
             (
                 "crates/app/src/modules/things/jobs.rs",
@@ -603,64 +604,10 @@ mod tests {
                  jobs.rs (OPS-09)",
                 "crates/app/src/modules/things/service.rs:3: a job is declared in its module's \
                  jobs.rs (OPS-09)",
-            ]
-        );
-    }
-
-    #[test]
-    fn ops_09_a_kind_is_declared_once_and_as_a_string_literal() {
-        let found = messages(&[
-            ("crates/app/src/modules/things/error.rs", ""),
-            (
-                "crates/app/src/modules/things/model.rs",
-                "const KINDS: &[Kind] = &[];\nconst KIND: &str = \"things.send\";\n\
-                 #[note = \"a job that sends one implements `Job<Checked>`\"]\n\
-                 pub trait Job {\n    const KIND: &'static str;\n}\n",
-            ),
-            (
-                "crates/app/src/modules/things/jobs.rs",
-                "impl Job<Checked> for Send {\n    const KIND: &'static str = \"things.send\";\n}\n\
-                 impl Job for Send {\n    const KIND: &'static str = \"things.send\";\n}\n\
-                 impl Job for Other {\n    const KIND: &'static str = \"things.other\";\n}\n\
-                 impl Job for Named {\n    const KIND: &'static str = Send::KIND;\n}\n\
-                 impl Job for Short {\n    const KIND: &str = \"things.short\";\n}\n\
-                 #[cfg(test)]\nmod tests {\n    impl Job for T {\n        \
-                 const KIND: &'static str = \"things.send\";\n    }\n}\n",
-            ),
-            (
-                "crates/app/src/modules/things/jobs/more.rs",
-                "impl Job for Again {\n    const KIND: &'static str = \"things.other\";\n}\n\
-                 impl jobs::Job for Qualified {\n    \
-                 const KIND: &'static str = \"things.send\";\n}\n\
-                 impl Job for OneLine { const KIND: &'static str = \"things.other\"; }\n\
-                 use platform::jobs::Job as Payload;\n\
-                 impl Job for Escaped {\n    const KIND: &'static str = \"things.sen\\x64\";\n}\n\
-                 const NOTE: &str = \"a Job as a payload\";\n\
-                 use platform::jobs::Job as\n    Queued;\n",
-            ),
-        ]);
-
-        assert_eq!(
-            found,
-            [
-                "crates/app/src/modules/things/jobs.rs:5: the kind `things.send` is declared \
-                 again, first at crates/app/src/modules/things/jobs.rs:2 (OPS-09)",
-                "crates/app/src/modules/things/jobs.rs:11: a job's kind is declared as `const \
-                 KIND: &'static str = \"<kind>\"`, with no `\\` (OPS-09)",
-                "crates/app/src/modules/things/jobs.rs:14: a job's kind is declared as `const \
-                 KIND: &'static str = \"<kind>\"`, with no `\\` (OPS-09)",
-                "crates/app/src/modules/things/jobs/more.rs:2: the kind `things.other` is \
-                 declared again, first at crates/app/src/modules/things/jobs.rs:8 (OPS-09)",
-                "crates/app/src/modules/things/jobs/more.rs:5: the kind `things.send` is \
-                 declared again, first at crates/app/src/modules/things/jobs.rs:2 (OPS-09)",
-                "crates/app/src/modules/things/jobs/more.rs:7: the kind `things.other` is \
-                 declared again, first at crates/app/src/modules/things/jobs.rs:8 (OPS-09)",
-                "crates/app/src/modules/things/jobs/more.rs:8: `Job` keeps its name, so that \
-                 check-layout reads its implementations (OPS-09)",
-                "crates/app/src/modules/things/jobs/more.rs:10: a job's kind is declared as \
-                 `const KIND: &'static str = \"<kind>\"`, with no `\\` (OPS-09)",
-                "crates/app/src/modules/things/jobs/more.rs:13: `Job` keeps its name, so that \
-                 check-layout reads its implementations (OPS-09)",
+                "crates/app/src/modules/things/service.rs:4: a job is declared in its module's \
+                 jobs.rs (OPS-09)",
+                "crates/app/src/modules/things/service.rs:9: a job is declared in its module's \
+                 jobs.rs (OPS-09)",
             ]
         );
     }

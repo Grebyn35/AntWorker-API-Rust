@@ -1,13 +1,14 @@
-//! OPS-09 and SEC-13, in `check-layout`: where a job is declared, its kind's module, and each
-//! kind declared by one implementation of `Job`, in a form that the check reads.
+//! OPS-09, in `check-layout`: where a job is declared, and its kind's module.
 
 use super::{MODULES, PLATFORM};
 use crate::Finding;
 
 /// OPS-09: a job of `app` is declared in its module's `jobs.rs`, and each kind starts with its
-/// module's name, or `platform.` in `platform`. A line declares a job when it implements one, as
-/// [`implements_job`] reads it, or when its code holds `.queued(`, `.queued_email(` or
-/// `.periodic(`.
+/// module's name, or `platform.` in `platform`. A job is declared by an implementation of `Job`,
+/// whose header [`implements_job`] reads, from the line whose code holds `impl`, outside its string
+/// literals, as a word followed by a space or a `<`, to the line that holds its `{`, the lines
+/// that rustfmt splits it into joined; and by a line whose code holds `.queued(`, `.queued_email(`
+/// or `.periodic(`. The finding of an implementation is on the line that holds its `impl`.
 pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
     let module = path
         .strip_prefix(MODULES)
@@ -18,6 +19,7 @@ pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
         None if path.starts_with(PLATFORM) => "platform.".to_owned(),
         None => String::new(),
     };
+    let in_jobs = matches!(module, Some((_, true))) || path.starts_with(PLATFORM);
     // A file of `platform` that fills the registry itself, as its sweeps do, rather than through
     // the registry's own `periodic` and `queued`, names each kind in a literal apart from the
     // call that registers it, so each literal that could be a kind is read as one.
@@ -26,17 +28,35 @@ pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
         && !text.contains("fn periodic")
         && !text.contains("fn queued");
     let mut findings = Vec::new();
+    let mut header: Option<(usize, String)> = None;
     for (index, line) in text.lines().enumerate() {
         let code = crate::text::rust_code(line);
-        let declares = implements_job(code)
-            || [".queued(", ".queued_email(", ".periodic("]
-                .iter()
-                .any(|declaration| code.contains(declaration));
-        let in_jobs = matches!(module, Some((_, true))) || path.starts_with(PLATFORM);
-        if declares && !in_jobs {
+        let implemented = match header.take() {
+            Some((start, mut joined)) => {
+                joined.push(' ');
+                joined.push_str(code.trim());
+                if code.contains('{') {
+                    implements_job(&joined).then_some(start)
+                } else {
+                    header = Some((start, joined));
+                    None
+                }
+            }
+            None if opens_impl(code) && code.contains('{') => implements_job(code).then_some(index),
+            None if opens_impl(code) => {
+                header = Some((index, code.trim().to_owned()));
+                None
+            }
+            None => None,
+        };
+        let registers = [".queued(", ".queued_email(", ".periodic("]
+            .iter()
+            .any(|declaration| code.contains(declaration));
+        let declarations = implemented.into_iter().chain(registers.then_some(index));
+        for at in declarations.filter(|_| !in_jobs) {
             findings.push(Finding::new(
                 path,
-                index + 1,
+                at + 1,
                 "a job is declared in its module's jobs.rs (OPS-09)",
             ));
         }
@@ -63,8 +83,8 @@ pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
     findings
 }
 
-/// The form of a queued job's kind, which OPS-09 reads: `const KIND: &'static str = "` and the
-/// kind, a string literal, then its closing quote.
+/// The form of a queued job's kind that OPS-09 reads: `const KIND: &'static str = "` and the kind,
+/// then its closing quote.
 const KIND_FORM: &str = "const KIND: &'static str = \"";
 
 /// The parts of `code`, a line's Rust without its comment, outside its string literals: those
@@ -73,84 +93,28 @@ fn outside_strings(code: &str) -> Vec<&str> {
     code.split('"').step_by(2).collect()
 }
 
-/// Whether `code`, a line's Rust without its comment, implements `Job`: outside its string
-/// literals, it holds `impl`, and `Job` followed by ` for ` or `<`, as `impl Job for`,
-/// `impl jobs::Job for` and `impl Job<Checked> for` do.
-fn implements_job(code: &str) -> bool {
-    let outside = outside_strings(code);
-    let holds = |text: &str| outside.iter().any(|part| part.contains(text));
-    holds("impl") && (holds("Job for ") || holds("Job<"))
+/// Whether `code`, a line's Rust without its comment, opens an implementation's header: outside
+/// its string literals, it holds `impl` as a word, after no letter, digit or `_`, followed by a
+/// space or a `<`, as `impl Job for` and `impl<T> Job for` do, and `fn simple<J: Job<Checked>>`
+/// doesn't.
+fn opens_impl(code: &str) -> bool {
+    outside_strings(code).iter().any(|part| {
+        part.match_indices("impl").any(|(at, _)| {
+            let before = part[..at].chars().next_back();
+            let after = part[at + "impl".len()..].chars().next();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                && matches!(after, Some(' ' | '<'))
+        })
+    })
 }
 
-/// OPS-09 and SEC-13: the kinds of queued jobs that the files of `platform` and `app` declare, each
-/// declared by one implementation of `Job`. In a file's code before its test module, a line that
-/// implements `Job`, as [`implements_job`] reads it, opens a job's implementation, and a line that
-/// starts with `}` closes it; the first line from the one that opens it that holds `const KIND`
-/// declares the job's kind, in [`KIND_FORM`], whose literal holds no `\`. A kind in another form,
-/// or one that holds a `\`, which an escape may give another spelling of a kind, is refused, since
-/// its kind can't be read, and so is a line that, outside its string literals, holds `Job as`
-/// before a space or at its end, as a `use` does that names `Job` otherwise, whose implementations
-/// [`implements_job`] wouldn't read.
-/// The dispatcher finds a job's handler by its kind alone, so a second implementation of a kind,
-/// such as a `Job` beside a `Job<Checked>`, would run the other's handler with what that handler is
-/// given (ADR-0272).
-#[derive(Default)]
-pub(super) struct Kinds(std::collections::HashMap<String, (String, usize)>);
-
-impl Kinds {
-    /// Reads the kinds that `code`, the lines of the file at `path` before its test module,
-    /// declares, with a finding for one that it can't read, for a `Job` named otherwise, and for
-    /// a kind that a line read before declared.
-    pub(super) fn read(&mut self, path: &str, code: &[&str], findings: &mut Vec<Finding>) {
-        let mut in_job = false;
-        for (index, line) in code.iter().enumerate() {
-            let code = crate::text::rust_code(line);
-            if outside_strings(code)
-                .iter()
-                .any(|part| part.contains("Job as ") || part.trim_end().ends_with("Job as"))
-            {
-                findings.push(Finding::new(
-                    path,
-                    index + 1,
-                    "`Job` keeps its name, so that check-layout reads its implementations (OPS-09)",
-                ));
-            }
-            if implements_job(code) {
-                in_job = true;
-            } else if code.starts_with('}') {
-                in_job = false;
-            }
-            if !in_job || !code.contains("const KIND") {
-                continue;
-            }
-            in_job = false;
-            let Some(kind) = code
-                .split_once(KIND_FORM)
-                .and_then(|(_, rest)| rest.split_once('"'))
-                .map(|(kind, _)| kind)
-                .filter(|kind| !kind.contains('\\'))
-            else {
-                findings.push(Finding::new(
-                    path,
-                    index + 1,
-                    format!(
-                        "a job's kind is declared as `{KIND_FORM}<kind>\"`, with no `\\` (OPS-09)"
-                    ),
-                ));
-                continue;
-            };
-            match self.0.get(kind) {
-                Some((first, at)) => findings.push(Finding::new(
-                    path,
-                    index + 1,
-                    format!("the kind `{kind}` is declared again, first at {first}:{at} (OPS-09)"),
-                )),
-                None => {
-                    self.0.insert(kind.to_owned(), (path.to_owned(), index + 1));
-                }
-            }
-        }
-    }
+/// Whether `header`, an implementation's header as [`jobs`] joins it, implements `Job`: outside
+/// its string literals, it holds `Job` followed by ` for ` or `<`, as `impl Job for`,
+/// `impl jobs::Job for` and `impl Job<Checked> for` do.
+fn implements_job(header: &str) -> bool {
+    outside_strings(header)
+        .iter()
+        .any(|part| part.contains("Job for ") || part.contains("Job<"))
 }
 
 /// The string literals of `code` that could be kinds: `snake_case` words joined by dots.
