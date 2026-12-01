@@ -72,10 +72,10 @@ pub(crate) struct Handover {
 /// names, whatever their role, its owner, and the owner before an admin, with both signals
 /// (ACCESS-006), as an owner's transfer does, or answers why it changed nothing; `to` is `None`
 /// when no account holds the address that the transfer names, which names no member. It returns
-/// `None` when the workspace isn't there. It locks the owner's membership first, whoever owns the workspace once
-/// the lock is taken, as the owner's own transfer holds it from its authorization on, so it takes
-/// turns with whatever else holds it: a transfer, the owner's deletion of the workspace, or the
-/// deletion of the owner's account (ACCESS-011, DATA-20).
+/// `None` when the workspace isn't there. It locks the owner's membership first, whoever owns the
+/// workspace once the lock is taken, as the owner's own transfer holds it from its authorization
+/// on, so it takes turns with whatever else holds it: a transfer, the owner's deletion of the
+/// workspace, or the deletion of the owner's account (ACCESS-011, DATA-20).
 pub(crate) async fn transfer_any(
     uow: &mut UnitOfWork,
     superadmin: &Superadmin,

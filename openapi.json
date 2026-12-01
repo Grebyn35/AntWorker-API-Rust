@@ -13002,7 +13002,7 @@
             }
           }
         },
-        "summary": "Transfers a workspace of the deployment to one of its members, whatever their role, and makes\nits owner before an admin, whoever its members are.",
+        "summary": "Transfers a workspace of the deployment to a member other than its owner, whatever their role,\nand makes its owner before an admin, whoever its members are.",
         "tags": [
           "workspaces"
         ],

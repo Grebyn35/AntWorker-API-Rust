@@ -216,7 +216,7 @@ A requirement that applies only to a part of the template that a fork may leave 
 | 8.1.1 | 1 | Documented rules restricting functions and data items by permission and by the resource's attributes | Met: SEC-08, SEC-09, API-14, DATA-16, ACCESS-002; [the access spec](../spec/access.md#roles-and-permissions) holds the matrix of permissions by role |
 | 8.1.2 | 2 | Documented rules on the fields each consumer reads and writes, by permission, attributes and state | Met: SEC-18, API-08, AUDIT-010, WORKSPACES-013; [the access spec](../spec/access.md#roles-and-permissions) names the fields that `members.read`, `members.update` and `audit.read_clients` reach |
 | 8.1.2 | 2 | The same, of a public file's name | Met: SEC-11, FILES-023 <!-- part: files --> |
-| 8.1.2 | 2 | The same, of what a superadmin sees of a workspace | Met: WORKSPACES-029 <!-- part: superadmins --> |
+| 8.1.2 | 2 | The same, of what a superadmin sees of a workspace | Met: WORKSPACES-029, WORKSPACES-033 <!-- part: superadmins --> |
 | 8.2.1 | 1 | Each function reachable only by consumers with an explicit permission for it | Met: SEC-08, API-14, TEST-08, ACCESS-002, ACCESS-003 |
 | 8.2.1 | 1 | The same, of a superadmin's routes | Met: SUPERADMINS-004 <!-- part: superadmins --> |
 | 8.2.2 | 1 | Each data item reachable only by consumers with permission for it, against insecure direct object references | Met: API-02, DATA-16, TEST-08, AUTH-044, ACCOUNTS-022 |
@@ -224,7 +224,7 @@ A requirement that applies only to a part of the template that a fork may leave 
 | 8.2.2 | 1 | The same, of a user's own files and of a signed URL's download | Met: FILES-018, FILES-022 <!-- part: files --> |
 | 8.2.3 | 2 | Each field read or written only by consumers with permission for it | Met: SEC-18, API-08, AUDIT-010, WORKSPACES-013, PLATFORM-049; a JSON body that names a field its request type lacks answers 400 |
 | 8.2.3 | 2 | The same, of a public file's name | Met: SEC-11, FILES-023 <!-- part: files --> |
-| 8.2.3 | 2 | The same, of what a superadmin sees of a workspace | Met: WORKSPACES-029 <!-- part: superadmins --> |
+| 8.2.3 | 2 | The same, of what a superadmin sees of a workspace | Met: WORKSPACES-029, WORKSPACES-033 <!-- part: superadmins --> |
 | 8.3.1 | 1 | Authorization enforced on the server, never by controls a consumer can change, such as client-side scripts | Met: SEC-08, API-14, AUDIT-002, PLATFORM-009; a workspace route authorizes its caller inside the request's own unit of work |
 | 8.4.1 | 2 | No consumer's operation affects a tenant it has no permission for | Met: SEC-19, API-02, DATA-16, TEST-08, PLATFORM-013; the tenants are workspaces |
 

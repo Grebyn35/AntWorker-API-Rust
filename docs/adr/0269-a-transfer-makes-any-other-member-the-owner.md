@@ -2,7 +2,7 @@
 
 ## Context
 
-A transfer made an admin of a workspace its owner, and its owner an admin, and refused a member who wasn't an admin, with 422 `workspaces.transfer_requires_admin` (ADR-0002, ADR-0016). The same owner makes a member an admin with one request, which needs no proof of who they are, where a transfer needs one (WORKSPACES-018). So the rule protected nothing: it cost a client two requests, which can stop halfway with a member left an admin, and it cost the API an error code. No reason for it is on record: the first specs stated it as a transfer that swaps the owner's role and an admin's, and the API that this one rewrites transferred to any member.
+A transfer made an admin of a workspace its owner, and its owner an admin, and refused a member who wasn't an admin, with 422 `workspaces.transfer_requires_admin` (ADR-0002, ADR-0016). The same owner makes a member an admin with one request, which needs no proof of who they are, where a transfer needs one (WORKSPACES-018). So the rule protected nothing: it cost a client two requests, which can stop halfway with a member left an admin, and it cost the API an error code. No reason for it is on record: the first specs stated it as a transfer that swaps the owner's role and an admin's.
 
 Products that hand a workspace or a team over reach any member, as each one's own page read on 2026-11-29: Slack's owner transfers ownership "to another member", Figma's "to any existing team member", and GitLab gives "a different member the Owner role". Stripe, the exception found, hands an account over only to an administrator.
 

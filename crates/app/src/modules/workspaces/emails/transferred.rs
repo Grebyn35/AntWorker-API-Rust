@@ -21,21 +21,14 @@ impl TransferredEmail {
     /// by a superadmin's transfer, and that its owner before is an admin of it. It holds no
     /// secret and no link.
     pub(in crate::modules::workspaces) fn render(self) -> Result<Email, Internal> {
-        let workspace = self.workspace.as_str();
-        let subject = format!("You no longer own the workspace {workspace} on {PRODUCT}");
-        let what = format!(
-            "A superadmin of {PRODUCT} made another member of the workspace {workspace} its \
-             owner, and you are one of its admins now."
-        );
-        let next = format!(
-            "If you didn't expect this, ask the people who run {PRODUCT} about it. The \
-             workspace's log, which you read as an admin, records the change."
-        );
         let values = Values {
-            subject: &subject,
-            what: &what,
-            next: &next,
+            product: PRODUCT,
+            workspace: self.workspace.as_str(),
         };
+        let subject = format!(
+            "You no longer own the workspace {} on {PRODUCT}",
+            values.workspace
+        );
         let text = Text { email: &values }.render().map_err(Internal::new)?;
         let html = Html { email: &values }.render().map_err(Internal::new)?;
         Ok(Email {
@@ -49,9 +42,8 @@ impl TransferredEmail {
 
 /// The values of the email's templates.
 struct Values<'a> {
-    subject: &'a str,
-    what: &'a str,
-    next: &'a str,
+    product: &'a str,
+    workspace: &'a str,
 }
 
 /// The email's plain-text part, whose values aren't escaped.

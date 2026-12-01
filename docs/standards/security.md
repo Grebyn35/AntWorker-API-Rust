@@ -64,7 +64,7 @@ A member can change or remove only members at roles below their own, and can ass
 An invitation offers its role, so a member invites, changes, sends again or cancels only an invitation at a role below their own (ADR-0165). <!-- part: invitations -->
 Three actions are exceptions to the rank of members, and each has its own rule:
 - **Transfer.** The owner transfers ownership to another member, whatever their role: that member becomes the owner, and the former owner becomes an admin (ADR-0269).
-  A superadmin transfers ownership the same way, as no member of the workspace, to any member of it (WORKSPACES-032, ADR-0270). <!-- part: superadmins -->
+  A superadmin transfers ownership the same way, as no member of the workspace, to a member of it other than its owner, whatever their role (WORKSPACES-032, WORKSPACES-033, ADR-0270). <!-- part: superadmins -->
 - **Leave.** Any member except the owner may leave, which removes their own membership. The owner must transfer ownership before leaving.
 - **Deletion.** Of a workspace's members, the owner alone deletes it, which ends every membership with it, the owner's own among them. A deletion of an account ends its user's memberships as ACCOUNTS-013 and ACCOUNTS-014 say (ADR-0016).
   A superadmin deletes any workspace, as no member of it, which ends every membership the same way (WORKSPACES-030, ADR-0062). <!-- part: superadmins -->

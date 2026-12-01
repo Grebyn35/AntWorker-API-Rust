@@ -54,10 +54,10 @@ pub(in crate::modules::access) enum Held {
 
 /// Locks the membership of `workspace`'s owner `FOR UPDATE` until the unit of work ends, for a
 /// superadmin's deletion or transfer of the workspace that the path names, whose proof it takes
-/// (DATA-16), and tells whether it locked one, and whose (ACCESS-011). The statement reads whether the workspace has
-/// an owner as it begins, before the lock's wait, and the lock skips a membership that is no
-/// owner's once the wait ends: so it tells a workspace whose owner changed while it waited,
-/// which still had one as it began, from one that has none.
+/// (DATA-16), and tells whether it locked one, and whose (ACCESS-011). The statement reads
+/// whether the workspace has an owner as it begins, before the lock's wait, and the lock skips a
+/// membership that is no owner's once the wait ends: so it tells a workspace whose owner changed
+/// while it waited, which still had one as it began, from one that has none.
 pub(in crate::modules::access) async fn hold_owner(
     uow: &mut UnitOfWork,
     _superadmin: &Superadmin,

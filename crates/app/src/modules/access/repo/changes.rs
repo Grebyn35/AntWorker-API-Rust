@@ -2,7 +2,9 @@
 //! filters by the workspace or the user the operation's proof names (DATA-16).
 // part: superadmins
 //! `delete_role` is an exception: it also ends the memberships of the workspace that a
-//! superadmin deletes, under a proof that names none (ACCESS-011).
+//! superadmin deletes, under a proof that names none. So are `hold_at` and `set_role`, which a
+//! superadmin's transfer runs on the workspace that its path names, for its owner and for the
+//! user whose address it is given (ACCESS-011).
 // end part: superadmins
 
 use platform::{

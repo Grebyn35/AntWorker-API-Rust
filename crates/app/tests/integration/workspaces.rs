@@ -1122,7 +1122,7 @@ async fn entries(api: &Api, action: &str) -> Vec<String> {
 }
 
 /// Every event, as its name, its scope, its workspace, the permission it requires and its payload.
-async fn published(api: &Api) -> Vec<String> {
+pub async fn published(api: &Api) -> Vec<String> {
     api.database()
         .owner_reads(
             "SELECT name || ' ' || scope || ' ' || workspace_id || ' ' || permission || ' ' \
@@ -1623,6 +1623,18 @@ async fn workspaces_015_transferring_to_an_admin_records_it_publishes_it_and_sig
         ],
     )
     .await;
+    // Another workspace of the same members, which the transfer leaves.
+    let other = workspaces::arrange(
+        db,
+        "Other",
+        &[
+            (&ada.user_id, "owner"),
+            (&grace.user_id, "admin"),
+            (&bob.user_id, "member"),
+        ],
+    )
+    .await;
+    let others_before = roles(&api, &other).await;
     db.owner_executes("DELETE FROM events").await;
     let mut signals = db.signals().await;
 
@@ -1673,6 +1685,7 @@ async fn workspaces_015_transferring_to_an_admin_records_it_publishes_it_and_sig
     .await;
     assert_eq!(read.json()["role"], "admin");
     assert_eq!(read.header("etag"), "\"1\"");
+    assert_eq!(roles(&api, &other).await, others_before);
 }
 
 #[tokio::test]
@@ -1745,6 +1758,18 @@ async fn workspaces_015_a_transfer_makes_a_member_who_is_no_admin_the_owner() {
         ],
     )
     .await;
+    // Another workspace of the same members, which the transfer leaves.
+    let other = workspaces::arrange(
+        db,
+        "Other",
+        &[
+            (&ada.user_id, "owner"),
+            (&grace.user_id, "admin"),
+            (&bob.user_id, "member"),
+        ],
+    )
+    .await;
+    let others_before = roles(&api, &other).await;
     db.owner_executes("DELETE FROM events").await;
     let mut signals = db.signals().await;
 
@@ -1787,6 +1812,7 @@ async fn workspaces_015_a_transfer_makes_a_member_who_is_no_admin_the_owner() {
             workspaces::signal(&bob.user_id, &workspace, transaction)
         ]
     );
+    assert_eq!(roles(&api, &other).await, others_before);
 }
 
 #[tokio::test]

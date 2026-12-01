@@ -88,6 +88,10 @@ pub(crate) async fn find_by_email_for_key_share(
 /// the user a job runs for, of the account that a reset's address names, of the account that a
 /// sign-in or a registration starts a session for, or of the user of the session that a refresh
 /// token names (DATA-16).
+// part: superadmins
+/// A superadmin's transfer of a workspace passes the ID of the workspace's owner before, whose
+/// membership it holds, to send them its email (WORKSPACES-034).
+// end part: superadmins
 pub(crate) async fn address(
     uow: &mut UnitOfWork,
     user_id: UserId,

@@ -21,7 +21,7 @@ use crate::{
         users::{self, SignedIn},
         workspaces,
     },
-    workspaces::roles,
+    workspaces::{published, roles},
 };
 
 /// The subcommand, which a line of its log names as its area (OPS-03).
@@ -150,17 +150,6 @@ async fn told_jobs(api: &Api) -> Vec<String> {
              FROM jobs WHERE kind = 'platform.send_email' AND payload::text LIKE '%{TOLD}%' \
              ORDER BY id"
         ),
-    )
-    .await
-}
-
-/// Each event, as its name, its workspace, the permission it requires and its payload, the
-/// oldest first.
-async fn published(api: &Api) -> Vec<String> {
-    reads(
-        api,
-        "SELECT name || ' ' || workspace_id || ' ' || permission || ' ' || payload::text \
-         FROM events ORDER BY position",
     )
     .await
 }
@@ -463,6 +452,34 @@ async fn superadmins_004_every_route_of_a_superadmin_s_refuses_a_caller_who_is_n
         routes.len(),
         "{routes:?}"
     );
+}
+
+#[tokio::test]
+async fn superadmins_004_input_that_a_route_refuses_answers_400_first_to_any_caller() {
+    let (api, [ada, ..], workspace) = acme_and_a_superadmin().await;
+    second_factors::add_app(&api, &ada).await;
+
+    let query = api
+        .get(&format!("{EVERY}?limit=nope"))
+        .bearer(&ada.access)
+        .send()
+        .await;
+    let name = api
+        .post(EVERY, &json!({ "name": " " }))
+        .bearer(&ada.access)
+        .send()
+        .await;
+    let email = transfer(&api, &ada, &workspace, "bob").await;
+
+    assert_eq!(query.status, 400);
+    assert_eq!(query.json()["code"], "request.invalid_query");
+    for (refused, field) in [(&name, "/name"), (&email, "/email")] {
+        assert_eq!(refused.status, 400);
+        assert_eq!(refused.json()["code"], "request.invalid_fields");
+        assert_eq!(refused.json()["errors"][0]["field"], field);
+    }
+    // No refusal of the caller is recorded: the route refused their input first.
+    assert!(entries(&api, "access.denied").await.0.is_empty());
 }
 
 #[tokio::test]
@@ -1064,6 +1081,18 @@ async fn access_011_a_deletion_that_waited_for_the_owner_s_own_finds_no_workspac
 async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whatever_their_role() {
     let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
     let db = api.database();
+    // Another workspace of the same members, which the transfer leaves.
+    let other = workspaces::arrange(
+        db,
+        "Other",
+        &[
+            (&ada.user_id, "owner"),
+            (&grace.user_id, "admin"),
+            (&bob.user_id, "member"),
+        ],
+    )
+    .await;
+    let others_before = roles(&api, &other).await;
     db.owner_executes("DELETE FROM events").await;
     let mut signals = db.signals().await;
 
@@ -1103,7 +1132,7 @@ async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whateve
     assert_eq!(
         published(&api).await,
         [format!(
-            "workspace.transferred {workspace} members.read \
+            "workspace.transferred workspace {workspace} members.read \
              {{\"owner_id\": \"{to}\", \"workspace_id\": \"{workspace}\", \
              \"previous_owner_id\": \"{}\"}}",
             ada.user_id
@@ -1127,6 +1156,7 @@ async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whateve
             format!("{} admin", bob.user_id)
         ]
     );
+    assert_eq!(roles(&api, &other).await, others_before);
 }
 
 #[tokio::test]
@@ -1307,6 +1337,30 @@ async fn workspaces_034_with_email_off_the_transfer_enqueues_no_email() {
 }
 
 #[tokio::test]
+async fn workspaces_034_the_email_stays_once_the_owner_before_s_account_is_deleted() {
+    let (api, [ada, _, _, sam], workspace) = acme_and_a_superadmin().await;
+    let transferred = transfer(&api, &sam, &workspace, "bob@example.com").await;
+
+    // Ada, an admin now, owns no workspace that another member shares, so her account goes.
+    let deleted = users::delete(&api, &ada).await;
+
+    assert_eq!(transferred.status, 204);
+    assert_eq!(deleted.status, 204);
+    // The job is the superadmin's, so it stays with her address until it is sent (the accounts
+    // spec's "Deleting an account").
+    assert_eq!(told_jobs(&api).await, [format!("{} -", sam.user_id)]);
+    let kept = reads(
+        &api,
+        &format!(
+            "SELECT count(*)::text FROM jobs WHERE kind = 'platform.send_email' \
+             AND payload::text LIKE '%{TOLD}%' AND payload::text LIKE '%ada@example.com%'"
+        ),
+    )
+    .await;
+    assert_eq!(kept, ["1"]);
+}
+
+#[tokio::test]
 async fn access_011_a_transfer_that_waited_for_a_transfer_makes_the_new_owner_an_admin() {
     let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
     let db = api.database();
@@ -1355,7 +1409,7 @@ async fn access_011_a_transfer_that_waited_for_a_transfer_makes_the_new_owner_an
     assert_eq!(
         published(&api).await,
         [format!(
-            "workspace.transferred {workspace} members.read \
+            "workspace.transferred workspace {workspace} members.read \
              {{\"owner_id\": \"{}\", \"workspace_id\": \"{workspace}\", \
              \"previous_owner_id\": \"{}\"}}",
             bob.user_id, grace.user_id

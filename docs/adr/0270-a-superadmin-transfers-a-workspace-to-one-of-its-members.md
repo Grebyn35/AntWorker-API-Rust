@@ -18,7 +18,7 @@ The alternatives were:
 
 ## Decision
 
-A superadmin transfers any workspace to one of its members, whatever their role, whom they name by the address of the member's account, through `POST /v1/superadmin/workspaces/{workspace_id}/transfer`: the member becomes the owner, and the owner before an admin, as in an owner's transfer (ADR-0269, WORKSPACES-032). It needs what their deletion of a workspace needs: an authenticator app, and a session that proved its user within the last 5 minutes (SUPERADMINS-005, ADR-0148). It is recorded in the workspace's log, which the owner before reads as an admin, and in the superadmin's own, each as a superadmin's act, and, with email on, an email tells the owner before (WORKSPACES-034). A path that names no workspace, an address that no member holds and one that the owner's account holds are refused, and change nothing (WORKSPACES-033).
+A superadmin transfers any workspace to one of its members other than its owner, whatever their role, whom they name by the address of the member's account, through `POST /v1/superadmin/workspaces/{workspace_id}/transfer`: the member becomes the owner, and the owner before an admin, as in an owner's transfer (ADR-0269, WORKSPACES-032). It needs what their deletion of a workspace needs: an authenticator app, and a session that proved its user within the last 5 minutes (SUPERADMINS-005, ADR-0148). It is recorded in the workspace's log, which the owner before reads as an admin, and in the superadmin's own, each as a superadmin's act, and, with email on, an email tells the owner before (WORKSPACES-034). A path that names no workspace, an address that no member holds and one that the owner's account holds are refused, and change nothing (WORKSPACES-033).
 
 The owner decided the guarantee on 2026-11-29: a superadmin transfers a workspace that they don't own, to a member of it, whatever their role, and to nobody else.
 
@@ -26,7 +26,7 @@ The owner decided the guarantee on 2026-11-29: a superadmin transfers a workspac
 
 - A workspace whose owner is gone keeps its content and its members, without an edit of the database.
 - A superadmin hands a workspace only to someone who has joined it, so to themselves only when they are a member.
-- The owner before can't refuse the transfer: they learn of it from the email, and from the workspace's log.
+- The owner before can't refuse the transfer: they learn of it from the workspace's log, and, with email on, from the email.
 - An answer tells a superadmin whether a member's account holds an address, which ADR-0062 doesn't give them otherwise: an address that no member holds changes nothing, and one that a member holds transfers the workspace, which both logs record.
 - A fork without superadmins has the owner's transfer alone.
 

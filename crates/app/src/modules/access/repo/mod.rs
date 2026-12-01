@@ -8,8 +8,9 @@
 // end part: invitations
 // part: superadmins
 //! The statements in `superadmin.rs` are an exception: they read the workspaces that a
-//! superadmin's list read, and lock the owner of the workspace that a superadmin deletes, under
-//! a proof that names none.
+//! superadmin's list read, and lock the owner of the workspace that a superadmin deletes or
+//! transfers, under a proof that names none. So is `role`, which a superadmin's transfer runs on
+//! the workspace that its path names, and the user whose address it is given (ACCESS-011).
 // end part: superadmins
 
 pub(super) mod changes;

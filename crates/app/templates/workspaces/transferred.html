@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ email.subject }}</title>
+<title>You no longer own the workspace {{ email.workspace }} on {{ email.product }}</title>
 </head>
 <body style="margin: 0; padding: 24px; font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; color: #1f2328; background: #ffffff;">
-<p style="margin: 0 0 16px;">{{ email.what }}</p>
-<p style="margin: 0;">{{ email.next }}</p>
+<p style="margin: 0 0 16px;">A superadmin of {{ email.product }} made another member of the workspace {{ email.workspace }} its owner, and you are one of its admins now.</p>
+<p style="margin: 0;">If you didn't expect this, ask the people who run {{ email.product }} about it. The workspace's log, which you read as an admin, records the change.</p>
 </body>
 </html>

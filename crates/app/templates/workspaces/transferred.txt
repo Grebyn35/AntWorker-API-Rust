@@ -1,3 +1,3 @@
-{{ email.what }}
+A superadmin of {{ email.product }} made another member of the workspace {{ email.workspace }} its owner, and you are one of its admins now.
 
-{{ email.next }}
+If you didn't expect this, ask the people who run {{ email.product }} about it. The workspace's log, which you read as an admin, records the change.

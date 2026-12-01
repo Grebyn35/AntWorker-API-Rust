@@ -183,8 +183,8 @@ impl TryFrom<TransferAnyRequest> for EmailAddress {
     }
 }
 
-/// Transfers a workspace of the deployment to one of its members, whatever their role, and makes
-/// its owner before an admin, whoever its members are.
+/// Transfers a workspace of the deployment to a member other than its owner, whatever their role,
+/// and makes its owner before an admin, whoever its members are.
 #[utoipa::path(
     post,
     path = "/v1/superadmin/workspaces/{workspace_id}/transfer",

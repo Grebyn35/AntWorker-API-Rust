@@ -343,6 +343,7 @@ async fn access_004_a_transfer_leaving_and_a_deletion_are_the_three_exceptions_t
     ];
     let acme = workspaces::arrange(db, "Acme", &members).await;
     let other = workspaces::arrange(db, "Other", &members).await;
+    let third = workspaces::arrange(db, "Third", &members).await;
     let of = |workspace: &str| {
         format!(
             "SELECT user_id || ' ' || role FROM workspace_memberships \
@@ -350,15 +351,17 @@ async fn access_004_a_transfer_leaving_and_a_deletion_are_the_three_exceptions_t
         )
     };
 
-    // A transfer gives an admin the owner's role, which ranks no lower than the caller's own,
-    // and changes the caller's own role; leaving ends the caller's own membership; and a
-    // deletion ends every membership, the owner's own among them.
+    // A transfer gives another member, an admin or a member, the owner's role, which ranks no
+    // lower than the caller's own, and changes the caller's own role; leaving ends the caller's
+    // own membership; and a deletion ends every membership, the owner's own among them.
     let transferred = workspaces::transfer(&api, &owner, &acme, &admin.user_id).await;
+    let to_member = workspaces::transfer(&api, &owner, &third, &member.user_id).await;
     let left = workspaces::leave(&api, &member, &acme).await;
     let path = format!("/v1/workspaces/{other}");
     let deleted = call(&api, Method::DELETE, &path, &owner).await;
 
     assert_eq!(transferred.status, StatusCode::NO_CONTENT);
+    assert_eq!(to_member.status, StatusCode::NO_CONTENT);
     assert_eq!(left.status, StatusCode::NO_CONTENT);
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     assert_eq!(
@@ -366,6 +369,14 @@ async fn access_004_a_transfer_leaving_and_a_deletion_are_the_three_exceptions_t
         [
             format!("{} admin", owner.user_id),
             format!("{} owner", admin.user_id)
+        ]
+    );
+    assert_eq!(
+        db.owner_reads(&of(&third)).await,
+        [
+            format!("{} admin", owner.user_id),
+            format!("{} admin", admin.user_id),
+            format!("{} owner", member.user_id)
         ]
     );
     assert!(db.owner_reads(&of(&other)).await.is_empty());
