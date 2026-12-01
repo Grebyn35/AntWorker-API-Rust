@@ -96,7 +96,7 @@ services:
   # each test that runs the API creates a bucket of its own, which the tests delete once it ends.
   storage:
     logging: *logging
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     command: ["server", "-dir=/data", "-volume.max=1000", "-s3", "-s3.port=8333"]
     environment:
       WEED_MASTER_VOLUME_GROWTH_COPY_1: "1"
@@ -271,13 +271,13 @@ services:
   # reference deployment as a server's Docker would (TEST-03, OPS-14).
   server:
     profiles: [tools]
-    image: docker:29.10.0-dind@sha256:4bbc7223f81db790097c6dea42fb93e05b8fead4f0431fbe6ccaba6e8473201c
+    image: docker:29.10.1-dind@sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0
 
   # The stand-in for the reference deployment's backup bucket, which the end-to-end tests run on
   # their server: SeaweedFS, which serves the S3 protocol (OPS-15).
   bucket:
     profiles: [tools]
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
 
   # k6, which `just load-test` runs to measure one replica's capacity (OPS-16). It reaches the
   # collector, on the same network, to count the spans the collector accepted.
@@ -302,11 +302,11 @@ services:
   # The image tasks pass their names to Docker's builder.
   buildkit:
     profiles: [tools]
-    image: moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
+    image: moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
 
   sbom-generator:
     profiles: [tools]
-    image: docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315
+    image: docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
 
 volumes:
   postgres:
