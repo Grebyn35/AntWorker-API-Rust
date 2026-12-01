@@ -17,6 +17,7 @@ use platform::{
     db::Database,
     errors::Internal,
     jobs::{self, Job, JobContext, JobFailure, JobScope, Jobs},
+    rate_limit::Checked,
     telemetry::{
         Service, names,
         testing::{
@@ -244,7 +245,7 @@ async fn platform_013_a_job_that_an_account_s_deletion_enqueues_once_it_is_erase
     )]
     let operators = Erasure::operator(UserId::from_uuid(uuid::Uuid::from_u128(9)));
     // The user's own deletion and the operator's (ACCOUNTS-039).
-    for erasure in [Erasure::own(&principal), operators] {
+    for erasure in [Erasure::own(&principal, &Checked::for_tests()), operators] {
         #[expect(
             clippy::disallowed_methods,
             reason = "the test proves the scope of a job that an account's deletion enqueues"

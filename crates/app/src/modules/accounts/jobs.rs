@@ -26,6 +26,7 @@ use platform::{
     db::Database,
     errors::Internal,
     jobs::{Duplicate, Job, JobContext, Jobs},
+    rate_limit::Checked,
 };
 use serde::{Deserialize, Serialize};
 
@@ -53,7 +54,9 @@ pub(super) struct Build {
     pub(super) export_id: uuid::Uuid,
 }
 
-impl Job for Build {
+/// A job whose run sends an email, that the export is ready, which a request enqueues once a
+/// per-action limit counted it (SEC-13).
+impl Job<Checked> for Build {
     const KIND: &'static str = "accounts.export";
 }
 
@@ -90,11 +93,13 @@ impl Exports {
     /// Registers the export's job and the expiry.
     pub(crate) fn register(&self, jobs: &mut Jobs) -> Result<(), Duplicate> {
         let exports = self.clone();
-        jobs.queued(move |context: JobContext, job: Build| {
+        jobs.queued_email(move |context: JobContext, job: Build, checked| {
             let exports = exports.clone();
             async move {
                 let last = context.attempt() >= Build::MOST_ATTEMPTS;
-                exports.build(&context, job.export_id, last).await
+                exports
+                    .build(&context, (job.export_id, &checked), last)
+                    .await
             }
         })?;
         let database = self.database.clone();

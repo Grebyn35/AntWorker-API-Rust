@@ -4,11 +4,13 @@
 
 mod context;
 mod dispatcher;
+mod enqueue;
 mod runs;
 mod scheduler;
 mod sweeps;
 
 pub use context::{JobContext, JobScope};
+pub use enqueue::{forget_user, forget_workspace};
 
 use std::{collections::HashMap, future::Future, sync::Arc, time::Duration};
 
@@ -18,14 +20,13 @@ use tokio::sync::watch;
 use crate::{
     authn::BoxFuture,
     clock::SharedClock,
-    db::{Database, UnitOfWork},
+    db::Database,
     errors::Internal,
+    rate_limit::Checked,
     telemetry::{
-        self,
         metrics::{Counter, Gauge, Histogram},
         names,
     },
-    types::{UserId, WorkspaceId},
 };
 
 /// How often a run renews its lease.
@@ -69,7 +70,17 @@ static DELAY: Gauge<0> = Gauge::new(
 /// of job it enqueues. A payload type changes only by adding fields that may be absent, so a
 /// replica of the previous release still runs a job that the new release enqueued; any other
 /// change is a new kind.
-pub trait Job: Serialize + DeserializeOwned + Send + 'static {
+///
+/// A job whose run sends an email implements `Job<Checked>`, which only
+/// [`UnitOfWork::enqueue_email`](crate::db::UnitOfWork::enqueue_email) enqueues, given the proof
+/// that a per-action limit counted the request, and only [`Jobs::queued_email`] registers, whose
+/// handler gets a proof to send with; any other job implements `Job`, which `enqueue` enqueues
+/// and `queued` registers (SEC-13, ADR-0272).
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` isn't a `Job<{Proof}>`",
+    note = "a job whose run sends an email implements `Job<Checked>`, which `UnitOfWork::enqueue_email` enqueues and `Jobs::queued_email` registers, and any other implements `Job`, which `enqueue` and `queued` take (SEC-13)"
+)]
+pub trait Job<Proof = ()>: Serialize + DeserializeOwned + Send + 'static {
     /// The kind: `<module>.<name>` for a module's job, and `platform.<name>` for one of
     /// `platform`'s, such as `platform.send_email`.
     const KIND: &'static str;
@@ -157,20 +168,35 @@ impl Jobs {
         F: Fn(JobContext, J) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
+        let handler = Arc::new(handler);
+        self.register::<J, ()>(Arc::new(move |context, payload| {
+            let handler = handler.clone();
+            Box::pin(async move { handler(context, decode(payload)?).await })
+        }))
+    }
+
+    /// Registers `handler` for the jobs of kind `J`, whose run sends an email, as `queued`
+    /// registers a job, handing it, for each run, the proof to send with: a request enqueued the
+    /// job through `UnitOfWork::enqueue_email`, once a per-action limit counted it (SEC-13,
+    /// ADR-0272).
+    pub fn queued_email<J, F, Fut>(&mut self, handler: F) -> Result<(), Duplicate>
+    where
+        J: Job<Checked>,
+        F: Fn(JobContext, J, Checked) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
+    {
+        let handler = Arc::new(handler);
+        self.register::<J, Checked>(Arc::new(move |context, payload| {
+            let handler = handler.clone();
+            Box::pin(async move { handler(context, decode(payload)?, Checked::new()).await })
+        }))
+    }
+
+    /// Registers `run` as the handler of the jobs of kind `J`.
+    fn register<J: Job<P>, P>(&mut self, run: QueuedRun) -> Result<(), Duplicate> {
         if self.queued.contains_key(J::KIND) {
             return Err(Duplicate(J::KIND));
         }
-        let handler = Arc::new(handler);
-        let run: QueuedRun = Arc::new(move |context, payload| {
-            let handler = handler.clone();
-            Box::pin(async move {
-                // The decoding error's text may quote the payload, so the failure names none.
-                let job: J = serde_json::from_value(payload).map_err(|_| {
-                    JobFailure::Permanent(Internal::new("the payload doesn't read as its kind"))
-                })?;
-                handler(context, job).await
-            })
-        });
         self.queued.insert(
             J::KIND,
             Queued {
@@ -297,50 +323,11 @@ impl Jobs {
     }
 }
 
-impl UnitOfWork {
-    /// Enqueues `job` to run for `scope` once the unit of work commits, and never if it rolls
-    /// back (PLATFORM-012), with the trace context of the current span, which its run links to
-    /// (OBS-07).
-    pub async fn enqueue<J: Job>(&mut self, scope: JobScope, job: &J) -> Result<(), Internal> {
-        let payload = serde_json::to_value(job).map_err(Internal::new)?;
-        let traceparent = telemetry::traceparent(&tracing::Span::current());
-        sqlx::query!(
-            "INSERT INTO jobs (kind, payload, user_id, workspace_id, traceparent)
-            VALUES ($1, $2, $3, $4, $5)",
-            J::KIND,
-            payload,
-            scope.user().map(UserId::uuid),
-            scope.workspace().map(WorkspaceId::uuid),
-            traceparent,
-        )
-        .execute(self.executor())
-        .await?;
-        Ok(())
-    }
-}
-
-/// Deletes the jobs enqueued for `workspace`, which the unit of work deletes, so none runs for a
-/// workspace that is gone. A job records its workspace without a foreign key (DATA-05, DATA-23).
-/// A run in flight goes on, and its outcome changes nothing, as a stale run's doesn't.
-pub async fn forget_workspace(
-    uow: &mut UnitOfWork,
-    workspace: WorkspaceId,
-) -> Result<(), Internal> {
-    sqlx::query!("DELETE FROM jobs WHERE workspace_id = $1", workspace.uuid())
-        .execute(uow.executor())
-        .await?;
-    Ok(())
-}
-
-/// Deletes the jobs enqueued for `user`, whose account the unit of work deletes (DATA-23).
-/// `platform`'s contract runs it, and the deletion's last step runs it again once it holds the
-/// user's row against every insert that names them: an operation that committed a job for the
-/// user while the deletion waited for it then leaves none behind.
-pub async fn forget_user(uow: &mut UnitOfWork, user: UserId) -> Result<(), Internal> {
-    sqlx::query!("DELETE FROM jobs WHERE user_id = $1", user.uuid())
-        .execute(uow.executor())
-        .await?;
-    Ok(())
+/// `payload` as a `J`, or a failure that no attempt changes, since every attempt would read it the
+/// same way. The decoding error's text may quote the payload, so the failure names none.
+fn decode<J: DeserializeOwned>(payload: serde_json::Value) -> Result<J, JobFailure> {
+    serde_json::from_value(payload)
+        .map_err(|_| JobFailure::Permanent(Internal::new("the payload doesn't read as its kind")))
 }
 
 /// How a run ended (PLATFORM-020).

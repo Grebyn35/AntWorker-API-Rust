@@ -6,7 +6,7 @@ use platform::{
     db::UnitOfWork,
     errors::Internal,
     events::{self, AccessChange},
-    rate_limit::RateLimits,
+    rate_limit::{Checked, RateLimits},
     types::{Client, UserId},
 };
 
@@ -42,7 +42,7 @@ impl Auth {
         else {
             return Ok(());
         };
-        limits
+        let mut checked = limits
             .check(buckets::DELETION_EMAIL, counted.as_str().as_bytes())
             .await?;
         loop {
@@ -56,23 +56,30 @@ impl Auth {
                     // counts in the bucket of the one the account holds, before it writes
                     // anything, and reads again (AUTH-024, ARCH-11).
                     drop(uow);
-                    limits
+                    checked = limits
                         .check(buckets::DELETION_EMAIL, held.email.as_str().as_bytes())
                         .await?;
                     counted = held.email;
                 }
-                _ => return self.delete_in(uow, principal).await,
+                _ => return self.delete_in(uow, principal, &checked).await,
             }
         }
     }
 
     /// Deletes the caller's account through `accounts` in `uow`, once `uow` has had its turn at
-    /// their row, and commits, or answers why it doesn't (AUTH-023). An account that another
-    /// deletion took while `uow` waited for the row is deleted already (ACCOUNTS-019).
-    async fn delete_in(&self, mut uow: UnitOfWork, principal: &Principal) -> Result<(), AuthError> {
+    /// their row, and commits, or answers why it doesn't (AUTH-023), with `checked`, the proof
+    /// that the bucket of the account's address counted the deletion, which its email takes
+    /// (AUTH-024, SEC-13). An account that another deletion took while `uow` waited for the row is
+    /// deleted already (ACCOUNTS-019).
+    async fn delete_in(
+        &self,
+        mut uow: UnitOfWork,
+        principal: &Principal,
+        checked: &Checked,
+    ) -> Result<(), AuthError> {
         match self
             .deletion
-            .delete(&mut uow, &Erasure::own(principal))
+            .delete(&mut uow, &Erasure::own(principal, checked))
             .await?
         {
             DeletionOutcome::Deleted => Ok(uow.commit().await?),

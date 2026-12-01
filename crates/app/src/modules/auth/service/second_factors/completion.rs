@@ -7,7 +7,7 @@ use platform::{
     db::UnitOfWork,
     hashing::sha256,
     random,
-    rate_limit::RateLimits,
+    rate_limit::{self, RateLimits},
     types::{Client, Secret, Timestamp, UserId},
 };
 
@@ -103,7 +103,7 @@ impl Auth {
             _ => return Err(AuthError::InvalidChallenge),
         };
         let user_id = challenge.user_id;
-        match &challenge.device_token_hash {
+        let checked = match &challenge.device_token_hash {
             Some(hash) => count(limits, buckets::SECOND_FACTOR_DEVICE, hash).await?,
             None => {
                 count(
@@ -113,7 +113,7 @@ impl Auth {
                 )
                 .await?
             }
-        }
+        };
         let mut uow = self.database.begin(client, None).await?;
         // The password identity first, when the account has one, as a sign-in locks it, so the
         // completion takes turns with sign-ins, a reset and a deletion of the account (the auth
@@ -149,18 +149,19 @@ impl Auth {
         if !factors::claim_challenge(&mut uow, user_id, challenge.id).await? {
             return Err(AuthError::InvalidChallenge);
         }
-        self.start_completed(uow, (challenge, completion.held), used)
+        self.start_completed(uow, (challenge, completion.held), (used, &checked))
             .await
     }
 
     /// Starts the session of `challenge`, whose completion `uow` claimed, in place of the one
     /// that `held` names, with its device token, and tells the address when a recovery code
-    /// completed it, leaving `used` (AUTH-059, AUTH-062, AUTH-096).
+    /// completed it, leaving `used`, with `checked`, the proof that the completion's bucket
+    /// counted it (AUTH-059, AUTH-062, AUTH-096, SEC-13).
     async fn start_completed(
         &self,
         mut uow: UnitOfWork,
         (challenge, held): (factors::StoredChallenge, Held),
-        used: Option<i64>,
+        (used, checked): (Option<i64>, &rate_limit::Checked),
     ) -> Result<(Session, Tokens, DeviceToken), AuthError> {
         let user_id = challenge.user_id;
         let address = accounts::address(&mut uow, user_id)
@@ -187,7 +188,7 @@ impl Auth {
                 &mut uow,
                 principal.job_scope(),
                 address.email,
-                FactorChange::RecoveryCodeUsed(left),
+                (FactorChange::RecoveryCodeUsed(left), checked),
             )
             .await?;
         }

@@ -29,7 +29,7 @@ use platform::{
     http::{Idempotent, Json as Body, Routes},
     idempotency::Claimed,
     mail::{Email, Mail},
-    rate_limit::{Bucket, LimitError, RateLimits},
+    rate_limit::{Bucket, Checked, LimitError, RateLimits},
     types::{Client, EmailAddress, UserId, WorkspaceId},
 };
 use serde::{Deserialize, Serialize};
@@ -265,9 +265,14 @@ async fn send(
         .await
         .map_err(PlatformError::from)?;
     let email = fixture_email(mailed)?;
-    mail.send(&mut uow, principal.job_scope(), email)
-        .await
-        .map_err(PlatformError::from)?;
+    mail.send(
+        &mut uow,
+        principal.job_scope(),
+        email,
+        &Checked::for_tests(),
+    )
+    .await
+    .map_err(PlatformError::from)?;
     uow.commit().await.map_err(PlatformError::from)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -288,9 +293,14 @@ async fn send_in_workspace(
 ) -> Result<StatusCode, Problem<PlatformError>> {
     let (mut uow, authorized) = authorize.open().await?;
     let email = fixture_email(mailed)?;
-    mail.send(&mut uow, authorized.job_scope(), email)
-        .await
-        .map_err(PlatformError::from)?;
+    mail.send(
+        &mut uow,
+        authorized.job_scope(),
+        email,
+        &Checked::for_tests(),
+    )
+    .await
+    .map_err(PlatformError::from)?;
     uow.commit().await.map_err(PlatformError::from)?;
     Ok(StatusCode::NO_CONTENT)
 }

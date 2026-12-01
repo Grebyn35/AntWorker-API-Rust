@@ -10,7 +10,7 @@ use platform::{
     errors::{Internal, RequestError},
     hashing::sha256,
     jobs::JobScope,
-    rate_limit::{Bucket, LimitError, RateLimits},
+    rate_limit::{self, Bucket, LimitError, RateLimits},
     types::{EmailAddress, UserId},
 };
 
@@ -46,14 +46,15 @@ impl Auth {
     /// change of the password's, once their password matched in `uow`: nothing for an account
     /// without an app, or else `proof`, which must be the app's code or a recovery code. A wrong
     /// one is recorded in the caller's log, whose unit of work commits before the answer
-    /// (AUTH-065, ARCH-11). Its bucket counted the request before `uow` opened (AUTH-061). It
-    /// locks the password identity, then the app, the order of every operation that locks both
-    /// (DATA-20).
+    /// (AUTH-065, ARCH-11). Its bucket counted the request before `uow` opened (AUTH-061), and
+    /// the check of the password counted it in the user's (AUTH-022), which `checked` proves, as
+    /// the email that tells of a recovery code's use takes (SEC-13). It locks the password
+    /// identity, then the app, the order of every operation that locks both (DATA-20).
     pub(in crate::modules::auth::service) async fn check_signed_in_factor(
         &self,
         mut uow: UnitOfWork,
         principal: &Principal,
-        proof: Option<&FactorProof>,
+        (proof, checked): (Option<&FactorProof>, &rate_limit::Checked),
     ) -> Result<UnitOfWork, AuthError> {
         let user_id = principal.user_id();
         // The password identity before the app, as a sign-in's completion locks them, since a
@@ -83,7 +84,7 @@ impl Auth {
                         &mut uow,
                         principal.job_scope(),
                         address.email,
-                        FactorChange::RecoveryCodeUsed(left),
+                        (FactorChange::RecoveryCodeUsed(left), checked),
                     )
                     .await?;
                 }
@@ -96,14 +97,15 @@ impl Auth {
     /// `uow`: nothing for an account without an app, or else `proof`, which must be the app's code
     /// or a recovery code. A wrong one is recorded in the account's log, with no actor, whose unit
     /// of work commits before the answer, as a completion's does; a recovery code that it uses is
-    /// told to `address`, in a job of `scope` (AUTH-062, AUTH-098, ARCH-11). Its bucket counted the
+    /// told to `address`, in a job of `scope`, with `checked`, the proof that the reset's own
+    /// bucket counted it (AUTH-062, AUTH-098, AUTH-039, SEC-13, ARCH-11). Its bucket counted the
     /// request before `uow` opened (AUTH-061). It locks the password identity, then the app, the
     /// order of every operation that locks both (DATA-20).
     pub(in crate::modules::auth::service) async fn check_reset_factor(
         &self,
         mut uow: UnitOfWork,
         user_id: UserId,
-        (address, scope): (&EmailAddress, JobScope),
+        (address, scope, checked): (&EmailAddress, JobScope, &rate_limit::Checked),
         proof: Option<&FactorProof>,
     ) -> Result<UnitOfWork, AuthError> {
         let attempt = AuditScope::attempt(user_id);
@@ -119,7 +121,7 @@ impl Auth {
                     &mut uow,
                     scope,
                     address.clone(),
-                    FactorChange::RecoveryCodeUsed(left),
+                    (FactorChange::RecoveryCodeUsed(left), checked),
                 )
                 .await?;
                 Ok(uow)
@@ -140,7 +142,8 @@ impl Auth {
             buckets::SECOND_FACTOR_SIGN_IN,
             user_id.uuid().as_bytes(),
         )
-        .await
+        .await?;
+        Ok(())
     }
 
     /// Counts a signed-in user's check of a second factor in their bucket, before its unit of
@@ -278,7 +281,7 @@ pub(super) async fn count(
     limits: &RateLimits,
     bucket: Bucket,
     key: &[u8],
-) -> Result<(), AuthError> {
+) -> Result<rate_limit::Checked, AuthError> {
     limits.check(bucket, key).await.map_err(|error| {
         if matches!(error, LimitError::RateLimited) {
             metrics::factor_check(FactorCheck::RateLimited);

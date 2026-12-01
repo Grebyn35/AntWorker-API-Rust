@@ -19,7 +19,7 @@ use platform::{
     mail::Mail,
     personal_data::{ExportArchive, ExportStore, PersonalData},
     ranges::{Served, Wanted},
-    rate_limit::{Bucket, RateLimits},
+    rate_limit::{Bucket, Checked, RateLimits},
     types::{Client, Timestamp, UserId},
 };
 
@@ -113,16 +113,17 @@ impl Exports {
         principal: &Principal,
     ) -> Result<Export, AccountsError> {
         let user = principal.user_id();
-        limits.check(EXPORT_BUCKET, user.uuid().as_bytes()).await?;
+        let checked = limits.check(EXPORT_BUCKET, user.uuid().as_bytes()).await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
         let export = stored::insert(&mut uow, user, LIFETIME).await?;
         let entry = Entry::new(audit::EXPORT_REQUESTED, audit::EXPORT, export.id);
         log::record(&mut uow, principal.audit_scope(), entry).await?;
-        uow.enqueue(
+        uow.enqueue_email(
             principal.job_scope(),
             &crate::modules::accounts::jobs::Build {
                 export_id: export.id,
             },
+            &checked,
         )
         .await?;
         uow.commit().await?;
@@ -221,12 +222,14 @@ impl Exports {
     }
 
     /// Builds the archive of the export `id`, in a run of its job for the user it runs for, in
-    /// one unit of work under `REPEATABLE READ`, and makes it ready; a run of its last attempt
-    /// that fails makes it failed instead (ACCOUNTS-023).
+    /// one unit of work under `REPEATABLE READ`, and makes it ready, with its email, which takes
+    /// `checked`, the proof that the dispatcher gives the run, for the request that the export's
+    /// bucket counted; a run of its last attempt that fails makes it failed instead (ACCOUNTS-023,
+    /// SEC-13).
     pub(in crate::modules::accounts) async fn build(
         &self,
         context: &JobContext,
-        id: uuid::Uuid,
+        (id, checked): (uuid::Uuid, &Checked),
         last_attempt: bool,
     ) -> Result<(), JobFailure> {
         let (Some(user), Some(scope)) = (context.scope().user(), context.audit_scope()) else {
@@ -234,7 +237,7 @@ impl Exports {
                 "an export's job runs for no one",
             )));
         };
-        let built = self.archive(context, scope, user, id).await;
+        let built = self.archive(context, scope, user, (id, checked)).await;
         if built.is_err()
             && last_attempt
             && let Err(error) = self.fail(context, scope, user, id).await
@@ -247,14 +250,14 @@ impl Exports {
     }
 
     /// Writes the archive of `user`'s export `id`, while it is pending, then makes it ready,
-    /// records `export.completed` in the user's own log through `scope`, enqueues its email and
-    /// publishes `export.completed`, all in one unit of work.
+    /// records `export.completed` in the user's own log through `scope`, enqueues its email, with
+    /// `checked`, and publishes `export.completed`, all in one unit of work.
     async fn archive(
         &self,
         context: &JobContext,
         scope: AuditScope,
         user: UserId,
-        id: uuid::Uuid,
+        (id, checked): (uuid::Uuid, &Checked),
     ) -> Result<(), JobFailure> {
         let mut uow = self.database.for_snapshot_job(context).await?;
         // The first statement after the one that sets the isolation level, which locks the
@@ -294,7 +297,9 @@ impl Exports {
             expires_at: export.expires_at,
         }
         .render()?;
-        self.mail.send(&mut uow, context.scope(), email).await?;
+        self.mail
+            .send(&mut uow, context.scope(), email, checked)
+            .await?;
         let payload = published::ExportChanged { export_id: id };
         uow.publish_to_user(&published::EXPORT_COMPLETED, user, &payload)
             .await?;

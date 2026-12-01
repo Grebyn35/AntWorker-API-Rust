@@ -9,7 +9,7 @@ use platform::{
     db::UnitOfWork,
     errors::{Internal, RequestError},
     hashing::sha256,
-    rate_limit::RateLimits,
+    rate_limit::{Checked, RateLimits},
     types::Client,
 };
 
@@ -77,14 +77,14 @@ impl Auth {
     ) -> Result<(Session, Tokens), AuthError> {
         self.count_signed_in_check(limits, principal, proof.as_ref())
             .await?;
-        let (uow, _, matches, _) = self
+        let (uow, _, matches, _, checked) = self
             .check_password(limits, client, principal, password)
             .await?;
         if !matches {
             return Err(self.wrong_password(uow, principal).await?);
         }
         let mut uow = self
-            .check_signed_in_factor(uow, principal, proof.as_ref())
+            .check_signed_in_factor(uow, principal, (proof.as_ref(), &checked))
             .await?;
         let (session, tokens) = self.proved(&mut uow, principal).await?;
         audit_log::record(
@@ -148,8 +148,9 @@ impl Auth {
     }
 
     /// Whether `password` is the caller's, with the operation's unit of work, open, their
-    /// address, and the turn at hashing that the check took, in which its operation hashes what
-    /// it must: the one check of a signed-in user's password, which counts in their bucket, then
+    /// address, the turn at hashing that the check took, in which its operation hashes what it
+    /// must, and the proof that the count let it through, which an email that the operation sends
+    /// takes: the one check of a signed-in user's password, which counts in their bucket, then
     /// takes its turn at hashing, before the unit of work opens, so it waits for it holding no
     /// connection of the pool, then takes the user's turn in the unit of work, so it reads the
     /// password that the last change of it left, then reads their password identity and verifies
@@ -161,9 +162,9 @@ impl Auth {
         client: &Client,
         principal: &Principal,
         password: Password,
-    ) -> Result<(UnitOfWork, accounts::Address, bool, Turn), AuthError> {
+    ) -> Result<(UnitOfWork, accounts::Address, bool, Turn, Checked), AuthError> {
         let user_id = principal.user_id();
-        limits
+        let checked = limits
             .check(buckets::PASSWORD_CHECK, user_id.uuid().as_bytes())
             .await?;
         let hashing = self.workers.turn().await.map_err(Internal::new)?;
@@ -173,6 +174,6 @@ impl Auth {
         let has_password = stored.is_some();
         let hash = stored.unwrap_or_else(|| self.dummy_hash.clone());
         let ((matches, _), hashing) = verify_in(hashing, hash, password).await?;
-        Ok((uow, address, matches && has_password, hashing))
+        Ok((uow, address, matches && has_password, hashing, checked))
     }
 }

@@ -11,7 +11,7 @@ use platform::{
     db::UnitOfWork,
     errors::{Internal, RequestError},
     jobs::JobScope,
-    rate_limit::{self, LimitError, RateLimits},
+    rate_limit::{self, Checked, LimitError, RateLimits},
     types::{Client, EmailAddress, UserId},
 };
 
@@ -75,7 +75,7 @@ impl Auth {
         if !self.mail.is_on() {
             return Err(RequestError::FeatureDisabled.into());
         }
-        limits
+        let checked = limits
             .check(buckets::RESET_EMAIL, email.as_str().as_bytes())
             .await?;
         let mut uow = self.database.begin(client, None).await?;
@@ -87,12 +87,13 @@ impl Auth {
             reason = "a reset enqueues its code's job for the account its address names (PLATFORM-013)"
         )]
         let scope = JobScope::attempt(user_id);
-        uow.enqueue(
+        uow.enqueue_email(
             scope,
             &SendCode {
                 purpose: Purpose::PasswordReset,
                 email: None,
             },
+            &checked,
         )
         .await?;
         uow.commit().await?;
@@ -135,7 +136,7 @@ impl Auth {
         let email = confirmation.email.as_str().as_bytes();
         // A zero byte, which no email address holds, ends the email in the key.
         let from_address = [email, &[0], &rate_limit::address(client.ip)].concat();
-        limits.check(buckets::RESET_CHECK, &from_address).await?;
+        let checked = limits.check(buckets::RESET_CHECK, &from_address).await?;
         // Hashed before anything is read, so the confirmation costs the same hash whatever it
         // finds (AUTH-038).
         let password_hash = hash(&self.workers, confirmation.password).await?;
@@ -196,7 +197,7 @@ impl Auth {
             .check_reset_factor(
                 uow,
                 user_id,
-                (&address.email, job_scope),
+                (&address.email, job_scope, &checked),
                 confirmation.proof.as_ref(),
             )
             .await?;
@@ -232,7 +233,7 @@ impl Auth {
             self.accept_terms_in_force(&mut uow, scope, user_id).await?;
         }
         // end part: workspace_setup
-        self.tell_password_changed(&mut uow, job_scope, address.email)
+        self.tell_password_changed(&mut uow, job_scope, address.email, &checked)
             .await?;
         uow.commit().await?;
         Ok(())
@@ -336,7 +337,7 @@ impl Auth {
             .await?;
         // The check takes the user's turn, so a change that came first has set its hash, which
         // this check reads (AUTH-022, DATA-20).
-        let (uow, address, matches, hashing) = self
+        let (uow, address, matches, hashing, checked) = self
             .check_password(limits, client, principal, change.current)
             .await?;
         // The new password's hash right after a check that passed, in the turn at hashing that
@@ -353,7 +354,7 @@ impl Auth {
             return Err(self.wrong_password(uow, principal).await?);
         };
         let mut uow = self
-            .check_signed_in_factor(uow, principal, change.proof.as_ref())
+            .check_signed_in_factor(uow, principal, (change.proof.as_ref(), &checked))
             .await?;
         // The identity before any session, as a sign-in locks them, so the two never deadlock
         // (the auth spec's "A user's sessions").
@@ -371,7 +372,7 @@ impl Auth {
             Entry::new(audit::PASSWORD_CHANGED, audit::IDENTITY, identity),
         )
         .await?;
-        self.tell_password_changed(&mut uow, principal.job_scope(), address.email)
+        self.tell_password_changed(&mut uow, principal.job_scope(), address.email, &checked)
             .await?;
         let session = self.answer(&mut uow, session).await?;
         uow.commit().await?;
@@ -379,17 +380,18 @@ impl Auth {
     }
 
     /// Enqueues in `uow` the email that tells `to` its account's password changed, while email is
-    /// on (AUTH-041).
+    /// on, with the proof that a per-action limit counted the change (AUTH-041, SEC-13).
     async fn tell_password_changed(
         &self,
         uow: &mut UnitOfWork,
         scope: JobScope,
         to: EmailAddress,
+        checked: &Checked,
     ) -> Result<(), Internal> {
         if !self.mail.is_on() {
             return Ok(());
         }
         let email = PasswordChangedEmail { to }.render()?;
-        self.mail.send(uow, scope, email).await
+        self.mail.send(uow, scope, email, checked).await
     }
 }

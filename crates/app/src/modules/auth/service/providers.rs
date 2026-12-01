@@ -5,7 +5,7 @@ use platform::{
     authn::{AuditScope, Principal},
     db::UnitOfWork,
     errors::{self, Internal, RequestError},
-    rate_limit::RateLimits,
+    rate_limit::{Checked, RateLimits},
     types::{Client, EmailAddress, Secret, UserId},
 };
 
@@ -69,8 +69,9 @@ impl Auth {
         input: ProviderSignIn,
     ) -> Result<SignedIn, AuthError> {
         let (provider, identity) = self.identify(&input.provider, &input.grant).await?;
-        // A registration that sends no code needs no count.
+        // A registration that sends no code needs no count, and so holds no proof of one.
         let mut counted = self.counted_address(&identity).is_none();
+        let mut checked = None;
         loop {
             let mut uow = self.database.begin(client, None).await?;
             if let Some(user) = linked(&mut uow, provider, &identity).await? {
@@ -80,7 +81,9 @@ impl Auth {
             // counts it (AUTH-107).
             self.names_terms_in_force(input.terms.as_ref())?;
             if counted {
-                return self.register_through(uow, provider, identity, input).await;
+                return self
+                    .register_through(uow, provider, identity, (input, checked.as_ref()))
+                    .await;
             }
             // The sign-in registers, sending a code to the address that the provider doesn't
             // prove, so it counts in that address's bucket of registrations, as a registration
@@ -89,9 +92,11 @@ impl Auth {
             // (ARCH-11). It then reads again in a new unit of work (AUTH-099).
             drop(uow);
             if let Some(email) = self.counted_address(&identity) {
-                limits
-                    .check(buckets::REGISTRATION_EMAIL, email.as_str().as_bytes())
-                    .await?;
+                checked = Some(
+                    limits
+                        .check(buckets::REGISTRATION_EMAIL, email.as_str().as_bytes())
+                        .await?,
+                );
             }
             counted = true;
         }
@@ -164,13 +169,15 @@ impl Auth {
 
     /// Registers a user through `provider`, with the address and the name that it gives, a
     /// provider identity that holds its subject, a first session and a device token, unless an
-    /// account holds the address (AUTH-074 to AUTH-076).
+    /// account holds the address (AUTH-074 to AUTH-076). `checked` is the proof that the bucket
+    /// of an address that the provider doesn't prove counted the registration, while email is on,
+    /// which the code that it sends there takes (AUTH-029, SEC-13).
     async fn register_through(
         &self,
         mut uow: UnitOfWork,
         provider: &On,
         identity: Identity,
-        input: ProviderSignIn,
+        (input, checked): (ProviderSignIn, Option<&Checked>),
     ) -> Result<SignedIn, AuthError> {
         let email = identity
             .email
@@ -206,8 +213,10 @@ impl Auth {
         self.accept_terms_in_force(&mut uow, principal.audit_scope(), user_id)
             .await?;
         let device = self.issue_device_token(&mut uow, user_id, None).await?;
-        if !identity.proved {
-            self.enqueue_code(&mut uow, &principal).await?;
+        if !identity.proved
+            && let Some(checked) = checked
+        {
+            self.enqueue_code(&mut uow, &principal, checked).await?;
         }
         // part: files
         if let Some(picture) = provider.picture(&identity) {
@@ -240,7 +249,7 @@ impl Auth {
         let user_id = principal.user_id();
         self.count_signed_in_check(limits, principal, proof.as_ref())
             .await?;
-        limits
+        let checked = limits
             .check(buckets::PASSWORD_CHECK, user_id.uuid().as_bytes())
             .await?;
         let (provider, identity) = self.identify_signed_in(provider, &grant).await?;
@@ -263,7 +272,7 @@ impl Auth {
             return Err(AuthError::WrongIdentity);
         }
         let mut uow = self
-            .check_signed_in_factor(uow, principal, proof.as_ref())
+            .check_signed_in_factor(uow, principal, (proof.as_ref(), &checked))
             .await?;
         let (session, tokens) = self.proved(&mut uow, principal).await?;
         audit_log::record(

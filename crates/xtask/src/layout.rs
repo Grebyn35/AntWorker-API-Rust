@@ -353,7 +353,8 @@ fn shared_module(lines: &[&str]) -> bool {
 }
 
 /// OPS-09: a job of `app` is declared in its module's `jobs.rs`, and each kind starts with its
-/// module's name, or `platform.` in `platform`.
+/// module's name, or `platform.` in `platform`. A line declares a job when its code holds
+/// `impl Job for`, `impl Job<`, `.queued(`, `.queued_email(` or `.periodic(`.
 fn jobs(path: &str, text: &str) -> Vec<Finding> {
     let module = path
         .strip_prefix(MODULES)
@@ -374,9 +375,15 @@ fn jobs(path: &str, text: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
     for (index, line) in text.lines().enumerate() {
         let code = crate::text::rust_code(line);
-        let declares = code.contains("impl Job for")
-            || code.contains(".queued(")
-            || code.contains(".periodic(");
+        let declares = [
+            "impl Job for",
+            "impl Job<",
+            ".queued(",
+            ".queued_email(",
+            ".periodic(",
+        ]
+        .iter()
+        .any(|declaration| code.contains(declaration));
         let in_jobs = matches!(module, Some((_, true))) || path.starts_with(PLATFORM);
         if declares && !in_jobs {
             findings.push(Finding::new(
@@ -638,6 +645,35 @@ mod tests {
                  `platform.` (OPS-09)",
                 "crates/platform/src/jobs/sweeps.rs:4: the kind `sweeps.c` doesn't start with \
                  `platform.` (OPS-09)",
+            ]
+        );
+    }
+
+    #[test]
+    fn ops_09_a_job_whose_run_sends_an_email_is_declared_in_jobs_rs_too() {
+        let found = messages(&[
+            ("crates/app/src/modules/things/error.rs", ""),
+            (
+                "crates/app/src/modules/things/service.rs",
+                "impl Job<Checked> for Thing {}
+                 fn f() { jobs.queued_email(handler); }
+",
+            ),
+            (
+                "crates/app/src/modules/things/jobs.rs",
+                "impl Job<Checked> for Other {}
+fn f() { jobs.queued_email(handler); }
+",
+            ),
+        ]);
+
+        assert_eq!(
+            found,
+            [
+                "crates/app/src/modules/things/service.rs:1: a job is declared in its module's \
+                 jobs.rs (OPS-09)",
+                "crates/app/src/modules/things/service.rs:2: a job is declared in its module's \
+                 jobs.rs (OPS-09)",
             ]
         );
     }

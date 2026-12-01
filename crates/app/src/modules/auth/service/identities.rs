@@ -8,7 +8,7 @@ use platform::{
     db::UnitOfWork,
     errors::Internal,
     events::UserEvent,
-    rate_limit::RateLimits,
+    rate_limit::{Checked, RateLimits},
     types::{Client, EmailAddress, UserId},
 };
 
@@ -65,7 +65,7 @@ impl Auth {
         password: Password,
     ) -> Result<Identities, AuthError> {
         let user_id = principal.user_id();
-        self.count_identity_change(limits, user_id).await?;
+        let checked = self.count_identity_change(limits, user_id).await?;
         // Hashed before the unit of work opens, so no transaction waits for a turn at hashing.
         let password_hash = hash(&self.workers, password).await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
@@ -81,7 +81,7 @@ impl Auth {
             &mut uow,
             principal,
             address.email,
-            IdentityChange::PasswordAdded,
+            (IdentityChange::PasswordAdded, &checked),
         )
         .await?;
         let identities = read(&mut uow, user_id).await?;
@@ -100,7 +100,7 @@ impl Auth {
         (provider, grant): (&str, Grant),
     ) -> Result<Identities, AuthError> {
         let user_id = principal.user_id();
-        self.count_identity_change(limits, user_id).await?;
+        let checked = self.count_identity_change(limits, user_id).await?;
         let (provider, identity) = self.identify_signed_in(provider, &grant).await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
         let address = take_turn(&mut uow, principal).await?;
@@ -125,7 +125,7 @@ impl Auth {
         audit_log::record(&mut uow, principal.audit_scope(), entry).await?;
         publish(&mut uow, &IDENTITY_ADDED, user_id, id).await?;
         let change = IdentityChange::ProviderLinked(self.providers.name(provider.key));
-        self.tell_identities_changed(&mut uow, principal, address.email, change)
+        self.tell_identities_changed(&mut uow, principal, address.email, (change, &checked))
             .await?;
         let identities = read(&mut uow, user_id).await?;
         uow.commit().await?;
@@ -143,7 +143,7 @@ impl Auth {
         id: Option<uuid::Uuid>,
     ) -> Result<(), AuthError> {
         let user_id = principal.user_id();
-        self.count_identity_change(limits, user_id).await?;
+        let checked = self.count_identity_change(limits, user_id).await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
         let address = take_turn(&mut uow, principal).await?;
         require_recent_proof(&mut uow, principal).await?;
@@ -191,38 +191,41 @@ impl Auth {
             }
         }
         publish(&mut uow, &IDENTITY_REMOVED, user_id, id).await?;
-        self.tell_identities_changed(&mut uow, principal, address.email, change)
+        self.tell_identities_changed(&mut uow, principal, address.email, (change, &checked))
             .await?;
         uow.commit().await?;
         Ok(())
     }
 
     /// Counts a change of `user_id`'s identities in their bucket, since each sends their address
-    /// an email (AUTH-090, SEC-13).
+    /// an email, which the proof it returns lets the change send (AUTH-090, SEC-13).
     async fn count_identity_change(
         &self,
         limits: &RateLimits,
         user_id: UserId,
-    ) -> Result<(), AuthError> {
+    ) -> Result<Checked, AuthError> {
         Ok(limits
             .check(buckets::IDENTITY_CHANGE, user_id.uuid().as_bytes())
             .await?)
     }
 
     /// Enqueues in `uow` the email that tells `to`, the caller's address, that their account's
-    /// identities changed, while email is on (AUTH-091).
+    /// identities changed, while email is on, with the proof that the change's bucket counted it
+    /// (AUTH-091, SEC-13).
     async fn tell_identities_changed(
         &self,
         uow: &mut UnitOfWork,
         principal: &Principal,
         to: EmailAddress,
-        change: IdentityChange,
+        (change, checked): (IdentityChange, &Checked),
     ) -> Result<(), Internal> {
         if !self.mail.is_on() {
             return Ok(());
         }
         let email = IdentityChangedEmail { to, change }.render()?;
-        self.mail.send(uow, principal.job_scope(), email).await
+        self.mail
+            .send(uow, principal.job_scope(), email, checked)
+            .await
     }
 }
 

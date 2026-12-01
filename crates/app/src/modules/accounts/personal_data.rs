@@ -81,7 +81,9 @@ impl PersonalData for Contract {
                 reason = "the deletion's email runs for no one, once the user is erased (the accounts spec)"
             )]
             let scope = erasure.erased_job_scope();
-            self.mail.send(uow, scope, email).await?;
+            self.mail
+                .send(uow, scope, email, &erasure.checked())
+                .await?;
             // The deletion holds the row since its first step, so the lock finds it.
             if !repo::lock(uow, user).await? {
                 return Err(

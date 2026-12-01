@@ -9,7 +9,7 @@ use platform::{
     errors::{Internal, RequestError},
     jobs::{JobContext, JobFailure},
     mail::Email,
-    rate_limit::{LimitError, RateLimits},
+    rate_limit::{Checked, LimitError, RateLimits},
     types::{Client, EmailAddress, UserId},
 };
 
@@ -73,7 +73,7 @@ impl Auth {
         if address.verified {
             return Err(AuthError::EmailAlreadyVerified);
         }
-        limits
+        let checked = limits
             .check(
                 buckets::VERIFICATION_EMAIL,
                 address.email.as_str().as_bytes(),
@@ -92,27 +92,30 @@ impl Auth {
         if held.verified {
             return Err(AuthError::EmailAlreadyVerified);
         }
-        self.enqueue_code(&mut uow, principal).await?;
+        self.enqueue_code(&mut uow, principal, &checked).await?;
         uow.commit().await?;
         Ok(held.email)
     }
 
     /// Enqueues in `uow` the job that issues a code to the account of `principal`, and sends it,
-    /// while email is on: a registration's (AUTH-027), or a request's (AUTH-028).
+    /// while email is on: a registration's (AUTH-027), or a request's (AUTH-028), with the proof
+    /// that the bucket of the address counted it (AUTH-029, SEC-13).
     pub(super) async fn enqueue_code(
         &self,
         uow: &mut UnitOfWork,
         principal: &Principal,
+        checked: &Checked,
     ) -> Result<(), Internal> {
         if !self.mail.is_on() {
             return Ok(());
         }
-        uow.enqueue(
+        uow.enqueue_email(
             principal.job_scope(),
             &SendCode {
                 purpose: Purpose::EmailVerification,
                 email: None,
             },
+            checked,
         )
         .await
     }
@@ -221,11 +224,13 @@ impl Auth {
     /// as a reset's for an address that no account holds, or for an account that is gone, or on
     /// a replica with email off, issues nothing; so does a run of a verification code for an
     /// account that proved its address meanwhile, and one that another run beat to its code,
-    /// whose email carries that run's.
+    /// whose email carries that run's. `checked` is the proof that the dispatcher gives the run,
+    /// for the request that counted the code (SEC-13).
     pub(in crate::modules::auth) async fn issue_code(
         &self,
         context: &JobContext,
         job: SendCode,
+        checked: &Checked,
     ) -> Result<(), JobFailure> {
         if !self.mail.is_on() {
             return Ok(());
@@ -251,7 +256,7 @@ impl Auth {
             clippy::disallowed_methods,
             reason = "the job that makes a code sends it, so no row keeps it (SEC-03)"
         )]
-        let sent = self.mail.send_now(email).await;
+        let sent = self.mail.send_now(email, checked).await;
         sent
     }
 

@@ -80,7 +80,9 @@ impl Auth {
         match &trusted {
             // A device token valid for the email counts only in its own limit, so no attempt from
             // elsewhere refuses its sign-in (AUTH-006).
-            Some(token) => limits.check(self.settings.sign_in_device, token).await?,
+            Some(token) => {
+                limits.check(self.settings.sign_in_device, token).await?;
+            }
             // Otherwise the email from the client's address first, so the count of the email from
             // every address holds only what that limit let through, and no one address fills it.
             // A zero byte, which no email address holds, ends the email in the first key.

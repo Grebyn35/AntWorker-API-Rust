@@ -28,7 +28,7 @@ use platform::{
     idempotency::{Claimed, IdempotencyKey},
     lists::{List, Page, Search, key},
     mail::Mail,
-    rate_limit::RateLimits,
+    rate_limit::{Checked, RateLimits},
     types::{Client, EmailAddress, UserId, Version, WorkspaceId},
 };
 
@@ -70,7 +70,7 @@ pub(crate) async fn invite(
     let inviter = authorize.principal().user_id();
     // Counted before the unit of work opens, so a request refused afterwards still counts
     // (PLATFORM-011).
-    limits
+    let checked = limits
         .check(invitations.settings.limit, inviter.uuid().as_bytes())
         .await?;
     let (mut uow, authorized) = authorize.open().await?;
@@ -128,7 +128,14 @@ pub(crate) async fn invite(
     .targeting(invitee);
     log::record(&mut uow, authorized.audit_scope(), entry).await?;
     announce(&mut uow, event, workspace, id).await?;
-    send_email(&mut uow, invitations, authorized, input.email, input.role).await?;
+    send_email(
+        &mut uow,
+        (invitations, &checked),
+        authorized,
+        input.email,
+        input.role,
+    )
+    .await?;
     if let Some(user) = invitee {
         tell(
             &mut uow,
@@ -169,10 +176,11 @@ async fn unrefreshed(
 }
 
 /// Enqueues the invitation email to `to`, offering `role` in the caller's workspace, with the
-/// caller as its inviter, under the proof's scope (INVITATIONS-010).
+/// caller as its inviter, under the proof's scope, with `checked`, the proof that the caller's
+/// bucket counted the request (INVITATIONS-010, INVITATIONS-009, SEC-13).
 async fn send_email(
     uow: &mut UnitOfWork,
-    invitations: &Invitations,
+    (invitations, checked): (&Invitations, &Checked),
     authorized: &Authorized<InvitationsCreate>,
     to: EmailAddress,
     role: Role,
@@ -187,7 +195,7 @@ async fn send_email(
     .render()?;
     Ok(invitations
         .mail
-        .send(uow, authorized.job_scope(), email)
+        .send(uow, authorized.job_scope(), email, checked)
         .await?)
 }
 

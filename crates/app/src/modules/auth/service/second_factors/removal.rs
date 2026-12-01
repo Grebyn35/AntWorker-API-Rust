@@ -3,7 +3,7 @@
 
 use platform::{
     authn::AuditScope, db::Database, errors::Internal, jobs::JobScope, mail::Mail,
-    types::EmailAddress,
+    rate_limit::Checked, types::EmailAddress,
 };
 
 use super::FactorChange;
@@ -94,7 +94,13 @@ async fn remove(
                       removes (PLATFORM-013)"
         )]
         let job_scope = JobScope::attempt(Some(user_id));
-        mail.send(&mut uow, job_scope, told).await?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the operator's removal sends an email that no per-action limit counts, since \
+                      no route's action sends it (SEC-13)"
+        )]
+        let checked = Checked::operator();
+        mail.send(&mut uow, job_scope, told, &checked).await?;
     }
     uow.commit().await?;
     Ok(Removal::Removed)

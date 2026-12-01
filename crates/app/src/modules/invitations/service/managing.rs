@@ -152,7 +152,7 @@ pub(crate) async fn resend(
     let inviter = authorize.principal().user_id();
     // Counted before the unit of work opens, as inviting is, so a request refused afterwards
     // still counts (PLATFORM-011).
-    limits
+    let checked = limits
         .check(invitations.settings.limit, inviter.uuid().as_bytes())
         .await?;
     let (uow, authorized) = authorize.open().await?;
@@ -169,7 +169,7 @@ pub(crate) async fn resend(
     let invitation = held.invitation;
     send_email(
         &mut uow,
-        invitations,
+        (invitations, &checked),
         authorized,
         invitation.email,
         invitation.role,

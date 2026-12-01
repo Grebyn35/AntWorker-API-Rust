@@ -253,11 +253,15 @@ impl Auth {
         input: Registration,
     ) -> Result<(Session, Tokens, DeviceToken), AuthError> {
         self.names_terms_in_force(input.terms.as_ref())?;
-        if self.mail.is_on() {
-            limits
-                .check(buckets::REGISTRATION_EMAIL, input.email.as_str().as_bytes())
-                .await?;
-        }
+        let checked = if self.mail.is_on() {
+            Some(
+                limits
+                    .check(buckets::REGISTRATION_EMAIL, input.email.as_str().as_bytes())
+                    .await?,
+            )
+        } else {
+            None
+        };
         let password_hash = hash(&self.workers, input.password).await?;
         let mut uow = self.database.begin(client, None).await?;
         let user_id = match accounts::create(&mut uow, &input.email, &input.name).await? {
@@ -276,7 +280,9 @@ impl Auth {
         self.accept_terms_in_force(&mut uow, principal.audit_scope(), user_id)
             .await?;
         let device = self.issue_device_token(&mut uow, user_id, None).await?;
-        self.enqueue_code(&mut uow, &principal).await?;
+        if let Some(checked) = &checked {
+            self.enqueue_code(&mut uow, &principal, checked).await?;
+        }
         uow.commit().await?;
         // A new account has proved no address and has no app.
         let required = Required {

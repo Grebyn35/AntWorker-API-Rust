@@ -8,6 +8,7 @@ use platform::{
     jobs::JobFailure,
     lifecycle::Readiness,
     mail::{Email, Mail},
+    rate_limit::Checked,
     telemetry::testing::{self, collector::Collector, spans::EndedSpans},
     types::EmailAddress,
 };
@@ -376,14 +377,18 @@ async fn platform_021_send_now_sends_at_once_and_tells_its_job_whether_to_retry(
     let to = mailbox::address("secret");
 
     mail(&Options::default())
-        .send_now(secret_email(&to))
+        .send_now(secret_email(&to), &Checked::for_tests())
         .await
         .unwrap();
     let closed = support::closed_port();
     let unreachable = Options::default().set("SMTP_PORT", closed.port());
-    let failed = mail(&unreachable).send_now(secret_email(&to)).await;
+    let failed = mail(&unreachable)
+        .send_now(secret_email(&to), &Checked::for_tests())
+        .await;
     let refusing = Options::default().set("SMTP_PORT", refusing_server().await.port());
-    let refused = mail(&refusing).send_now(secret_email(&to)).await;
+    let refused = mail(&refusing)
+        .send_now(secret_email(&to), &Checked::for_tests())
+        .await;
 
     // Sent at once, with no job in between, and no queue that holds the secret.
     assert_eq!(mailbox::to(&to).await.len(), 1);
@@ -411,7 +416,9 @@ async fn platform_021_a_recipient_that_isn_t_an_address_smtp_takes_fails_send_no
         ..secret_email(&mailbox::address("unsent"))
     };
 
-    let sent = mail(&Options::default()).send_now(email).await;
+    let sent = mail(&Options::default())
+        .send_now(email, &Checked::for_tests())
+        .await;
 
     assert!(matches!(sent, Err(JobFailure::Permanent(_))), "{sent:?}");
 }
@@ -425,7 +432,7 @@ async fn platform_022_with_email_off_send_now_sends_nothing() {
     let to = mailbox::address("unsent");
 
     let sent = mail(&Options::email_off())
-        .send_now(secret_email(&to))
+        .send_now(secret_email(&to), &Checked::for_tests())
         .await;
 
     assert!(sent.is_ok(), "{sent:?}");
@@ -441,8 +448,12 @@ async fn platform_025_each_email_that_send_now_sends_carries_a_message_id_of_its
     let to = mailbox::address("each");
     let mail = mail(&Options::default());
 
-    mail.send_now(secret_email(&to)).await.unwrap();
-    mail.send_now(secret_email(&to)).await.unwrap();
+    mail.send_now(secret_email(&to), &Checked::for_tests())
+        .await
+        .unwrap();
+    mail.send_now(secret_email(&to), &Checked::for_tests())
+        .await
+        .unwrap();
 
     let emails = mailbox::to(&to).await;
     assert_eq!(emails.len(), 2);
@@ -474,7 +485,10 @@ async fn obs_06_a_send_runs_in_a_client_span_with_the_mail_server_s_address_and_
     let on_this_thread = tracing::dispatcher::set_default(&spans.dispatch());
 
     let sent = mail
-        .send_now(secret_email(&mailbox::address("spanned")))
+        .send_now(
+            secret_email(&mailbox::address("spanned")),
+            &Checked::for_tests(),
+        )
         .await;
     drop(on_this_thread);
 
@@ -701,9 +715,10 @@ async fn platform_105_a_send_that_takes_longer_than_its_30_seconds_counts_as_una
     let clock = Arc::new(TestClock::default());
     let mail = mail_on(&silent, clock.clone());
     let unavailable = unavailable_sends();
+    let checked = Checked::for_tests();
 
     let (sent, ()) = tokio::join!(
-        mail.send_now(secret_email(&mailbox::address("unanswered"))),
+        mail.send_now(secret_email(&mailbox::address("unanswered")), &checked),
         async {
             clock.sleeping(Duration::from_secs(30)).await;
             clock.advance(Duration::from_secs(30));

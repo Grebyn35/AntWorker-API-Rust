@@ -28,7 +28,7 @@ use crate::{
     errors::{Held, Internal, PlatformError, Problem, RequestError},
     http::Cookies,
     jobs::JobScope,
-    rate_limit::{Bucket, LimitError, RateLimits},
+    rate_limit::{Bucket, Checked, LimitError, RateLimits},
     telemetry::names,
     types::{Client, SessionId, UserId, WorkspaceId},
 };
@@ -131,8 +131,9 @@ enum Deleter {
 }
 
 impl Erasure {
-    /// The deletion of the account of `principal`, the user who deletes it.
-    pub fn own(principal: &Principal) -> Self {
+    /// The deletion of the account of `principal`, the user who deletes it, once a per-action
+    /// limit has counted it, as the email that tells their address needs (SEC-13).
+    pub fn own(principal: &Principal, _checked: &Checked) -> Self {
         Self {
             user_id: principal.user_id,
             by: Deleter::User,
@@ -156,6 +157,14 @@ impl Erasure {
     /// Whether the operator deletes the account, rather than its user (ACCOUNTS-015).
     pub fn by_operator(&self) -> bool {
         self.by == Deleter::Operator
+    }
+
+    /// The proof that the deletion's email, which tells the user's address, sends with: for the
+    /// user's own deletion, that a per-action limit counted it, which `Erasure::own` took, and for
+    /// the operator's, which a subcommand runs and no per-action limit counts, the operator's
+    /// (SEC-13, ACCOUNTS-015).
+    pub fn checked(&self) -> Checked {
+        Checked::new()
     }
 
     /// The scope of a job that the deletion enqueues once it has erased the user's data, such as

@@ -8,7 +8,7 @@ use platform::{
     db::UnitOfWork,
     errors::{Internal, RequestError},
     jobs::JobScope,
-    rate_limit::{LimitError, RateLimits},
+    rate_limit::{Checked, LimitError, RateLimits},
     types::{Client, EmailAddress},
 };
 
@@ -53,7 +53,7 @@ impl Auth {
         if !self.mail.is_on() {
             return Err(RequestError::FeatureDisabled.into());
         }
-        limits
+        let checked = limits
             .check(buckets::CHANGE_EMAIL, email.as_str().as_bytes())
             .await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
@@ -69,12 +69,13 @@ impl Auth {
         if accounts::find_by_email(&mut uow, &email).await?.is_some() {
             return Err(AuthError::EmailInUse);
         }
-        uow.enqueue(
+        uow.enqueue_email(
             principal.job_scope(),
             &SendCode {
                 purpose: Purpose::EmailChange,
                 email: Some(email.clone()),
             },
+            &checked,
         )
         .await?;
         uow.commit().await?;
@@ -121,7 +122,7 @@ impl Auth {
         confirmation: ChangeConfirmation,
     ) -> Result<Session, AuthError> {
         let user_id = principal.user_id();
-        limits
+        let checked = limits
             .check(buckets::CODE_CHECK, user_id.uuid().as_bytes())
             .await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
@@ -186,8 +187,8 @@ impl Auth {
             self.tell_email_changed(
                 &mut uow,
                 principal.job_scope(),
-                before.email,
-                confirmation.email,
+                (before.email, confirmation.email),
+                &checked,
             )
             .await?;
         }
@@ -202,15 +203,16 @@ impl Auth {
     }
 
     /// Enqueues in `uow` the email that tells `to`, the address the account had proved before a
-    /// change, that its address is `new` now (AUTH-053). Email is on, as the change needs.
+    /// change, that its address is `new` now, with the proof that the confirmation's bucket
+    /// counted it (AUTH-053, AUTH-033, SEC-13). Email is on, as the change needs.
     async fn tell_email_changed(
         &self,
         uow: &mut UnitOfWork,
         scope: JobScope,
-        to: EmailAddress,
-        new: EmailAddress,
+        (to, new): (EmailAddress, EmailAddress),
+        checked: &Checked,
     ) -> Result<(), Internal> {
         let email = EmailChangedEmail { to, new }.render()?;
-        self.mail.send(uow, scope, email).await
+        self.mail.send(uow, scope, email, checked).await
     }
 }

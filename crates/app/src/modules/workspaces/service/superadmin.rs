@@ -10,7 +10,7 @@ use platform::{
     idempotency::{Claimed, IdempotencyKey},
     lists::{List, Page, Search, key},
     mail::Mail,
-    rate_limit::{Bucket, LimitError, RateLimits},
+    rate_limit::{Bucket, Checked, LimitError, RateLimits},
     types::{EmailAddress, UserId, WorkspaceId},
 };
 
@@ -183,7 +183,7 @@ pub(in crate::modules::workspaces) async fn transfer(
 ) -> Result<(), WorkspacesError> {
     // The count commits by itself, before the unit of work opens (PLATFORM-011).
     let counted = authorize.principal().user_id();
-    limits
+    let checked = limits
         .check(TRANSFERS, counted.uuid().as_bytes())
         .await
         .map_err(|error| match error {
@@ -232,17 +232,18 @@ pub(in crate::modules::workspaces) async fn transfer(
     uow.publish_to_workspace(&published::WORKSPACE_TRANSFERRED, workspace, &payload)
         .await?;
     if mail.is_on() {
-        tell_owner_before(&mut uow, superadmin, mail, workspace, from).await?;
+        tell_owner_before(&mut uow, superadmin, (mail, &checked), workspace, from).await?;
     }
     Ok(uow.commit().await?)
 }
 
 /// Enqueues in `uow` the email that tells `from`, the owner before of `workspace`, of a
-/// superadmin's transfer of it (WORKSPACES-034).
+/// superadmin's transfer of it, with `checked`, the proof that the caller's bucket of transfers
+/// counted it (WORKSPACES-034, SEC-13).
 async fn tell_owner_before(
     uow: &mut UnitOfWork,
     superadmin: &Superadmin,
-    mail: &Mail,
+    (mail, checked): (&Mail, &Checked),
     workspace: WorkspaceId,
     from: UserId,
 ) -> Result<(), WorkspacesError> {
@@ -256,7 +257,7 @@ async fn tell_owner_before(
         workspace: name,
     }
     .render()?;
-    mail.send(uow, superadmin.principal().job_scope(), told)
+    mail.send(uow, superadmin.principal().job_scope(), told, checked)
         .await?;
     Ok(())
 }

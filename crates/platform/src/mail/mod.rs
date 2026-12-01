@@ -1,7 +1,8 @@
 //! Sending email (architecture §4, the platform spec's Sending email). A module renders each email it
 //! declares in its `emails.rs` into an [`Email`], [`Mail::send`] enqueues it in the module's unit
 //! of work, and the job `platform.send_email` sends it through the mail server, never inside a request
-//! (PLATFORM-021, ADR-0001).
+//! (PLATFORM-021, ADR-0001). Each send takes the proof that a per-action limit counted the action
+//! that sends the email, a [`Checked`] (SEC-13, ADR-0272).
 //!
 //! The job `platform.send_email` (OPS-09) is owned by this area, triggered by `Mail::send`, and touches no
 //! table but the queue's own. A run that sent the email and then stopped, before its success was written,
@@ -30,6 +31,7 @@ use crate::{
     errors::Internal,
     jobs::{Duplicate, Job, JobFailure, JobScope, Jobs},
     random,
+    rate_limit::Checked,
     types::EmailAddress,
 };
 
@@ -177,12 +179,14 @@ impl Mail {
     }
 
     /// Enqueues `email` in `uow`, to be sent for `scope` once `uow` commits (PLATFORM-021), or
-    /// does nothing with email off (PLATFORM-022).
+    /// does nothing with email off (PLATFORM-022), given the proof that a per-action limit
+    /// counted the action that sends it (SEC-13).
     pub async fn send(
         &self,
         uow: &mut UnitOfWork,
         scope: JobScope,
         email: Email,
+        _checked: &Checked,
     ) -> Result<(), Internal> {
         let Some(sender) = &self.sender else {
             return Ok(());
@@ -226,9 +230,11 @@ impl Mail {
     /// Sends `email` at once, with a new `Message-ID`, from the run of a job that made a secret
     /// the email holds, such as a verification code, so no job's payload holds it (SEC-03); or
     /// sends nothing with email off (PLATFORM-022). A failure tells the job whether its next
-    /// attempt may succeed, as `platform.send_email`'s does (PLATFORM-021). Only a job's handler
-    /// calls it, since no request waits on the mail server; clippy bans it elsewhere.
-    pub async fn send_now(&self, email: Email) -> Result<(), JobFailure> {
+    /// attempt may succeed, as `platform.send_email`'s does (PLATFORM-021), given the proof that
+    /// a per-action limit counted the action that enqueued the job, which the dispatcher gave its
+    /// run (SEC-13). Only a job's handler calls it, since no request waits on the mail server;
+    /// clippy bans it elsewhere.
+    pub async fn send_now(&self, email: Email, _checked: &Checked) -> Result<(), JobFailure> {
         let Some(sender) = &self.sender else {
             return Ok(());
         };

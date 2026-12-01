@@ -35,6 +35,7 @@ use platform::{
     encryption::{Binding, Keyring, Sealed},
     errors::Internal,
     jobs::{Duplicate, Job, JobContext, Jobs},
+    rate_limit::Checked,
     types::EmailAddress,
 };
 use serde::{Deserialize, Serialize};
@@ -62,7 +63,9 @@ pub(super) struct SendCode {
     pub(super) email: Option<EmailAddress>,
 }
 
-impl Job for SendCode {
+/// A job whose run sends an email, which a request enqueues once a per-action limit counted it
+/// (SEC-13).
+impl Job<Checked> for SendCode {
     const KIND: &'static str = "auth.send_verification_code";
     /// As many as `platform.send_email`'s, so a mail server down for less than 1.7 hours delays a
     /// code rather than losing it (PLATFORM-021).
@@ -73,9 +76,9 @@ impl Job for SendCode {
 /// Registers in `jobs` the jobs of `auth`, which `auth` runs.
 pub(crate) fn register(auth: &std::sync::Arc<Auth>, jobs: &mut Jobs) -> Result<(), Duplicate> {
     let sender = auth.clone();
-    jobs.queued(move |context: JobContext, job: SendCode| {
+    jobs.queued_email(move |context: JobContext, job: SendCode, checked| {
         let auth = sender.clone();
-        async move { auth.issue_code(&context, job).await }
+        async move { auth.issue_code(&context, job, &checked).await }
     })?;
     let database = auth.database();
     jobs.periodic(

@@ -17,7 +17,7 @@ use platform::{
     encryption::{Binding, Keyring},
     errors::Internal,
     jobs::JobScope,
-    rate_limit::RateLimits,
+    rate_limit::{Checked, RateLimits},
     types::{Client, EmailAddress, Secret, Timestamp, UserId},
 };
 
@@ -136,7 +136,7 @@ impl Auth {
         code: AppCode,
     ) -> Result<Vec<RecoveryCode>, AuthError> {
         let user_id = principal.user_id();
-        count(
+        let checked = count(
             limits,
             buckets::SECOND_FACTOR_CHECK,
             user_id.uuid().as_bytes(),
@@ -181,7 +181,7 @@ impl Auth {
             &mut uow,
             principal.job_scope(),
             address.email,
-            FactorChange::AppAdded,
+            (FactorChange::AppAdded, &checked),
         )
         .await?;
         uow.commit().await?;
@@ -198,7 +198,7 @@ impl Auth {
     ) -> Result<Vec<RecoveryCode>, AuthError> {
         let user_id = principal.user_id();
         // Each sends the address an email (SEC-13).
-        limits
+        let checked = limits
             .check(buckets::SECOND_FACTOR_CHANGE, user_id.uuid().as_bytes())
             .await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
@@ -218,7 +218,7 @@ impl Auth {
             &mut uow,
             principal.job_scope(),
             address.email,
-            FactorChange::CodesReplaced,
+            (FactorChange::CodesReplaced, &checked),
         )
         .await?;
         uow.commit().await?;
@@ -239,7 +239,7 @@ impl Auth {
         let user_id = principal.user_id();
         // Each sends the address an email, as new recovery codes do, whose bucket it shares
         // (SEC-13).
-        limits
+        let checked = limits
             .check(buckets::SECOND_FACTOR_CHANGE, user_id.uuid().as_bytes())
             .await?;
         if self.settings.second_factor_required {
@@ -263,7 +263,7 @@ impl Auth {
             &mut uow,
             principal.job_scope(),
             address.email,
-            FactorChange::AppRemoved,
+            (FactorChange::AppRemoved, &checked),
         )
         .await?;
         uow.commit().await?;
@@ -288,19 +288,19 @@ impl Auth {
     }
 
     /// Enqueues in `uow` the email that tells `to` its account's second factor changed, while
-    /// email is on (AUTH-068).
+    /// email is on, with the proof that a per-action limit counted the change (AUTH-068, SEC-13).
     async fn tell_factor_changed(
         &self,
         uow: &mut UnitOfWork,
         scope: JobScope,
         to: EmailAddress,
-        change: FactorChange,
+        (change, checked): (FactorChange, &Checked),
     ) -> Result<(), Internal> {
         if !self.mail.is_on() {
             return Ok(());
         }
         let email = FactorChangedEmail { to, change }.render()?;
-        self.mail.send(uow, scope, email).await
+        self.mail.send(uow, scope, email, checked).await
     }
 }
 

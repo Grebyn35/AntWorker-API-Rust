@@ -8,6 +8,7 @@ use platform::{
     errors::Internal,
     jobs::JobScope,
     mail::Mail,
+    rate_limit::Checked,
     types::{EmailAddress, UserId, WorkspaceId},
 };
 
@@ -156,7 +157,13 @@ async fn run(
                       workspace (PLATFORM-013)"
         )]
         let scope = JobScope::attempt(Some(user));
-        mail.send(&mut uow, scope, told).await?;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the operator's setup sends an email that no per-action limit counts, since \
+                      no route's action sends it (SEC-13)"
+        )]
+        let checked = Checked::operator();
+        mail.send(&mut uow, scope, told, &checked).await?;
     }
     uow.commit().await?;
     Ok(Ok(SetupDone { workspace, owner }))
