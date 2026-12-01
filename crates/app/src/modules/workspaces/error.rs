@@ -28,13 +28,21 @@ pub(crate) enum WorkspacesError {
     CannotRemoveSelf,
     /// The user isn't a member of the workspace (WORKSPACES-006, WORKSPACES-011, WORKSPACES-013,
     /// WORKSPACES-016).
+    // part: superadmins
+    /// A superadmin's transfer to an address that no member's account holds answers it too
+    /// (WORKSPACES-033).
+    // end part: superadmins
     #[error("the user isn't a member of the workspace")]
     MemberNotFound,
     /// The member that a transfer names owns the workspace already (WORKSPACES-016).
+    // part: superadmins
+    /// A superadmin's transfer whose address the owner's account holds answers it too
+    /// (WORKSPACES-033).
+    // end part: superadmins
     #[error("the member that a transfer names owns the workspace already")]
     AlreadyOwner,
     // part: superadmins
-    /// The path of a superadmin's route names no workspace (WORKSPACES-030).
+    /// The path of a superadmin's route names no workspace (WORKSPACES-030, WORKSPACES-033).
     #[error("the path names no workspace")]
     NotFound,
     // end part: superadmins

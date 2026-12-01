@@ -455,10 +455,11 @@ async fn superadmins_004_every_route_of_a_superadmin_s_refuses_a_caller_who_is_n
 }
 
 #[tokio::test]
-async fn superadmins_004_input_that_a_route_refuses_answers_400_first_to_any_caller() {
+async fn superadmins_004_a_request_refused_before_its_caller_is_authorized_records_no_refusal() {
     let (api, [ada, ..], workspace) = acme_and_a_superadmin().await;
     second_factors::add_app(&api, &ada).await;
 
+    // A caller who is no superadmin, whose query or body the route refuses.
     let query = api
         .get(&format!("{EVERY}?limit=nope"))
         .bearer(&ada.access)
@@ -470,6 +471,14 @@ async fn superadmins_004_input_that_a_route_refuses_answers_400_first_to_any_cal
         .send()
         .await;
     let email = transfer(&api, &ada, &workspace, "bob").await;
+    // A request without a credential, whose body the route would refuse too.
+    let anonymous = api
+        .post(
+            &format!("{EVERY}/{workspace}/transfer"),
+            &json!({ "email": "bob" }),
+        )
+        .send()
+        .await;
 
     assert_eq!(query.status, 400);
     assert_eq!(query.json()["code"], "request.invalid_query");
@@ -478,7 +487,8 @@ async fn superadmins_004_input_that_a_route_refuses_answers_400_first_to_any_cal
         assert_eq!(refused.json()["code"], "request.invalid_fields");
         assert_eq!(refused.json()["errors"][0]["field"], field);
     }
-    // No refusal of the caller is recorded: the route refused their input first.
+    assert_eq!(anonymous.status, 401);
+    assert_eq!(anonymous.json()["code"], "request.unauthenticated");
     assert!(entries(&api, "access.denied").await.0.is_empty());
 }
 
@@ -567,6 +577,32 @@ async fn superadmins_005_every_route_of_a_superadmin_s_asks_a_superadmin_for_an_
         );
     }
     assert!(!routes.is_empty(), "no route of a superadmin's");
+}
+
+#[tokio::test]
+async fn superadmins_005_a_request_refused_before_the_caller_is_authorized_asks_for_no_app() {
+    let (api, [ada, ..], workspace) = acme_and_a_superadmin().await;
+    // A superadmin without an authenticator app.
+    superadmins::make(&api, &ada).await;
+
+    let query = api
+        .get(&format!("{EVERY}?limit=nope"))
+        .bearer(&ada.access)
+        .send()
+        .await;
+    let email = transfer(&api, &ada, &workspace, "bob").await;
+    let parsed = transfer(&api, &ada, &workspace, "bob@example.com").await;
+
+    assert_eq!(query.status, 400);
+    assert_eq!(query.json()["code"], "request.invalid_query");
+    assert_eq!(email.status, 400);
+    assert_eq!(email.json()["errors"][0]["field"], "/email");
+    // The same route asks for the app once it has read the input.
+    assert_eq!(parsed.status, 403);
+    assert_eq!(
+        parsed.json()["code"],
+        "request.second_factor_setup_required"
+    );
 }
 
 #[tokio::test]
@@ -1078,7 +1114,7 @@ async fn access_011_a_deletion_that_waited_for_the_owner_s_own_finds_no_workspac
 }
 
 #[tokio::test]
-async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whatever_their_role() {
+async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_who_is_no_admin() {
     let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
     let db = api.database();
     // Another workspace of the same members, which the transfer leaves.
@@ -1129,6 +1165,15 @@ async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whateve
         ]
     );
     assert_eq!(with_client, 2, "each entry records its request's client");
+    // The workspace's log shows its entry to whoever may read the members, and the superadmin's
+    // own log shows its entry to its user.
+    let permissions = reads(
+        &api,
+        "SELECT coalesce(permission, '-') FROM audit_entries \
+         WHERE action = 'workspace.transferred' ORDER BY id",
+    )
+    .await;
+    assert_eq!(permissions, ["members.read", "-"]);
     assert_eq!(
         published(&api).await,
         [format!(
@@ -1144,7 +1189,13 @@ async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whateve
         [&ada, &bob].map(|member| workspaces::signal(&member.user_id, &workspace, transaction));
     assert_eq!(received, expected);
 
-    // An admin becomes the owner the same way, and the owner before an admin.
+    assert_eq!(roles(&api, &other).await, others_before);
+}
+
+#[tokio::test]
+async fn workspaces_032_an_admin_becomes_the_owner_the_same_way() {
+    let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
+
     let to_admin = transfer(&api, &sam, &workspace, "grace@example.com").await;
 
     assert_eq!(to_admin.status, 204);
@@ -1153,10 +1204,50 @@ async fn workspaces_032_a_superadmin_transfers_any_workspace_to_a_member_whateve
         [
             format!("{} admin", ada.user_id),
             format!("{} owner", grace.user_id),
-            format!("{} admin", bob.user_id)
+            format!("{} member", bob.user_id)
         ]
     );
-    assert_eq!(roles(&api, &other).await, others_before);
+    let (user, to) = (&sam.user_id, &grace.user_id);
+    assert_eq!(
+        entries(&api, "workspace.transferred").await.0[0],
+        format!(
+            "workspace {workspace} {user} {to} workspace {workspace} {{\"access\": \"superadmin\"}}"
+        )
+    );
+}
+
+#[tokio::test]
+async fn workspaces_032_a_superadmin_who_owns_the_workspace_transfers_it_the_same_way() {
+    let (api, sam) = a_superadmin().await;
+    let bob = users::register(&api, "bob@example.com").await;
+    let workspace = workspaces::arrange(
+        api.database(),
+        "Acme",
+        &[(&sam.user_id, "owner"), (&bob.user_id, "member")],
+    )
+    .await;
+
+    let transferred = transfer(&api, &sam, &workspace, "bob@example.com").await;
+
+    assert_eq!(transferred.status, 204);
+    assert_eq!(
+        roles(&api, &workspace).await,
+        [
+            format!("{} admin", sam.user_id),
+            format!("{} owner", bob.user_id)
+        ]
+    );
+    let (user, to) = (&sam.user_id, &bob.user_id);
+    let details = r#"{"access": "superadmin"}"#;
+    assert_eq!(
+        entries(&api, "workspace.transferred").await.0,
+        [
+            format!("workspace {workspace} {user} {to} workspace {workspace} {details}"),
+            format!("user {user} {user} {to} workspace {workspace} {details}")
+        ]
+    );
+    // The owner before is the superadmin, whom the email tells as it would any owner before.
+    assert_eq!(told_jobs(&api).await, [format!("{user} -")]);
 }
 
 #[tokio::test]
@@ -1420,6 +1511,54 @@ async fn access_011_a_transfer_that_waited_for_a_transfer_makes_the_new_owner_an
     let expected =
         [&grace, &bob].map(|member| workspaces::signal(&member.user_id, &workspace, transaction));
     assert_eq!(received, expected);
+}
+
+#[tokio::test]
+async fn access_011_a_transfer_that_waited_for_a_transfer_to_its_member_finds_them_the_owner() {
+    let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
+    let db = api.database();
+    // A transfer of Ada's to Grace, which holds Ada's membership, the owner's, from its
+    // authorization on.
+    let mut owner_s = db
+        .holding(&format!(
+            "SELECT 1 FROM workspace_memberships \
+             WHERE workspace_id = '{workspace}' AND user_id = '{}' FOR UPDATE",
+            ada.user_id
+        ))
+        .await;
+
+    let superadmin_s = api.spawn(
+        Method::POST,
+        &format!("{EVERY}/{workspace}/transfer"),
+        &sam.access,
+        Some(json!({ "email": "grace@example.com" })),
+    );
+    queries_wait_on_locks(db, 1).await;
+    for (user, role) in [(&ada, "admin"), (&grace, "owner")] {
+        execute_on(
+            &mut owner_s,
+            &format!(
+                "UPDATE workspace_memberships SET role = '{role}' \
+                 WHERE workspace_id = '{workspace}' AND user_id = '{}'",
+                user.user_id
+            ),
+        )
+        .await;
+    }
+    execute_on(&mut owner_s, "COMMIT").await;
+
+    let (status, problem) = superadmin_s.await.unwrap();
+    assert_eq!(status, 422);
+    assert_eq!(problem["code"], "workspaces.already_owner");
+    assert_eq!(
+        roles(&api, &workspace).await,
+        [
+            format!("{} admin", ada.user_id),
+            format!("{} owner", grace.user_id),
+            format!("{} member", bob.user_id)
+        ]
+    );
+    assert!(entries(&api, "workspace.transferred").await.0.is_empty());
 }
 
 #[tokio::test]

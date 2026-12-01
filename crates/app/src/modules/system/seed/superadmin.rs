@@ -92,8 +92,8 @@ impl Api {
 
     // part: invitations
     /// Hands `workspace` over from `owner`, who created it, to `next`, as a superadmin hands a
-    /// workspace over: `owner` invites `next` as an admin, who accepts, transfers the workspace
-    /// to them, and leaves it (WORKSPACES-015, WORKSPACES-014).
+    /// workspace over to someone who has joined it: `owner` invites `next`, as an admin, who
+    /// accepts, transfers the workspace to them, and leaves it (WORKSPACES-015, WORKSPACES-014).
     pub(super) async fn hand_over(
         &self,
         owner: &Account,
