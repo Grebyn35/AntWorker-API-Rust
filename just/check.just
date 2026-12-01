@@ -101,21 +101,29 @@ check-doc-links: bound-build
 
 # Fetches the locked crates, and RustSec's advisory database in up to three attempts: a CI runner
 # now and then fails to reach the database's host for a couple of minutes, and cargo-deny tries
-# once. The check of the advisories then reads what is fetched, without the network.
+# once. When ADVISORY_DB_TOKEN is set, as the CI jobs that run `deny` set it to the workflow's
+# token, the git that cargo-deny runs sends that token in a header of each request for the
+# database: during unusual traffic, github.com may refuse a clone of a public repository that
+# sends none, and a refusal comes at once, so the three attempts end within a second. The check
+# of the advisories then reads what is fetched, without the network.
 [unix]
 [private]
 advisories:
     cargo fetch --locked
-    cargo deny fetch db || cargo deny fetch db || cargo deny fetch db
+    if [ -n "${ADVISORY_DB_TOKEN:-}" ]; then n=${GIT_CONFIG_COUNT:-0}; header=$(printf 'x-access-token:%s' "$ADVISORY_DB_TOKEN" | base64 | tr -d '\n'); export "GIT_CONFIG_KEY_$n=http.https://github.com/RustSec/advisory-db.extraheader" "GIT_CONFIG_VALUE_$n=AUTHORIZATION: basic $header" GIT_CONFIG_COUNT=$((n + 1)); fi; cargo deny fetch db || cargo deny fetch db || cargo deny fetch db
 
 # Fetches the locked crates, and RustSec's advisory database in up to three attempts: a CI runner
 # now and then fails to reach the database's host for a couple of minutes, and cargo-deny tries
-# once. The check of the advisories then reads what is fetched, without the network.
+# once. When ADVISORY_DB_TOKEN is set, as the CI jobs that run `deny` set it to the workflow's
+# token, the git that cargo-deny runs sends that token in a header of each request for the
+# database: during unusual traffic, github.com may refuse a clone of a public repository that
+# sends none, and a refusal comes at once, so the three attempts end within a second. The check
+# of the advisories then reads what is fetched, without the network.
 [windows]
 [private]
 advisories:
     cargo fetch --locked
-    cargo deny fetch db; if ($LASTEXITCODE -ne 0) { cargo deny fetch db }; if ($LASTEXITCODE -ne 0) { cargo deny fetch db }; exit $LASTEXITCODE
+    if ($env:ADVISORY_DB_TOKEN) { $n = [int]$env:GIT_CONFIG_COUNT; Set-Item "env:GIT_CONFIG_KEY_$n" 'http.https://github.com/RustSec/advisory-db.extraheader'; Set-Item "env:GIT_CONFIG_VALUE_$n" ('AUTHORIZATION: basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$env:ADVISORY_DB_TOKEN"))); $env:GIT_CONFIG_COUNT = $n + 1 }; cargo deny fetch db; if ($LASTEXITCODE -ne 0) { cargo deny fetch db }; if ($LASTEXITCODE -ne 0) { cargo deny fetch db }; exit $LASTEXITCODE
 
 # Checks dependencies: advisories, bans and sources for every target, and licenses for each target
 # the API is built for, the platforms a developer builds on and the image's, one at a time, as

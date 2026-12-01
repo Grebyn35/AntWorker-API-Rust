@@ -29,7 +29,10 @@ jobs:
         with:
           tool: ${{ steps.tools.outputs.tools }}
       - run: just setup
+      # The token that `deny` sends for RustSec's advisory database, as its recipe says.
       - run: just deny
+        env:
+          ADVISORY_DB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # Every Monday: `just setup` and the build on Windows, whose recipes and code for Windows
   # nothing else runs (OPS-20). The runner's shell is PowerShell, so the steps run in its bash,

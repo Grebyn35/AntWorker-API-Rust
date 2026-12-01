@@ -38,7 +38,11 @@ jobs:
           tool: ${{ steps.tools.outputs.tools }}
       - run: just setup
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The token that `deny` sends for RustSec's advisory database, as its recipe says, here and
+      # in each job below that runs `deny` in a copy of the repository.
       - run: just checks
+        env:
+          ADVISORY_DB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: just setup-smoke
 
   # part: removal
@@ -105,6 +109,8 @@ jobs:
           tool: ${{ steps.tools.outputs.tools }}
       - run: just setup
       - run: just check-removable ${{ matrix.run }}
+        env:
+          ADVISORY_DB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   # end part: removal
 
   # On main, two modules that `just new-module` writes on a copy of the repository pass the checks
@@ -125,6 +131,8 @@ jobs:
           tool: ${{ steps.tools.outputs.tools }}
       - run: just setup
       - run: just check-new-module
+        env:
+          ADVISORY_DB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # On main, a copy of the repository that `just rename` renamed passes the checks (ARCH-15). The
   # copy builds into a target of its own.
@@ -144,6 +152,8 @@ jobs:
           tool: ${{ steps.tools.outputs.tools }}
       - run: just setup
       - run: just check-rename
+        env:
+          ADVISORY_DB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # The images, each built once for both platforms (OPS-12).
   image:
