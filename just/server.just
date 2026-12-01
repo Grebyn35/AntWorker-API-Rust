@@ -135,8 +135,8 @@ setup-workspace host name email owner_name="":
 # Makes the account that holds `email` a superadmin of the reference deployment on `host`, with
 # `add` as `change`, or ends its being one, with `remove` (SUPERADMINS-001, ADR-0062); with `list`,
 # and no `email`, shows the deployment's superadmins, each with the address of their account
-# (SUPERADMINS-008). A superadmin sees every workspace's name, creation time, member count and
-# owner, deletes any workspace, and creates workspaces, and no route makes one. With email on,
+# (SUPERADMINS-008). What a superadmin sees and does is in docs/spec/superadmins.md, and no
+# route makes one. With email on,
 # only an account that has proved the address becomes one, and a superadmin's routes serve it
 # once it has an authenticator app. It runs the API's subcommand `superadmin` with the image of
 # the color that serves, and a change that changes nothing exits 1, with a line that says why,

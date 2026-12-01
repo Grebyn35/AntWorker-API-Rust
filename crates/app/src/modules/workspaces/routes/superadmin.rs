@@ -9,6 +9,7 @@ use platform::{
     idempotency::IdempotencyKey,
     lists::{Cursor, Limit, List, Page, Search},
     mail::Mail,
+    rate_limit::RateLimits,
     types::{EmailAddress, WorkspaceId},
 };
 use serde::Deserialize;
@@ -200,12 +201,12 @@ impl TryFrom<TransferAnyRequest> for EmailAddress {
 async fn transfer_any(
     State(mail): State<Mail>,
     authorize: AuthorizeSuperadmin,
+    limits: RateLimits,
     params: PathIds,
     request: Json<TransferAnyRequest>,
 ) -> Result<StatusCode, Problem<WorkspacesError>> {
     let to = EmailAddress::try_from(request.0).map_err(WorkspacesError::from)?;
     let workspace = params.id("workspace_id").map(WorkspaceId::from_uuid);
-    let (uow, superadmin) = authorize.open().await.map_err(WorkspacesError::from)?;
-    service::transfer(uow, &superadmin, &mail, workspace, &to).await?;
+    service::transfer(authorize, &limits, &mail, workspace, &to).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -1,15 +1,16 @@
 //! What a superadmin does with the deployment's workspaces: listing every one, creating one,
 //! transferring any, and deleting any (the workspaces spec's "A superadmin's routes").
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 use platform::{
-    authz::Superadmin,
+    authz::{AuthorizeSuperadmin, Superadmin},
     db::UnitOfWork,
-    errors::Internal,
+    errors::{Internal, RequestError},
     idempotency::{Claimed, IdempotencyKey},
     lists::{List, Page, Search, key},
     mail::Mail,
+    rate_limit::{Bucket, LimitError, RateLimits},
     types::{EmailAddress, UserId, WorkspaceId},
 };
 
@@ -34,6 +35,14 @@ use crate::modules::{
 /// the workspace.
 const AS_SUPERADMIN: Acted = Acted {
     access: Some(Access::Superadmin),
+};
+
+/// The bucket of each superadmin's transfers of workspaces, each of which, with email on, sends
+/// the owner before an email: 10 in 24 hours, fixed (WORKSPACES-035, SEC-13).
+const TRANSFERS: Bucket = Bucket {
+    name: "superadmin_transfer",
+    limit: 10,
+    window: Duration::from_secs(86_400),
 };
 
 /// A page of every workspace of the deployment, each with its owner and how many members it
@@ -158,19 +167,31 @@ pub(in crate::modules::workspaces) async fn delete(
 
 /// Makes the member of `workspace`, the workspace that the path names, whose account holds the
 /// address `to`, whatever their role, its owner, and the owner before an admin, whoever its
-/// members are, for a superadmin, in the unit of work that their proof opened, once their session
-/// has proved who its user is: the two roles, the two access-change signals, the entry in the
-/// workspace's log and the one in the superadmin's own, the members' event and, with email on,
-/// the email that tells the owner before commit together. `workspace` is `None` when the path's
-/// ID isn't a UUID, which names no workspace, as an ID that no workspace has names none
-/// (WORKSPACES-032 to WORKSPACES-034, PLATFORM-072).
+/// members are, for a superadmin, once the transfer has counted in the caller's bucket of
+/// transfers, in the unit of work that `authorize` opens then, once their session has proved who
+/// its user is: the two roles, the two access-change signals, the entry in the workspace's log
+/// and the one in the superadmin's own, the members' event and, with email on, the email that
+/// tells the owner before commit together. `workspace` is `None` when the path's ID isn't a
+/// UUID, which names no workspace, as an ID that no workspace has names none (WORKSPACES-032 to
+/// WORKSPACES-035, PLATFORM-072).
 pub(in crate::modules::workspaces) async fn transfer(
-    mut uow: UnitOfWork,
-    superadmin: &Superadmin,
+    authorize: AuthorizeSuperadmin,
+    limits: &RateLimits,
     mail: &Mail,
     workspace: Option<WorkspaceId>,
     to: &EmailAddress,
 ) -> Result<(), WorkspacesError> {
+    // The count commits by itself, before the unit of work opens (PLATFORM-011).
+    let counted = authorize.principal().user_id();
+    limits
+        .check(TRANSFERS, counted.uuid().as_bytes())
+        .await
+        .map_err(|error| match error {
+            LimitError::RateLimited => WorkspacesError::from(RequestError::RateLimited),
+            LimitError::Internal(error) => WorkspacesError::Internal(error),
+        })?;
+    let (mut uow, proof) = authorize.open().await?;
+    let superadmin = &proof;
     let caller = superadmin.principal();
     auth::require_recent_proof(&mut uow, caller).await?;
     let workspace = workspace.ok_or(WorkspacesError::NotFound)?;

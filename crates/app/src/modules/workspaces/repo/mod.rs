@@ -5,8 +5,8 @@
 // end part: files
 // part: superadmins
 //! The statements of a superadmin's routes are in `superadmin.rs`: they alone read every
-//! workspace, under a proof that names none. A superadmin's deletion and transfer run `delete`
-//! and `read` on the workspace that their path names, under that proof too.
+//! workspace, under a proof that names none. A superadmin's deletion runs `delete`, and their
+//! transfer `read`, on the workspace that their path names, under that proof too.
 // end part: superadmins
 // part: workspace_setup
 //! The statements of the operator's setup of a workspace are in `setup.rs`.

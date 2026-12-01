@@ -131,7 +131,7 @@ Every route except the health probes (OPS-05) and the API reference that develop
 - `workspace_signed_download::<P>`, `user_signed_download` and `public_download`: as `workspace::<P>`, `user` and `public`, for a route that serves a file's bytes, an avatar's or a workspace's picture's, or a range of them (PLATFORM-081). On the first two, a signed URL may also prove the `Principal` (PLATFORM-080), and the last serves under `/v1/public/`. <!-- part: files -->
 
 A caller who isn't a member of the workspace gets 404. A member without permission `P` gets 403. Each workspace builder gives its routes the access level `workspace`, each user builder the access level `user`, and each public builder the access level `public`.
-A caller who is no superadmin gets 403 from a superadmin's route, whose access level is `superadmin`, once the route has read the request's input (SUPERADMINS-004). <!-- part: superadmins -->
+A caller who is no superadmin gets 403 from a superadmin's route, whose access level is `superadmin`, once the route has parsed the request's input (SUPERADMINS-004). <!-- part: superadmins -->
 - Why: no route can forget authentication or authorization, and non-members learn nothing (ADR-0002, ADR-0003).
 - Check: `clippy` (`disallowed_methods` bans the routing methods of axum and utoipa-axum outside `platform::http`), plus `test`: a generated test calls every route that isn't `public` without a credential and expects 401, and TEST-08 covers the `workspace` routes.
 

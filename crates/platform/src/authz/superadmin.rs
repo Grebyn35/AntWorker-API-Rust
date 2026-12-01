@@ -68,6 +68,12 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthorizeSuperadmin {
 }
 
 impl AuthorizeSuperadmin {
+    /// The authenticated caller, before anything authorizes them, such as for a per-action
+    /// limit that counts before the unit of work opens (PLATFORM-011, WORKSPACES-035).
+    pub fn principal(&self) -> &Principal {
+        &self.principal
+    }
+
     /// Opens the request's unit of work and asks the policy inside it whether the caller is a
     /// superadmin: the open unit of work with the proof, or 403 `request.permission_denied` for
     /// a caller who is none, recorded and counted first (SUPERADMINS-004), or 403
@@ -115,7 +121,7 @@ pub struct Superadmin {
 impl Superadmin {
     /// The caller, whose own log holds what they change as a superadmin, under the scope of
     /// [`Principal::audit_scope`], and whose session an operation that needs its proof reads
-    /// (WORKSPACES-030).
+    /// (WORKSPACES-030, WORKSPACES-032).
     pub fn principal(&self) -> &Principal {
         &self.principal
     }

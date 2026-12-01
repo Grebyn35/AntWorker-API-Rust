@@ -1452,6 +1452,54 @@ async fn workspaces_034_the_email_stays_once_the_owner_before_s_account_is_delet
 }
 
 #[tokio::test]
+async fn workspaces_035_each_superadmin_s_transfers_count_in_one_bucket_of_theirs() {
+    let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
+    let tom = users::register(&api, "tom@example.com").await;
+    superadmins::make_with_app(&api, &tom).await;
+    // Ten transfers that a body names, each refused once counted.
+    for _ in 0..10 {
+        assert_eq!(
+            transfer(&api, &sam, &workspace, "nobody@example.com")
+                .await
+                .status,
+            404
+        );
+    }
+
+    let limited = transfer(&api, &sam, &workspace, "bob@example.com").await;
+    // Another superadmin's transfers count in a bucket of their own.
+    let others = transfer(&api, &tom, &workspace, "grace@example.com").await;
+
+    assert_eq!(limited.status, 429);
+    assert_eq!(limited.json()["code"], "request.rate_limited");
+    assert!(
+        limited
+            .header("ratelimit-policy")
+            .starts_with("\"superadmin_transfer\";q=10;w=86400"),
+        "{}",
+        limited.header("ratelimit-policy")
+    );
+    assert_eq!(others.status, 204);
+    // The limited transfer, to Bob, changed nothing: only the other superadmin's did.
+    assert_eq!(
+        roles(&api, &workspace).await,
+        [
+            format!("{} admin", ada.user_id),
+            format!("{} owner", grace.user_id),
+            format!("{} member", bob.user_id)
+        ]
+    );
+    let (recorded, _) = entries(&api, "workspace.transferred").await;
+    assert_eq!(
+        recorded.len(),
+        2,
+        "only the other superadmin's transfer is recorded"
+    );
+    assert!(recorded.iter().all(|entry| entry.contains(&tom.user_id)));
+    assert_eq!(told_jobs(&api).await, [format!("{} -", tom.user_id)]);
+}
+
+#[tokio::test]
 async fn access_011_a_transfer_that_waited_for_a_transfer_makes_the_new_owner_an_admin() {
     let (api, [ada, grace, bob, sam], workspace) = acme_and_a_superadmin().await;
     let db = api.database();
