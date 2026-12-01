@@ -207,9 +207,10 @@ pub(crate) async fn is_member(
 /// Locks every membership of the user whose account `erasure` names, and answers whether their
 /// account may be deleted: that no workspace they own has another member (ACCESS-008,
 /// ACCOUNTS-012), with how many workspaces they own that have one, how many whose only member
-/// they are, and of how many others they are a member. Only the deletion of an account calls it,
-/// once it holds the user's row, so it takes its locks before any other (the accounts spec's
-/// "Deleting an account").
+/// they are, and of how many others they are a member. Only `accounts` calls it, once it holds the
+/// user's row: the deletion of an account, as its first lock after that row, and the operator's
+/// deletion, before it shows or deletes, so it takes its locks before any other (the accounts
+/// spec's "Deleting an account" and "The operator's deletion").
 pub(crate) async fn erasable(
     uow: &mut UnitOfWork,
     erasure: &Erasure,

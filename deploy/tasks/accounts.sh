@@ -43,8 +43,9 @@ end_sessions() {
 # --confirm as $2, through the API's subcommand delete-account, and, without it, shows what the
 # deletion would delete, changing nothing. It exits 1, changing nothing, when no account holds the
 # address, when its user owns a workspace that has another member, or, with --confirm, when
-# another transaction, such as a request of the user's or a job, held what the deletion deletes
-# (ACCOUNTS-039 to ACCOUNTS-041, ADR-0271).
+# another transaction, such as a request of the user's or a job, held what the deletion deletes,
+# or a request of the user's added a membership while it ran (ACCOUNTS-039 to ACCOUNTS-041,
+# ADR-0271).
 delete_account() {
     operate delete-account "$@"
 }

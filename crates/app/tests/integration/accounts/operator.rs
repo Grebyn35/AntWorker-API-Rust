@@ -8,6 +8,7 @@ use crate::support::{
     api::one,
     execute_on, mailbox,
     operator::{self, EMAIL_OFF, SENDS_EMAIL, finished, logged, printed},
+    query_waits_on_a_lock,
     users::{self, SignedIn},
     workspaces,
 };
@@ -178,6 +179,43 @@ async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds
     // Bob's account stays as it was.
     let bob_record = api.get("/v1/users/me").bearer(&bob.access).send().await;
     assert_eq!(bob_record.status, 200);
+}
+
+#[tokio::test]
+async fn accounts_039_the_logged_counts_are_those_that_its_lock_of_the_memberships_finds() {
+    let api = Api::new().await;
+    let address = mailbox::address("ada");
+    let Arranged { ada, shared, .. } = arranged(&api, &address, &mailbox::address("bob")).await;
+    // Another transaction removes Ada from one of the three workspaces that she shares, and holds
+    // that membership's row until it commits.
+    let mut removal = api
+        .database()
+        .holding(&format!(
+            "DELETE FROM workspace_memberships WHERE workspace_id = '{}' AND user_id = '{}'",
+            shared[0], ada.user_id
+        ))
+        .await;
+
+    let deletion = tokio::spawn({
+        let (api, address) = (api.clone(), address.clone());
+        async move { run(&api, &SENDS_EMAIL, &[&address, "--confirm"]).await }
+    });
+    // The subcommand waits for that row at its lock of Ada's memberships, and finds it gone once
+    // the removal commits: a read before the lock would have counted three.
+    query_waits_on_a_lock(api.database(), "FROM workspace_memberships").await;
+    execute_on(&mut removal, "COMMIT").await;
+    let deleted = deletion.await.unwrap();
+
+    finished(
+        &deleted,
+        AREA,
+        &format!(
+            "deleted the account of the user {}: workspaces whose only member was the user 2, \
+             workspaces of another owner that the user left 2; its address is told",
+            ada.user_id
+        ),
+        &[&address, "Augusta King"],
+    );
 }
 
 #[tokio::test]
@@ -396,7 +434,8 @@ async fn accounts_041_with_confirm_a_deletion_that_a_held_row_interrupts_changes
         &interrupted,
         AREA,
         "another transaction, such as a request of the account's user or a job, held what the \
-         deletion deletes: nothing changed; run it again",
+         deletion deletes, or a request of the user's added a membership while it ran: nothing \
+         changed; run it again",
         &["ada@example.com"],
     );
     assert_eq!(counts(&api).await, before);

@@ -111,7 +111,8 @@ end-sessions host whose:
 # API's subcommand `delete-account` with the image of the color that serves, and exits 1,
 # changing nothing, when no account holds the address, when its user owns a workspace that has
 # another member, or, with `--confirm`, when another transaction, such as a request of the user's
-# or a job, held what the deletion deletes. docs/operations/deploy.md says when to run it.
+# or a job, held what the deletion deletes, or a request of the user's added a membership while
+# it ran. docs/operations/deploy.md says when to run it.
 [doc("Shows what deleting an account on a server deletes, or deletes it")]
 [group('server')]
 delete-account host email confirm="":

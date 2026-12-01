@@ -31,4 +31,4 @@ The owner decided it on 2026-12-01, as the option that deletes any account by it
 
 ## Status
 
-Proposed.
+Accepted.

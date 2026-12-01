@@ -55,7 +55,7 @@ pub enum Operation {
     /// the deletion would delete. Exits 1, changing nothing, when no account holds the address,
     /// when its user owns a workspace that has another member, or, with `--confirm`, when
     /// another transaction, such as a request of the user's or a job, held what the deletion
-    /// deletes.
+    /// deletes, or a request of the user's added a membership while it ran.
     DeleteAccount {
         /// The account's email address.
         email: String,
@@ -286,10 +286,11 @@ pub enum DeletionRefused {
         workspaces: usize,
     },
     /// Another transaction, such as a request of the user's or a job, held what the deletion
-    /// deletes (ACCOUNTS-016).
+    /// deletes, or a request of the user's added a membership while it ran (ACCOUNTS-016).
     #[error(
         "another transaction, such as a request of the account's user or a job, held what the \
-         deletion deletes: nothing changed; run it again"
+         deletion deletes, or a request of the user's added a membership while it ran: nothing \
+         changed; run it again"
     )]
     AccountChanged,
     /// The deletion couldn't run.

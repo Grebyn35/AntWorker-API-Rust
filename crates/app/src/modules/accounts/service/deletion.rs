@@ -120,7 +120,8 @@ pub(crate) enum OperatorDeletion {
         workspaces: usize,
     },
     /// Another transaction, such as a request of the user's or a job, held what the deletion
-    /// deletes, which interrupted it (ACCOUNTS-016).
+    /// deletes, or a request of the user's added a membership while it ran, which interrupted it
+    /// (ACCOUNTS-016).
     AccountChanged,
 }
 
@@ -225,7 +226,8 @@ async fn operate(
                 uow.commit().await?;
                 Ok(OperatorDeletion::Deleted(Deleted { user, sole, joined }))
             }
-            // A workspace that the user created since the step's read, and another user joined.
+            // A workspace that the user came to own since the step's read, with another member, such
+            // as one that they created and another user joined, or one transferred to them.
             Outcome::OwnsSharedWorkspace { workspaces } => {
                 Ok(OperatorDeletion::OwnsSharedWorkspaces { workspaces })
             }
