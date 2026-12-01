@@ -5,7 +5,7 @@
 A user deletes their own account, once their session has proved them within the last 5 minutes (AUTH-023, ADR-0016), and nothing else deleted one. Someone who can't sign in, or who never took an account that holds their address, can only ask the deployment to erase what it holds of them, and the General Data Protection Regulation asks the controller to answer that request (Article 17(1)). The operator's only way to answer it was SQL by hand, which skips what a deletion does across the modules: each one's personal data, the sessions and their streams, the workspaces whose only member the user is.
 With email on, the setup subcommand creates the owner's account when no account holds the owner's address (WORKSPACES-024), and an account that nobody takes, since nobody reads the email, or since its owner refuses the terms of service (ADR-0268), stays, with the workspace set up for it. <!-- part: workspace_setup -->
 
-The template already trusts the operator with the account that holds an address: `remove-second-factor` (ADR-0135) and `end-sessions` (AUTH-094) each act on one, on the deployment's server, once the operator has checked, their own way, that the person who asks owns it. The operator holds the database too, its password and its backups, so a subcommand gives them no power that they lack.
+The template already trusts the operator with the account that holds an address: `remove-second-factor` (ADR-0135) and `end-sessions` (AUTH-094) each act on one, on the deployment's server, the first once the operator has checked, their own way, that the person who asks owns it. The operator holds the database too, its password and its backups, so a subcommand gives them no power that they lack.
 
 The alternatives were:
 

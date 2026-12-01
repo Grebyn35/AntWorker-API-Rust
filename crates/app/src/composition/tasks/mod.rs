@@ -2,7 +2,7 @@
 //! `remove-second-factor`, each with what it takes and what it does, as a [`Done`], which
 //! `main.rs` takes into its own.
 // part: removal
-//! An optional part's subcommand is in a file of its own.
+//! An optional part's subcommand has its refusal and its function in a file of its own.
 // end part: removal
 
 // part: workspace_setup
@@ -53,8 +53,9 @@ pub enum Operation {
     /// each workspace whose only member is its user, once the operator has checked that the
     /// person who asks owns the address. Without `--confirm`, it changes nothing, and shows what
     /// the deletion would delete. Exits 1, changing nothing, when no account holds the address,
-    /// when its user owns a workspace that has another member, or, with `--confirm`, when a
-    /// request of the user's held what the deletion deletes.
+    /// when its user owns a workspace that has another member, or, with `--confirm`, when
+    /// another transaction, such as a request of the user's or a job, held what the deletion
+    /// deletes.
     DeleteAccount {
         /// The account's email address.
         email: String,
@@ -284,10 +285,11 @@ pub enum DeletionRefused {
         /// How many.
         workspaces: usize,
     },
-    /// A request of the user's held what the deletion deletes (ACCOUNTS-016).
+    /// Another transaction, such as a request of the user's or a job, held what the deletion
+    /// deletes (ACCOUNTS-016).
     #[error(
-        "a request of the account's user held what the deletion deletes: nothing changed; run it \
-         again"
+        "another transaction, such as a request of the account's user or a job, held what the \
+         deletion deletes: nothing changed; run it again"
     )]
     AccountChanged,
     /// The deletion couldn't run.

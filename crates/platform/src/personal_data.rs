@@ -62,7 +62,7 @@ impl Column {
 #[derive(Debug, thiserror::Error)]
 pub enum ErasureError {
     /// A lock that the erasure waited for longer than its unit of work allows, or a row that a
-    /// request of the user's added while it ran, interrupted it, so the deletion is sent again
+    /// request of the user's added while it ran, interrupted it, so the deletion is asked for again
     /// (ACCOUNTS-016).
     #[error("the account changed while it was being deleted")]
     Interrupted,

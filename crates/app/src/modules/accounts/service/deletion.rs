@@ -28,8 +28,11 @@ pub(crate) enum Outcome {
     /// The account is deleted, once the unit of work commits, or was, by another deletion that
     /// committed while this one waited for it (ACCOUNTS-019).
     Deleted,
-    /// The user owns a workspace that has another member, so nothing was erased (ACCOUNTS-012).
-    OwnsSharedWorkspace,
+    /// The user owns workspaces that have another member, so nothing was erased (ACCOUNTS-012).
+    OwnsSharedWorkspace {
+        /// How many.
+        workspaces: usize,
+    },
     /// A request of the user's changed their account while the deletion ran, so the unit of
     /// work rolls back (ACCOUNTS-016).
     AccountChanged,
@@ -64,8 +67,11 @@ impl Deletion {
             // Another deletion of the account committed while this one waited for it.
             return Ok(Outcome::Deleted);
         }
-        if !access::erasable(uow, erasure).await?.allows() {
-            return Ok(Outcome::OwnsSharedWorkspace);
+        let memberships: access::Erasable = access::erasable(uow, erasure).await?;
+        if !memberships.allows() {
+            return Ok(Outcome::OwnsSharedWorkspace {
+                workspaces: memberships.shared_owned,
+            });
         }
         // A running job of an export of theirs holds its export's row from its first statement
         // after the one that sets its isolation level, and the user's `FOR KEY SHARE` once it has
@@ -113,8 +119,8 @@ pub(crate) enum OperatorDeletion {
         /// How many.
         workspaces: usize,
     },
-    /// A request of the user's held what the deletion deletes, which interrupted it
-    /// (ACCOUNTS-016).
+    /// Another transaction, such as a request of the user's or a job, held what the deletion
+    /// deletes, which interrupted it (ACCOUNTS-016).
     AccountChanged,
 }
 
@@ -190,6 +196,9 @@ async fn operate(
                   spec's \"The operator's deletion\")"
     )]
     let erasure = Erasure::operator(user);
+    // What it counts are the memberships that this read locks: one that a request of the user's
+    // commits once it has passed, such as a workspace's that they create, the deletion takes
+    // uncounted, since its contract of `workspaces` reads them again.
     let memberships: access::Erasable = access::erasable(&mut uow, &erasure).await?;
     if !memberships.allows() {
         return Ok(OperatorDeletion::OwnsSharedWorkspaces {
@@ -216,11 +225,10 @@ async fn operate(
                 uow.commit().await?;
                 Ok(OperatorDeletion::Deleted(Deleted { user, sole, joined }))
             }
-            // The step holds the memberships that `erasable` read, so the deletion finds them as
-            // it did.
-            Outcome::OwnsSharedWorkspace => Ok(OperatorDeletion::OwnsSharedWorkspaces {
-                workspaces: memberships.shared_owned,
-            }),
+            // A workspace that the user created since the step's read, and another user joined.
+            Outcome::OwnsSharedWorkspace { workspaces } => {
+                Ok(OperatorDeletion::OwnsSharedWorkspaces { workspaces })
+            }
             Outcome::AccountChanged => Ok(OperatorDeletion::AccountChanged),
         },
     }

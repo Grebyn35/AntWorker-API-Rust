@@ -76,7 +76,7 @@ impl Auth {
             .await?
         {
             DeletionOutcome::Deleted => Ok(uow.commit().await?),
-            DeletionOutcome::OwnsSharedWorkspace => Err(AuthError::OwnsSharedWorkspace),
+            DeletionOutcome::OwnsSharedWorkspace { .. } => Err(AuthError::OwnsSharedWorkspace),
             DeletionOutcome::AccountChanged => Err(AuthError::AccountChanged),
         }
     }

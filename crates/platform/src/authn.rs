@@ -1,6 +1,7 @@
 //! Authentication: the `Principal` of a request, which the `SessionVerifier` that `auth`
 //! implements proves from the request's access token, read from the `Authorization` header or a
-//! browser's cookie (ADR-0018, ADR-0061), and the audit scope a proof gives an entry. A caller whose account
+//! browser's cookie (ADR-0018, ADR-0061), the audit scope a proof gives an entry, and the
+//! `Erasure` of an account that its user, or the operator, deletes (ADR-0031). A caller whose account
 //! must still prove its email address is refused, but on the routes that proving it needs
 //! (AUTH-025, ADR-0067), and so is one without a second factor while the deployment requires one, but
 //! on the routes that proving the address or setting one up needs (AUTH-070, ADR-0133).

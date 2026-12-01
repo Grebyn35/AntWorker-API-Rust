@@ -142,6 +142,7 @@ async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds
             .collect::<Vec<_>>()
             .join(", ")
     };
+    let arranged_shared = shared.clone();
     let (sole, shared) = (ids(&sole), ids(&shared));
     assert_eq!(
         one(
@@ -157,6 +158,22 @@ async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds
         )
         .await,
         format!("0 3 {} 3", bob.user_id)
+    );
+    // Each workspace that she shared publishes `member.left`, which requires `members.read`, with
+    // her ID (ACCOUNTS-014).
+    let mut published: Vec<String> = arranged_shared
+        .iter()
+        .map(|id| format!("{id} members.read {}", ada.user_id))
+        .collect();
+    published.sort();
+    assert_eq!(
+        api.database()
+            .owner_reads(
+                "SELECT workspace_id::text || ' ' || coalesce(permission, '-') || ' ' \
+                 || (payload->>'user_id') FROM events WHERE name = 'member.left' ORDER BY 1"
+            )
+            .await,
+        published
     );
     // Bob's account stays as it was.
     let bob_record = api.get("/v1/users/me").bearer(&bob.access).send().await;
@@ -378,8 +395,8 @@ async fn accounts_041_with_confirm_a_deletion_that_a_held_row_interrupts_changes
     operator::refused(
         &interrupted,
         AREA,
-        "a request of the account's user held what the deletion deletes: nothing changed; run it \
-         again",
+        "another transaction, such as a request of the account's user or a job, held what the \
+         deletion deletes: nothing changed; run it again",
         &["ada@example.com"],
     );
     assert_eq!(counts(&api).await, before);

@@ -232,7 +232,7 @@ async fn platform_013_a_job_that_an_account_s_deletion_enqueues_once_it_is_erase
     let jobs = registry(&database, &steering);
     #[expect(
         clippy::disallowed_methods,
-        reason = "the test proves the scope that a deleted user's principal gives a job"
+        reason = "the test builds the principal whose own deletion's erasure gives a job its scope"
     )]
     let principal = Principal::new(
         UserId::from_uuid(uuid::Uuid::from_u128(7)),
