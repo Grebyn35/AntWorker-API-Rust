@@ -70,7 +70,7 @@ impl PersonalData for Contract {
             let user = erasure.user_id();
             let current = repo::profile(uow, user)
                 .await?
-                .ok_or_else(|| Internal::new("the caller's user doesn't exist"))?;
+                .ok_or_else(|| Internal::new("the user whom the erasure names doesn't exist"))?;
             let email = emails::Deleted {
                 to: current.profile.email,
                 by_operator: erasure.by_operator(),

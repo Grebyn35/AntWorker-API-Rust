@@ -15,17 +15,19 @@ The alternatives were:
 
 ## Decision
 
-The binary's subcommand `delete-account`, given an address, deletes the account that holds it, whatever it is, through the deletion that a user's own deletion runs, with the workspaces whose only member the user is (ACCOUNTS-039). It runs in two steps, since only a restore of the whole database undoes it: given the address alone, it changes nothing and shows the operator the user's ID, the account's name, when it was created, how many workspaces would go with it and how many it would leave (ACCOUNTS-040); given `--confirm` too, it deletes. It refuses while the user owns a workspace that has another member, as the user's own deletion does (ACCOUNTS-012, ACCOUNTS-041). It logs the user's ID and never the address, and, with email on, tells the address that the deployment's operator deleted the account (ACCOUNTS-015). It is core, since every fork answers erasure requests.
+The binary's subcommand `delete-account`, given an address, deletes the account that holds it, whatever it is, through the deletion that a user's own deletion runs, with the workspaces whose only member the user is (ACCOUNTS-039). It runs in two steps, since only a restore of the whole database undoes it: given the address alone, it changes nothing and shows the operator the user's ID, the account's name, when it was created, how many workspaces would go with it, and how many workspaces that another member owns the user would leave (ACCOUNTS-040); given `--confirm` too, it deletes. It refuses while the user owns a workspace that has another member, as the user's own deletion does (ACCOUNTS-012, ACCOUNTS-041). It logs the user's ID and never the address, and, with email on, tells the address that the deployment's operator deleted the account (ACCOUNTS-015). It is core, since every fork answers erasure requests.
 
-The owner decided it on 2026-12-01, in issue #67, as the option that deletes any account by its address.
+The owner decided it on 2026-12-01, as the option that deletes any account by its address.
 
 ## Consequences
 
-- An operator answers a request to erase an account, and removes one that nobody took, without SQL, and the deletion erases what the user's own would.
-- Whoever talks the operator into deleting someone else's account deletes it: the operator checks that the person who asks owns the address, as for `remove-second-factor`. The address is told, so an owner who didn't ask learns of it.
+- An operator answers a request to erase an account without SQL, and the deletion erases what the user's own would.
+- An account that the setup subcommand created for an owner who never took it goes the same way. <!-- part: workspace_setup -->
+- Whoever talks the operator into deleting someone else's account deletes it: the operator checks that the person who asks owns the address, as for `remove-second-factor`. With email on, the address is told, so an owner who didn't ask learns of it.
 - The deletion runs for an `Erasure` that `platform::authn` builds from the user's ID, where the user's own builds it from their `Principal`: the entry `member.left` of a workspace that the user leaves records no actor, since the user didn't act.
 - The subcommand's log, which names the user by their ID, records that the operator deleted the account, whose own log goes with it.
 - An account whose user owns a workspace with another member stays until the workspace has another owner, or no other member.
+- Its email counts in no bucket: the per-action limits are those of a route's actions (SEC-13), and the subcommand runs only on the server, as `remove-second-factor` does.
 
 ## Status
 

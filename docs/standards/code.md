@@ -23,7 +23,8 @@ CI runs clippy with `-D warnings` and the lint set in `[workspace.lints]`. That 
 - `allow_attributes`, `allow_attributes_without_reason`, so every exception to a lint is an `#[expect]` that states its reason, and fails once nothing triggers the lint
 
 `clippy.toml` allows `unwrap` and `expect` in tests only. Printing is allowed in five places. Two print through an `#[expect]` that states its reason: the API binary's `main.rs`, for its startup line before logging exists (OPS-03) and for the accounts that `seed` reports once it finishes (SYSTEM-003), and the checks and the other tasks in `xtask`, for their output. Three print where clippy's print lints don't reach: a build script, for the instructions it prints to Cargo, which the lints don't cover; the watch of the tests' telemetry in `platform::telemetry::testing`, which writes the lines of a test that runs on to stderr through `std::io`, which the lints don't see (TEST-06); and the end-to-end tests' report of where their servers keep their stores, which writes its line to stderr through `std::io` once a run's first server starts ([CI](../operations/ci.md#checks-that-exist)).
-`main.rs` also prints what a subcommand that an operator runs shows them, such as the deployment's superadmins (OPS-03, SUPERADMINS-008). <!-- part: superadmins -->
+`main.rs` also prints what a subcommand that an operator runs shows them, such as what `delete-account` would delete (OPS-03, ACCOUNTS-040).
+It prints the deployment's superadmins that way too (SUPERADMINS-008). <!-- part: superadmins -->
 - Why: no panics in production code, no lossy numeric casts, no silently dropped results (ADR-0017).
 - Check: `clippy`, `ci: check-instrument` (an `#[expect]` of a print lint only in the binary's `main.rs` and in `xtask`), plus `review` (what `main.rs` prints).
 

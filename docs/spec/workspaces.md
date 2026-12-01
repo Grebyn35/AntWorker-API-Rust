@@ -222,7 +222,7 @@ The role's merge patch requires `role`, the one field of a member that a client 
 
 ### Leaving
 
-`access::leave` deletes the caller's membership, which the proof holds locked ([access spec](access.md#policy)), with its signal. The same unit of work records `member.left` under the proof's scope, so the leaver is its actor, with them as its target too, as the entry of a member who left with their account names them (Erasure), and publishes `member.left`. The matrix gives `workspace.leave` to every role but the owner's, so `access` decides who may leave, as it decides every permission (SEC-08), and no workspace is left without its owner (ACCESS-001).
+`access::leave` deletes the caller's membership, which the proof holds locked ([access spec](access.md#policy)), with its signal. The same unit of work records `member.left` under the proof's scope, so the leaver is its actor, with them as its target too, as the entry of a member who left with their own deletion of their account names them (Erasure), and publishes `member.left`. The matrix gives `workspace.leave` to every role but the owner's, so `access` decides who may leave, as it decides every permission (SEC-08), and no workspace is left without its owner (ACCESS-001).
 
 ### Transferring a workspace
 
@@ -248,7 +248,7 @@ A transfer hands a workspace, with all that its members share, to another accoun
 
 ### Erasure
 
-The contract runs once `access::erasable` has locked the user's memberships, and found that no workspace they own has another member (ACCOUNTS-012). It reads those memberships through `access::held`, and ends each through `access::end_membership`, with its signal (ACCESS-006). It deletes each workspace the user owned, which the foreign keys delete everything in with: its log, its events, and the rows of every module's tables that name it. The jobs enqueued for it have no foreign key, so `jobs::forget_workspace` deletes them (DATA-23). In each other workspace, it records `member.left` in the workspace's log, with the scope that `Erasure::leaver_scope` gives, the workspace as its resource and the user as its target, and publishes the workspace event `member.left`, which requires `members.read`, as `member.removed` does, so the members' clients read the members again (ACCOUNTS-014, API-19). The entry's actor and target become null once the user's row goes (AUDIT-006).
+The contract runs once `access::erasable` has locked the user's memberships, and found that no workspace they own has another member (ACCOUNTS-012). It reads those memberships through `access::held`, and ends each through `access::end_membership`, with its signal (ACCESS-006). It deletes each workspace the user owned, which the foreign keys delete everything in with: its log, its events, and the rows of every module's tables that name it. The jobs enqueued for it have no foreign key, so `jobs::forget_workspace` deletes them (DATA-23). In each other workspace, it records `member.left` in the workspace's log, with the scope that `Erasure::leaver_scope` gives, whose actor is the user where their own deletion's proof names them, and none where the operator deletes their account (ACCOUNTS-039), the workspace as its resource and the user as its target, and publishes the workspace event `member.left`, which requires `members.read`, as `member.removed` does, so the members' clients read the members again (ACCOUNTS-014, API-19). The entry's actor and target become null once the user's row goes (AUDIT-006).
 
 ## Open design questions
 

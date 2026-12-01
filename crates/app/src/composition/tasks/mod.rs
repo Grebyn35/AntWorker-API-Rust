@@ -320,8 +320,8 @@ async fn delete_account(
         accounts::OperatorDeletion::Shown(shown) => Ok(Done {
             outcome: format!(
                 "showed what deleting the account of the user {} would delete: workspaces whose \
-                 only member is the user {}, workspaces whose membership it ends {}; nothing \
-                 changed",
+                 only member is the user {}, workspaces of another owner that the user leaves {}; \
+                 nothing changed",
                 shown.user, shown.sole, shown.joined
             ),
             shown: vec![
@@ -331,7 +331,7 @@ async fn delete_account(
                 format!("  created {}", shown.created_at),
                 format!(
                     "Deleting it deletes the workspaces whose only member is its user, {}, and \
-                     ends the user's membership of other workspaces, {}.",
+                     the user leaves the workspaces that another member owns, {}.",
                     shown.sole, shown.joined
                 ),
                 "Nothing changed: run it again with --confirm to delete the account.".to_owned(),
@@ -345,7 +345,7 @@ async fn delete_account(
             };
             Ok(Done::of(format!(
                 "deleted the account of the user {}: workspaces whose only member was the user {}, \
-                 workspaces whose membership it ended {}; {told}",
+                 workspaces of another owner that the user left {}; {told}",
                 deleted.user, deleted.sole, deleted.joined
             )))
         }

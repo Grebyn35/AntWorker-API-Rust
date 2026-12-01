@@ -219,9 +219,10 @@ pub(crate) async fn leave(
     Ok(uow.commit().await?)
 }
 
-/// Records, under `scope`, the log of `workspace` with `user` as the actor, that `user` left it,
-/// and publishes it to its members: themselves, or as their account is deleted (WORKSPACES-014,
-/// ACCOUNTS-014).
+/// Records, under `scope`, the log of `workspace` with the actor that `scope` names, that `user`
+/// left it, and publishes it to its members: themselves, or as their account is deleted, with
+/// them as the actor where their own deletion's proof names them, and none where the operator
+/// deletes it (WORKSPACES-014, ACCOUNTS-014, ACCOUNTS-039).
 pub(in crate::modules::workspaces) async fn left(
     uow: &mut UnitOfWork,
     scope: AuditScope,

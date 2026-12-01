@@ -38,6 +38,18 @@ pub fn printed(output: &Output) -> String {
     )
 }
 
+/// The one line that `output` logged as what the subcommand did, its `subcommand finished`, apart
+/// from what the subcommand showed the operator on its standard output (OPS-03).
+pub fn logged(output: &Output) -> String {
+    let written = printed(output);
+    let logged: Vec<&str> = written
+        .lines()
+        .filter(|line| line.contains("subcommand finished"))
+        .collect();
+    assert_eq!(logged.len(), 1, "{written}");
+    logged[0].to_owned()
+}
+
 /// Asserts that `output` exited 0, and that what it wrote holds `subcommand finished`, `area` and
 /// `outcome`, each anywhere in it, as the line that says what the subcommand `area` did holds them,
 /// and none of `absent`, since the logs hold no personal data (OPS-03, OBS-04).

@@ -7,7 +7,7 @@ use crate::support::{
     Api,
     api::one,
     execute_on, mailbox,
-    operator::{self, EMAIL_OFF, SENDS_EMAIL, finished, printed},
+    operator::{self, EMAIL_OFF, SENDS_EMAIL, finished, logged, printed},
     users::{self, SignedIn},
     workspaces,
 };
@@ -21,13 +21,13 @@ async fn run(api: &Api, env: &[(&str, &str)], arguments: &[&str]) -> Output {
     operator::run(api, AREA, env, arguments).await
 }
 
-/// Ada, who owns two workspaces whose only member she is and is a member of two of Bob's, and
-/// Bob, beside her.
+/// Ada, who owns two workspaces whose only member she is and is a member of three of Bob's, and
+/// Bob, beside her: two numbers that differ, so that each count shows which it counts.
 struct Arranged {
     ada: SignedIn,
     bob: SignedIn,
     sole: [String; 2],
-    shared: [String; 2],
+    shared: [String; 3],
 }
 
 /// Registers Ada at `address`, named Augusta King, a name that no other user holds, and Bob at
@@ -53,6 +53,12 @@ async fn arranged(api: &Api, address: &str, bob: &str) -> Arranged {
             db,
             "Globex",
             &[(&bob.user_id, "owner"), (&ada.user_id, "admin")],
+        )
+        .await,
+        workspaces::arrange(
+            db,
+            "Initech",
+            &[(&bob.user_id, "owner"), (&ada.user_id, "member")],
         )
         .await,
     ];
@@ -97,17 +103,6 @@ fn shown(output: &Output) -> Vec<String> {
         .collect()
 }
 
-/// The one line that `output` logged as what the subcommand did.
-fn logged(output: &Output) -> String {
-    let written = printed(output);
-    let logged: Vec<&str> = written
-        .lines()
-        .filter(|line| line.contains("subcommand finished"))
-        .collect();
-    assert_eq!(logged.len(), 1, "{written}");
-    logged[0].to_owned()
-}
-
 #[tokio::test]
 async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds_the_address() {
     let api = Api::new().await;
@@ -126,7 +121,7 @@ async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds
         AREA,
         &format!(
             "deleted the account of the user {}: workspaces whose only member was the user 2, \
-             workspaces whose membership it ended 2; its address is told",
+             workspaces of another owner that the user left 3; its address is told",
             ada.user_id
         ),
         &[&address, "Augusta King"],
@@ -139,8 +134,8 @@ async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds
     );
     let refused = api.get("/v1/users/me").bearer(&ada.access).send().await;
     assert_eq!(refused.status, 401);
-    // Both workspaces whose only member she was went with her, and both that she shared stay,
-    // each with Bob alone, and with an entry that records her leaving (ACCOUNTS-014).
+    // Both workspaces whose only member she was went with her, and the three that she shared
+    // stay, each with Bob alone, and with an entry that records her leaving (ACCOUNTS-014).
     let ids = |ids: &[String]| {
         ids.iter()
             .map(|id| format!("'{id}'"))
@@ -161,7 +156,7 @@ async fn accounts_039_with_confirm_the_subcommand_deletes_the_account_that_holds
             )
         )
         .await,
-        format!("0 2 {} 2", bob.user_id)
+        format!("0 3 {} 3", bob.user_id)
     );
     // Bob's account stays as it was.
     let bob_record = api.get("/v1/users/me").bearer(&bob.access).send().await;
@@ -180,7 +175,8 @@ async fn accounts_039_with_email_off_the_log_says_that_the_address_isn_t_told() 
         AREA,
         &format!(
             "deleted the account of the user {}: workspaces whose only member was the user 2, \
-             workspaces whose membership it ended 2; email is off, so its address isn't told",
+             workspaces of another owner that the user left 3; email is off, so its address \
+             isn't told",
             ada.user_id
         ),
         &["ada@example.com", "Augusta King"],
@@ -222,8 +218,8 @@ async fn accounts_040_without_confirm_the_subcommand_shows_what_the_deletion_wou
             format!("  user {}", ada.user_id),
             "  name Augusta King".to_owned(),
             "  created 2026-11-01T10:00:00.500000Z".to_owned(),
-            "Deleting it deletes the workspaces whose only member is its user, 2, and ends the \
-             user's membership of other workspaces, 2."
+            "Deleting it deletes the workspaces whose only member is its user, 2, and the user \
+             leaves the workspaces that another member owns, 3."
                 .to_owned(),
             "Nothing changed: run it again with --confirm to delete the account.".to_owned(),
         ],
@@ -237,7 +233,8 @@ async fn accounts_040_without_confirm_the_subcommand_shows_what_the_deletion_wou
     assert!(
         logged.contains(&format!(
             "showed what deleting the account of the user {} would delete: workspaces whose only \
-             member is the user 2, workspaces whose membership it ends 2; nothing changed",
+             member is the user 2, workspaces of another owner that the user leaves 3; nothing \
+             changed",
             ada.user_id
         )),
         "{logged}"
@@ -248,6 +245,43 @@ async fn accounts_040_without_confirm_the_subcommand_shows_what_the_deletion_wou
     assert_eq!(counts(&api).await, before);
     let record = api.get("/v1/users/me").bearer(&ada.access).send().await;
     assert_eq!(record.status, 200);
+}
+
+#[tokio::test]
+async fn ops_03_what_delete_account_shows_its_operator_is_printed_outside_the_logs() {
+    let api = Api::without_email().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    let renamed = users::rename(&api, &ada, "Augusta King", None).await;
+    assert_eq!(renamed.status, 200);
+    let settings: Vec<(&str, &str)> = EMAIL_OFF
+        .into_iter()
+        .chain([("ENVIRONMENT", "production")])
+        .collect();
+
+    let output = run(&api, &settings, &["ada@example.com"]).await;
+
+    assert_eq!(output.status.code(), Some(0), "{}", printed(&output));
+    // Production logs JSON lines (OBS-01): what the subcommand shows is no line of them, and no
+    // log line holds what it shows.
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let (logs, lines): (Vec<&str>, Vec<&str>) = stdout
+        .lines()
+        .partition(|line| serde_json::from_str::<serde_json::Value>(line).is_ok());
+    assert_eq!(lines.len(), 6, "{stdout}");
+    assert_eq!(lines[2], "  name Augusta King", "{stdout}");
+    let finished: Vec<serde_json::Value> = logs
+        .iter()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .filter(|line| line["message"] == "subcommand finished")
+        .collect();
+    assert_eq!(finished.len(), 1, "{stdout}");
+    assert_eq!(finished[0]["startup.area"], AREA);
+    for absent in ["Augusta King", "ada@example.com"] {
+        assert!(
+            logs.iter().all(|line| !line.contains(absent)),
+            "{absent}: {stdout}"
+        );
+    }
 }
 
 #[tokio::test]

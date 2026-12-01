@@ -129,7 +129,7 @@ pub(crate) struct Shown {
     pub(crate) created_at: Timestamp,
     /// How many workspaces whose only member is the user the deletion would delete.
     pub(crate) sole: usize,
-    /// Of how many workspaces the deletion would end the user's membership.
+    /// How many workspaces that another member owns the user would leave.
     pub(crate) joined: usize,
 }
 
@@ -140,7 +140,7 @@ pub(crate) struct Deleted {
     pub(crate) user: UserId,
     /// How many workspaces whose only member was the user it deleted.
     pub(crate) sole: usize,
-    /// Of how many workspaces it ended the user's membership.
+    /// How many workspaces that another member owns the user left.
     pub(crate) joined: usize,
 }
 

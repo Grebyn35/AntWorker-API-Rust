@@ -28,7 +28,8 @@ A failure that ends a subcommand of the API binary, at startup or, for a one-sho
 
 A subcommand that an operator runs against the accounts, such as `remove-second-factor`, logs what it did as one `INFO` event, with the message `subcommand finished` and the fields `startup.area`, which names the subcommand, and `startup.outcome`, which says what it did, without personal data (OBS-04). The process then exits with code 0. What keeps it from doing anything is a failure that ends it, as above.
 The subcommand that an operator runs against the files bucket, `restore-files`, logs what it did, and a failure that ends it, the same way (FILES-029). <!-- part: files -->
-What such a subcommand shows the operator who ran it, because they asked to see it, as the list of the deployment's superadmins, `main` prints to the standard output, a line each, outside the logging setup: it may hold personal data that the operator asked for, which no log and no telemetry then holds (SUPERADMINS-008). <!-- part: superadmins -->
+What such a subcommand shows the operator who ran it, because they asked to see it, as what `delete-account` would delete, `main` prints to the standard output, a line each, outside the logging setup: it may hold personal data that the operator asked for, such as the account's name, which no log and no telemetry then holds (ACCOUNTS-040).
+So does the list of the deployment's superadmins, with their addresses (SUPERADMINS-008). <!-- part: superadmins -->
 - Why: operators and scripts handle one shape (ADR-0009).
 - Check: `test`.
 

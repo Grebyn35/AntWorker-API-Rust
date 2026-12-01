@@ -875,18 +875,13 @@ async fn superadmins_008_list_shows_each_superadmin_s_address_and_logs_none() {
         "{stdout}"
     );
     // The log says how many it listed, and holds no address (OPS-03, OBS-04).
-    let written = printed(&listed);
-    let logged: Vec<&str> = written
-        .lines()
-        .filter(|line| line.contains("subcommand finished"))
-        .collect();
-    assert_eq!(logged.len(), 1, "{written}");
-    assert!(logged[0].contains(AREA), "{written}");
+    let logged = operator::logged(&listed);
+    assert!(logged.contains(AREA), "{logged}");
     assert!(
-        logged[0].contains("listed the deployment's superadmins: 2"),
-        "{written}"
+        logged.contains("listed the deployment's superadmins: 2"),
+        "{logged}"
     );
-    assert!(!logged[0].contains("@example.com"), "{written}");
+    assert!(!logged.contains("@example.com"), "{logged}");
     // It changes nothing and records nothing.
     assert_eq!(superadmins_of(&api).await.len(), 2);
     assert_eq!(
