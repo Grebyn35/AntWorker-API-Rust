@@ -13,10 +13,11 @@ These names apply to the product schema: the tables, views, columns and constrai
   - `<table>_<columns>_key` for unique constraints, and for the unique indexes that back no constraint, such as a partial one
   - `<table>_<columns>_fkey` for foreign keys
   - `<table>_<columns>_check` for checks, whose `<columns>` are some of the columns that the check reads
+  - `<table>_<columns>_excl` for exclusion constraints, the name Postgres gives one that a migration leaves unnamed
   - `<table>_<column>_not_null` for a `NOT NULL` that a migration adds to a column of a table that an earlier one created (DATA-10)
   - `<table>_<columns>_idx` for the other indexes
 - Why: ERR-05 maps constraint violations by name, and a predictable name needs no lookup.
-- Check: `ci: check-schema`, which reads of a foreign-key column's name only that it ends in `_id`, of a check's name only that what stands between its table's name and `_check` is some of the first eight columns that the check reads, in the catalog's order, joined by `_`, and of the name of an index on an expression only that it starts with its table's and ends in `_key` or `_idx`, and reads no `NOT NULL`'s name, plus `review` (what those names are taken from, and a `NOT NULL`'s name).
+- Check: `ci: check-schema`, plus `review` (what those names are taken from, and a `NOT NULL`'s name). `check-schema` reads of a foreign-key column's name only that it ends in `_id`, of a check's name only that what stands between its table's name and `_check` is some of the first eight columns that the check reads, in the catalog's order, joined by `_`, and no `NOT NULL`'s name. Of the name of an index on an expression it reads only that it starts with its table's and ends in `_key` or `_idx`, and of an exclusion constraint's with an expression among its elements, only that it starts with its table's and ends in `_excl`.
 
 ### DATA-02 Standard columns
 - Every table of the product schema (DATA-01) has `id uuid PRIMARY KEY DEFAULT uuidv7()` and `created_at timestamptz NOT NULL DEFAULT now()`.

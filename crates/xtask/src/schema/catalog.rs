@@ -7,7 +7,8 @@ use crate::migrated;
 
 /// The catalog, as one JSON value: the tables and views, each marked as a view or not, with their
 /// owners, their columns, their triggers and the privileges `app` holds on them; the sequences,
-/// with their owners and `app`'s privileges; the constraints; the indexes; the functions and the
+/// with their owners and `app`'s privileges; the constraints, whose columns hold a null for each
+/// element of an exclusion constraint that is an expression; the indexes; the functions and the
 /// enum and domain types, with their owners; the owners of the schema and of the database; and
 /// the roles' privileges and settings that DATA-12 and DATA-19 give.
 const QUERY: &str = r"
@@ -50,7 +51,7 @@ SELECT json_build_object(
       'references', (SELECT r.relname FROM pg_class r WHERE r.oid = con.confrelid),
       'columns', (SELECT coalesce(json_agg(a.attname ORDER BY k.ord), '[]')
           FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord)
-          JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum)
+          LEFT JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum)
     ) ORDER BY rel.relname, con.conname), '[]')
     FROM pg_constraint con JOIN pg_class rel ON rel.oid = con.conrelid
     WHERE con.connamespace = 'public'::regnamespace),

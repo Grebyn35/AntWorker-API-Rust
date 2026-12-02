@@ -259,9 +259,10 @@ fn unvalidated(catalog: &Value) -> Vec<Problem> {
         .collect()
 }
 
-/// DATA-01: primary keys, unique, foreign-key and check constraints, and the indexes that back no
-/// constraint, are named `<table>_<columns>_<kind>`, a primary key `<table>_pkey`, and a foreign
-/// key's columns end in `_id`. A check may name some of the columns it reads.
+/// DATA-01: primary keys, unique, foreign-key, check and exclusion constraints, and the indexes
+/// that back no constraint, are named `<table>_<columns>_<kind>`, a primary key `<table>_pkey`,
+/// and a foreign key's columns end in `_id`. A check may name some of the columns it reads, and an
+/// exclusion constraint or an index with an expression among its elements is named by its ends.
 fn names(catalog: &Value) -> Vec<Problem> {
     let mut problems = Vec::new();
     for constraint in list(catalog, "constraints") {
@@ -278,6 +279,17 @@ fn names(catalog: &Value) -> Vec<Problem> {
                 .into_iter()
                 .map(|named| format!("{table}_{named}_check"))
                 .collect(),
+            "x" => match list(constraint, "columns")
+                .map(Value::as_str)
+                .collect::<Option<Vec<&str>>>()
+            {
+                Some(columns) => vec![format!("{table}_{}_excl", columns.join("_"))],
+                // An expression has no column to name.
+                None if name.starts_with(&format!("{table}_")) && name.ends_with("_excl") => {
+                    vec![name.to_owned()]
+                }
+                None => vec![format!("{table}_<columns>_excl")],
+            },
             _ => continue,
         };
         if !expected.iter().any(|expected| expected == name) {
@@ -553,6 +565,32 @@ mod tests {
                 "{expected} in {found:#?}"
             );
         }
+    }
+
+    #[test]
+    fn data_01_an_exclusion_constraint_is_named_by_its_columns_or_by_its_ends_on_an_expression() {
+        let mut catalog = catalog();
+        let excluding = |name: &str, columns: Value| json!({ "name": name, "table": "audit_entries", "type": "x", "columns": columns, "on_delete": " " });
+        let constraints = catalog["constraints"].as_array_mut().unwrap();
+        constraints.extend([
+            excluding("audit_entries_user_id_excl", json!(["user_id"])),
+            excluding("audit_entries_user_excl", json!(["user_id"])),
+            excluding(
+                "audit_entries_during_user_id_excl",
+                json!([null, "user_id"]),
+            ),
+            excluding("audit_entries_overlap", json!([null])),
+            excluding("users_during_excl", json!([null])),
+        ]);
+
+        assert_eq!(
+            messages(&catalog),
+            [
+                "the constraint audit_entries_user_excl of audit_entries isn't named `audit_entries_user_id_excl` (DATA-01)",
+                "the constraint audit_entries_overlap of audit_entries isn't named `audit_entries_<columns>_excl` (DATA-01)",
+                "the constraint users_during_excl of audit_entries isn't named `audit_entries_<columns>_excl` (DATA-01)",
+            ]
+        );
     }
 
     #[test]
