@@ -30,6 +30,8 @@ A newer push to a pull request cancels the older run. On `main`, a run that has 
 
 `just setup` writes `.env` with generated passwords, and the tests start Postgres through Compose with them, as they do on a developer's machine (OPS-10). A job that only runs the tools Compose holds runs `just env` instead, which writes `.env` alone, because Compose reads it.
 
+The jobs download from services outside GitHub's runners: `taiki-e/install-action` downloads `just`, `cargo-deny` and `cargo-binstall` from their releases on GitHub without sending a token, and the tasks pull images from Docker Hub, such as those of the development services that `just services` starts. A download that fails can fail its job, as a 403 does, which GitHub may answer an anonymous request with during unusual traffic, or a timeout of Docker Hub's token service. Once the failed step's log shows that a download failed, and no check, the failed jobs are run again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal.
+
 On a developer's machine, `just ci` runs what CI runs: `just checks`, `just check-new-module`, `just check-rename`, `just image`, `just image-scan`, and `just e2e` on the machine's platform.
 Then it runs `just check-removable`. <!-- part: removal -->
  It leaves out `just setup-smoke`, since the developer's own `just setup` and `just dev` are that check, and a `just dev` already running holds the address the smoke test's would take.
@@ -114,7 +116,7 @@ It pulls every other image, all of them Docker Hub's, from `mirror`, a registry 
 
 The fill goes through `mirror-fill`, a cache of Docker Hub on the same store, which runs only while the store is filled. The store then names the platform and the images that filled it, as `just mirror-images` prints them, and a run that finds them there fetches nothing and starts no cache. Any other run empties the store before it fills it, so the store holds one list's images (OPS-21). The cache expires nothing itself: given a time to live, the registry that it runs deletes a layer that two images' repositories share when the first's entry ends, then answers the other's requests for it with a 200 and no bytes. Each `verify` job keeps the store between runs, in GitHub's cache, under that platform and list, so a job asks Docker Hub for the images only when GitHub's cache holds no store for its list, as after an update of one of their pins. GitHub removes a cache that nothing read for a week, and, once the repository's caches pass its limit, the least recently used.
 
-Docker Hub limits the pulls that an address makes without a login, and a runner's address may have none left: the fill then fails on `TOOMANYREQUESTS`, before the first test. Run the failed jobs again: the run's page on GitHub offers it, and `gh run rerun <run> --failed` does it from a terminal.
+Docker Hub limits the pulls that an address makes without a login, and a runner's address may have none left: the fill then fails on `TOOMANYREQUESTS`, before the first test, and the job is run again, as [The pipeline](#the-pipeline) says of a download that fails.
 
 Each test runs `deploy/deploy.sh` there, as `just deploy` does on a real server, and sends its requests to Caddy through the ports the server publishes on 127.0.0.1. A server's store holds the images it pulls and the deployment's data, and goes with the server when its test ends. The server keeps its store in memory, and a managed database's server its data, so the suite writes next to nothing to disk (ADR-0084).
 
