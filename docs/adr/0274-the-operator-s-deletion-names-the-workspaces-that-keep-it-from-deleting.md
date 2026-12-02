@@ -34,4 +34,4 @@ The owner decided on 2026-12-02 that the refusal names the workspaces, by their 
 
 ## Status
 
-Proposed.
+Accepted.
