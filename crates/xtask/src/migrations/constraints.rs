@@ -14,6 +14,9 @@
 //!   `NOT NULL`, and doesn't end with `NOT VALID`;
 //! - it starts `ADD`, then `CONSTRAINT` and a name or neither, then `UNIQUE` or `PRIMARY KEY`,
 //!   and the words `USING INDEX` don't follow, since it builds its index in the transaction;
+//! - it starts `ADD`, and holds `EXCLUDE` followed by `USING` or a parenthesis, as an exclusion
+//!   constraint does, whatever its name, since Postgres takes neither `NOT VALID` nor `USING
+//!   INDEX` for one;
 //! - it starts `ADD`, then neither `CONSTRAINT` nor `FOREIGN KEY`, `CHECK`, `NOT NULL`, `UNIQUE`
 //!   or `PRIMARY KEY`, as an added column does, and holds `REFERENCES`, `CHECK`, `UNIQUE` or
 //!   `PRIMARY KEY`, or `NOT` and `NULL` one after the other, a constraint that the column brings
@@ -85,7 +88,7 @@ pub(super) fn check(
             let Some(line) = action.first().map(|(_, line)| *line) else {
                 continue;
             };
-            if let Some(problem) = refused(&words(action), &added) {
+            if let Some(problem) = excluded(action).or_else(|| refused(&words(action), &added)) {
                 findings.push(Finding::new(
                     &file.path,
                     line,
@@ -95,6 +98,22 @@ pub(super) fn check(
         }
     }
     findings
+}
+
+/// Why DATA-10 refuses `action`, on a table of another migration, when it starts `ADD` and holds
+/// `EXCLUDE` followed by `USING` or `(`, as an exclusion constraint's definition does, whatever
+/// the words of its name, or `None`.
+fn excluded(action: &[Token]) -> Option<String> {
+    let adds = action.first().is_some_and(|(word, _)| word == "add");
+    let excludes = action
+        .windows(2)
+        .any(|pair| pair[0].0 == "exclude" && matches!(pair[1].0.as_str(), "using" | "("));
+    (adds && excludes).then(|| {
+        "an exclusion constraint builds its index in the transaction, under a lock that keeps \
+         the table's reads and writes waiting, and Postgres takes neither `NOT VALID` nor \
+         `USING INDEX` for one: add it in the migration that creates the table"
+            .to_owned()
+    })
 }
 
 /// Why DATA-10 refuses the action whose words are `action`, on a table of another migration, or
@@ -301,8 +320,7 @@ mod tests {
              ALTER TABLE things ADD NOT NULL name;\n\
              ALTER TABLE things ADD COLUMN note text NOT NULL DEFAULT '';\n\
              ALTER TABLE things ADD flag boolean DEFAULT true NOT\n\
-             \x20   NULL;\n\
-             ALTER TABLE things ADD EXCLUDE USING gist (name WITH =) WHERE (name IS NOT NULL);\n",
+             \x20   NULL;\n",
         );
 
         assert_eq!(
@@ -321,7 +339,31 @@ mod tests {
                 "16: a `NOT NULL` added in fu",
                 "17: a column added with a co",
                 "18: a column added with a co",
-                "20: a column added with a co",
+            ]
+        );
+    }
+
+    #[test]
+    fn data_10_an_exclusion_constraint_is_added_by_the_migration_that_creates_its_table() {
+        let found = found(
+            "ALTER TABLE things ADD CONSTRAINT things_name_excl EXCLUDE USING btree (name WITH =);\n\
+             ALTER TABLE things ADD EXCLUDE (id WITH =);\n\
+             ALTER TABLE things ADD CONSTRAINT things_id_excl EXCLUDE (id WITH =) NOT VALID;\n\
+             ALTER TABLE things ADD EXCLUDE USING gist (name WITH =) WHERE (name IS NOT NULL);\n\
+             ALTER TABLE things ADD CONSTRAINT \"things name excl\" EXCLUDE (name WITH =);\n\
+             ALTER TABLE things ADD COLUMN excluded boolean DEFAULT false, ADD COLUMN \"exclude\" int;\n\
+             CREATE TABLE others (id uuid, name text, EXCLUDE (name WITH =));\n\
+             ALTER TABLE others ADD CONSTRAINT others_id_excl EXCLUDE USING btree (id WITH =);\n",
+        );
+
+        assert_eq!(
+            found,
+            [
+                "1: an exclusion constraint ",
+                "2: an exclusion constraint ",
+                "3: an exclusion constraint ",
+                "4: an exclusion constraint ",
+                "5: an exclusion constraint ",
             ]
         );
     }
