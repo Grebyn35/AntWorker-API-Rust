@@ -34,7 +34,7 @@ pub(crate) struct ClaimedJob {
     /// The trace context of the span that enqueued it.
     pub(crate) traceparent: Option<String>,
     /// Whether its enqueue took a `Checked`, the proof that an email may be sent (PLATFORM-114).
-    pub(crate) checked: bool,
+    pub(crate) may_send: bool,
     /// Its attempts, this one included.
     pub(crate) attempts: i32,
     /// The claim.
@@ -74,7 +74,7 @@ impl Database {
                 LIMIT $2
                 FOR UPDATE SKIP LOCKED
             )
-            RETURNING id, kind, payload, user_id, workspace_id, traceparent, checked, attempts,
+            RETURNING id, kind, payload, user_id, workspace_id, traceparent, may_send, attempts,
                 claim_id AS "claim_id!""#,
             kinds,
             limit,
@@ -92,7 +92,7 @@ impl Database {
                 user_id: row.user_id,
                 workspace_id: row.workspace_id,
                 traceparent: row.traceparent,
-                checked: row.checked,
+                may_send: row.may_send,
                 attempts: row.attempts,
                 claim_id: row.claim_id,
             })

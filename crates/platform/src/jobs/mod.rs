@@ -76,8 +76,8 @@ static DELAY: Gauge<0> = Gauge::new(
 /// `Checked`, the proof that the email may be sent, and only [`Jobs::queued_email`] registers,
 /// whose handler gets one to send with; any other job implements `Job`, which `enqueue` enqueues
 /// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so it gives a
-/// handler that `queued_email` registered a proof only for a job whose row records that its
-/// enqueue took one, which a row that `enqueue` wrote doesn't (PLATFORM-114, SEC-13, ADR-0273).
+/// handler that `queued_email` registered a proof only for a job whose `may_send` records that
+/// its enqueue took one, which `enqueue` writes false (PLATFORM-114, SEC-13, ADR-0273).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a `Job<{Proof}>`",
     note = "a job whose run sends an email implements `Job<Checked>`, which `UnitOfWork::enqueue_email` enqueues and `Jobs::queued_email` registers, and any other implements `Job`, which `enqueue` and `queued` take (SEC-13)"
@@ -116,8 +116,10 @@ impl From<Internal> for JobFailure {
 #[error("the job {0} is registered twice")]
 pub struct Duplicate(&'static str);
 
-/// The handler of a kind of queued job, given a run's context, the job's payload, and whether its
-/// row records that its enqueue took a `Checked` (PLATFORM-114).
+/// The run of a kind of queued job: given a run's context, the job's payload and its `may_send`,
+/// whether its enqueue took a `Checked`, it reads the payload and calls the handler that the
+/// kind's registration took. Only the run that `Jobs::queued_email` registers reads `may_send`
+/// (PLATFORM-114).
 type QueuedRun = Arc<
     dyn Fn(JobContext, serde_json::Value, bool) -> BoxFuture<'static, Result<(), JobFailure>>
         + Send
@@ -127,7 +129,7 @@ type QueuedRun = Arc<
 type PeriodicRun =
     Arc<dyn Fn(JobContext) -> BoxFuture<'static, Result<(), Internal>> + Send + Sync>;
 
-/// A kind of queued job, with its handler.
+/// A kind of queued job, with its run.
 #[derive(Clone)]
 struct Queued {
     kind: &'static str,
@@ -173,18 +175,18 @@ impl Jobs {
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
         let handler = Arc::new(handler);
-        self.register::<J, ()>(Arc::new(move |context, payload, _checked| {
+        self.register::<J, ()>(Arc::new(move |context, payload, _may_send| {
             let handler = handler.clone();
             Box::pin(async move { handler(context, decode(payload)?).await })
         }))
     }
 
     /// Registers `handler` for the jobs of kind `J`, whose run sends an email, as `queued`
-    /// registers a job, handing it, for each run of a job whose row records that its enqueue took
-    /// a `Checked`, as `UnitOfWork::enqueue_email` records, one to send with, for the one that
-    /// the enqueue took. A job whose row records none, as one that `UnitOfWork::enqueue` wrote,
-    /// fails at once, before its payload is read, and its handler doesn't run, since every attempt
-    /// would read the same row (PLATFORM-114, SEC-13, ADR-0273).
+    /// registers a job, handing it, for each run of a job whose `may_send` is true, as
+    /// `UnitOfWork::enqueue_email` writes it, a `Checked` to send with, for the one that the
+    /// enqueue took. The run of a job of the kind whose `may_send` is false, as
+    /// `UnitOfWork::enqueue` writes it, fails at once, before its payload is read, and the handler
+    /// doesn't run, since every attempt would read the same row (PLATFORM-114, SEC-13, ADR-0273).
     pub fn queued_email<J, F, Fut>(&mut self, handler: F) -> Result<(), Duplicate>
     where
         J: Job<Checked>,
@@ -192,11 +194,11 @@ impl Jobs {
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
         let handler = Arc::new(handler);
-        self.register::<J, Checked>(Arc::new(move |context, payload, checked| {
+        self.register::<J, Checked>(Arc::new(move |context, payload, may_send| {
             let handler = handler.clone();
             Box::pin(async move {
-                if !checked {
-                    return Err(JobFailure::Permanent(Internal::new(UNCHECKED)));
+                if !may_send {
+                    return Err(JobFailure::Permanent(Internal::new(NO_PROOF)));
                 }
                 handler(context, decode(payload)?, Checked::new()).await
             })
@@ -334,9 +336,9 @@ impl Jobs {
     }
 }
 
-/// The failure of a job of a kind that `Jobs::queued_email` registered whose row records that its
-/// enqueue took no `Checked`, which the dead letter keeps and its line names (PLATFORM-114).
-const UNCHECKED: &str = "the job's enqueue took no proof that its email may be sent: a job whose \
+/// The failure of a job of a kind that `Jobs::queued_email` registered whose `may_send` is false,
+/// which the dead letter keeps and its line names (PLATFORM-114).
+const NO_PROOF: &str = "the job's enqueue took no proof that its email may be sent: a job whose \
                          run sends an email is enqueued through enqueue_email";
 
 /// `payload` as a `J`, or a failure that no attempt changes, since every attempt would read it the

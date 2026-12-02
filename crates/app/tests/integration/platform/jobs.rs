@@ -274,14 +274,14 @@ async fn platform_114_a_job_of_a_kind_that_queued_email_registered_runs_only_if_
     // subcommand opens one.
     let other = db.app().await;
     enqueue(&other, JobScope::for_tests(), &impostor("another database")).await;
-    // A row that names no value, as a replica of a release before the column inserts one.
+    // A row whose insert names no `may_send`.
     db.owner_executes(
         "INSERT INTO jobs (kind, payload) VALUES ('tests.mailing', '{\"label\": \"previous release\"}')",
     )
     .await;
     let recorded = db
         .owner_reads(
-            "SELECT coalesce(payload->>'label', payload->>'name') || ' ' || checked::text \
+            "SELECT coalesce(payload->>'label', payload->>'name') || ' ' || may_send::text \
              FROM jobs ORDER BY 1",
         )
         .await;
@@ -481,6 +481,31 @@ async fn platform_014_a_permanent_failure_moves_the_job_to_the_dead_letter_state
         .owner_reads("SELECT state::text || ' ' || attempts || ' ' || failure FROM jobs")
         .await;
     assert_eq!(jobs, ["dead 1 internal error: the probe failed for good"]);
+}
+
+#[tokio::test]
+async fn platform_014_a_payload_that_doesn_t_read_as_its_kind_moves_the_job_to_the_dead_letter_state_at_once()
+ {
+    let db = TestDatabase::migrated().await;
+    let database = db.app().await;
+    let (steering, mut starts) = Steering::new(&[]);
+    let jobs = registry(&database, &steering);
+    db.owner_executes(
+        "INSERT INTO jobs (kind, payload) VALUES ('tests.probe', '{\"name\": \"x\"}')",
+    )
+    .await;
+
+    let clock: SharedClock = Arc::new(TestClock::default());
+    jobs.run_pending(&database, &clock).await;
+
+    let jobs = db
+        .owner_reads("SELECT state::text || ' ' || attempts || ' ' || failure FROM jobs")
+        .await;
+    assert_eq!(
+        jobs,
+        ["dead 1 internal error: the payload doesn't read as its kind"]
+    );
+    assert!(starts.try_recv().is_err(), "the probe's handler ran");
 }
 
 #[tokio::test]

@@ -10,12 +10,13 @@
 //! actions between the commas outside parentheses after it. On a table that the migration
 //! doesn't create itself, as `check-tenancy` reads which it creates, an action is a finding
 //! when:
-//! - it starts `ADD`, then `CONSTRAINT` and a name or neither, then `FOREIGN KEY` or `CHECK`,
-//!   or `ADD CONSTRAINT`, a name and `NOT NULL`, and doesn't end with `NOT VALID`;
+//! - it starts `ADD`, then `CONSTRAINT` and a name or neither, then `FOREIGN KEY`, `CHECK` or
+//!   `NOT NULL`, and doesn't end with `NOT VALID`;
 //! - it starts `ADD`, then `CONSTRAINT` and a name or neither, then `UNIQUE` or `PRIMARY KEY`,
 //!   and the words `USING INDEX` don't follow, since it builds its index in the transaction;
 //! - it starts `ADD` otherwise, as an added column does, and holds `REFERENCES`, `CHECK`,
-//!   `UNIQUE` or `PRIMARY KEY`, a constraint that the column brings with it;
+//!   `UNIQUE` or `PRIMARY KEY`, or `NOT` and `NULL` one after the other, a constraint that the
+//!   column brings with it;
 //! - it starts `ALTER`, and holds `SET NOT NULL`;
 //! - it starts `VALIDATE CONSTRAINT` and a name, and an action of the same migration starts
 //!   `ADD CONSTRAINT` and that name, since the migration's one transaction would hold the
@@ -125,7 +126,7 @@ fn refused(action: &[&str], added: &BTreeSet<&str>) -> Option<String> {
              writes waiting: add it `NOT VALID`, and validate it in a later migration"
                 .to_owned(),
         ),
-        ["not", "null", ..] if named && !not_valid => Some(
+        ["not", "null", ..] if !not_valid => Some(
             "a `NOT NULL` added in full reads every row under a lock that keeps the table's \
              writes waiting: add it `NOT VALID`, and validate it in a later migration"
                 .to_owned(),
@@ -145,7 +146,8 @@ fn refused(action: &[&str], added: &BTreeSet<&str>) -> Option<String> {
             && (action.contains(&"references")
                 || action.contains(&"check")
                 || action.contains(&"unique")
-                || holds(["primary", "key"])) =>
+                || holds(["primary", "key"])
+                || holds(["not", "null"])) =>
         {
             Some(
                 "a column added with a constraint of its own, which the check can't hold \
@@ -294,7 +296,11 @@ mod tests {
              ALTER TABLE public.things ADD CHECK (id IS NOT NULL OR name IS NOT NULL);\n\
              DO $$ BEGIN\n\
              \x20   ALTER TABLE things ADD CHECK (id IS NOT NULL OR name IS NOT NULL);\n\
-             END $$;\n",
+             END $$;\n\
+             ALTER TABLE things ADD NOT NULL name;\n\
+             ALTER TABLE things ADD COLUMN note text NOT NULL DEFAULT '';\n\
+             ALTER TABLE things ADD flag boolean DEFAULT true NOT\n\
+             \x20   NULL;\n",
         );
 
         assert_eq!(
@@ -310,6 +316,9 @@ mod tests {
                 "9: a column added with a co",
                 "10: a column added with a co",
                 "12: a constraint added in fu",
+                "16: a `NOT NULL` added in fu",
+                "17: a column added with a co",
+                "18: a column added with a co",
             ]
         );
     }
@@ -324,7 +333,8 @@ mod tests {
              \x20       ON DELETE CASCADE NOT VALID,\n\
              \x20   ADD CONSTRAINT things_name_not_null NOT NULL name NOT VALID,\n\
              \x20   ADD CONSTRAINT things_name_key UNIQUE USING INDEX things_name_key,\n\
-             \x20   ADD COLUMN note text NOT NULL DEFAULT '',\n\
+             \x20   ADD COLUMN note text DEFAULT '',\n\
+             \x20   ADD NOT NULL note NOT VALID,\n\
              \x20   ALTER COLUMN name SET DEFAULT 'not null';\n\
              ALTER TABLE things VALIDATE CONSTRAINT things_earlier_check;\n\
              CREATE TABLE others (id uuid, owner_id uuid);\n\

@@ -14,10 +14,10 @@ use crate::{
 impl UnitOfWork {
     /// Enqueues `job` to run for `scope` once the unit of work commits, and never if it rolls
     /// back (PLATFORM-012), with the trace context of the current span, which its run links to
-    /// (OBS-07). Its row records that its enqueue took no [`Checked`], so a job of a kind that
-    /// `Jobs::queued_email` registered, which `enqueue` takes when another payload type declares
-    /// the kind as a `Job`, gets no proof from the dispatcher, and moves to the dead-letter state
-    /// at its first run (PLATFORM-114, SEC-13).
+    /// (OBS-07). Its `may_send` is false, since its enqueue took no [`Checked`], so a job of a
+    /// kind that `Jobs::queued_email` registered, which `enqueue` takes when another payload type
+    /// declares the kind as a `Job`, gets no proof from the dispatcher, and moves to the
+    /// dead-letter state at its first run (PLATFORM-114, SEC-13).
     pub async fn enqueue<J: Job>(&mut self, scope: JobScope, job: &J) -> Result<(), Internal> {
         self.insert(J::KIND, scope, serde_json::to_value(job), false)
             .await
@@ -25,8 +25,8 @@ impl UnitOfWork {
 
     /// Enqueues `job`, whose run sends an email, as [`UnitOfWork::enqueue`] enqueues a job, given a
     /// [`Checked`], the proof that the email may be sent, which the action that enqueues it holds.
-    /// Its row records that its enqueue took one, for which the dispatcher gives each of its runs
-    /// one of its own, to send with (PLATFORM-114, SEC-13, ADR-0273).
+    /// Its `may_send` is true, for which the dispatcher gives each of its runs a `Checked` of its
+    /// own, to send with (PLATFORM-114, SEC-13, ADR-0273).
     pub async fn enqueue_email<J: Job<Checked>>(
         &mut self,
         scope: JobScope,
@@ -37,26 +37,26 @@ impl UnitOfWork {
             .await
     }
 
-    /// Inserts the row of a job of `kind` for `scope`, with `payload`, and `checked`, whether its
+    /// Inserts the row of a job of `kind` for `scope`, with `payload`, and `may_send`, whether its
     /// enqueue took a [`Checked`].
     async fn insert(
         &mut self,
         kind: &str,
         scope: JobScope,
         payload: serde_json::Result<serde_json::Value>,
-        checked: bool,
+        may_send: bool,
     ) -> Result<(), Internal> {
         let payload = payload.map_err(Internal::new)?;
         let traceparent = telemetry::traceparent(&tracing::Span::current());
         sqlx::query!(
-            "INSERT INTO jobs (kind, payload, user_id, workspace_id, traceparent, checked)
+            "INSERT INTO jobs (kind, payload, user_id, workspace_id, traceparent, may_send)
             VALUES ($1, $2, $3, $4, $5, $6)",
             kind,
             payload,
             scope.user().map(UserId::uuid),
             scope.workspace().map(WorkspaceId::uuid),
             traceparent,
-            checked,
+            may_send,
         )
         .execute(self.executor())
         .await?;

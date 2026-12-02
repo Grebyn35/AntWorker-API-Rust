@@ -163,7 +163,7 @@ async fn run(
         };
         let started = clock.now();
         let result = tokio::select! {
-            result = (queued.run)(context, job.payload, job.checked) => result,
+            result = (queued.run)(context, job.payload, job.may_send) => result,
             () = clock.sleep(queued.time_limit) => Err(JobFailure::Transient(Internal::new(
                 "the run passed its time limit",
             ))),
