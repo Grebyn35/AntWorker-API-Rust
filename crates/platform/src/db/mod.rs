@@ -9,7 +9,7 @@
     reason = "this module owns the pool, its connections and its transactions (DATA-15)"
 )]
 
-mod budgets;
+mod buckets;
 mod listener;
 mod migrations;
 mod queue;

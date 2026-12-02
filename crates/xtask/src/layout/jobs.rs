@@ -5,10 +5,10 @@ use crate::Finding;
 
 /// OPS-09: a job of `app` is declared in its module's `jobs.rs`, and each kind starts with its
 /// module's name, or `platform.` in `platform`. A job is declared by an implementation of `Job`,
-/// whose header [`implements_job`] reads, from the line whose code holds `impl`, outside its string
-/// literals, as a word followed by a space or a `<`, to the line that holds its `{`, the lines
-/// that rustfmt splits it into joined; and by a line whose code holds `.queued(`, `.queued_email(`
-/// or `.periodic(`. The finding of an implementation is on the line that holds its `impl`.
+/// as [`implements_job`] reads its header, from the line whose code holds an item's `impl`, as
+/// [`item_impl`] finds it, to the line that holds its `{`, the lines that rustfmt splits it into
+/// joined; and by a line whose code holds `.queued(`, `.queued_email(` or `.periodic(`. The
+/// finding of an implementation is on the line that holds its `impl`.
 pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
     let module = path
         .strip_prefix(MODULES)
@@ -42,8 +42,10 @@ pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
                     None
                 }
             }
-            None if opens_impl(code) && code.contains('{') => implements_job(code).then_some(index),
-            None if opens_impl(code) => {
+            None if item_impl(code).is_some() && code.contains('{') => {
+                implements_job(code).then_some(index)
+            }
+            None if item_impl(code).is_some() => {
                 header = Some((index, code.trim().to_owned()));
                 None
             }
@@ -87,34 +89,71 @@ pub(super) fn jobs(path: &str, text: &str) -> Vec<Finding> {
 /// then its closing quote.
 const KIND_FORM: &str = "const KIND: &'static str = \"";
 
-/// The parts of `code`, a line's Rust without its comment, outside its string literals: those
-/// before its first `"`, between a literal's closing `"` and the next, and after its last.
-fn outside_strings(code: &str) -> Vec<&str> {
-    code.split('"').step_by(2).collect()
+/// Where `code`, a line's Rust, or a header that [`jobs`] joins, holds `impl` as the first word of
+/// an item: outside its string literals, after nothing but spaces, or after a `;`, a `{`, a `}`, a
+/// `]` or `unsafe`, and followed by a space or a `<`, as in `impl Job for` and `impl<T> Job for`,
+/// and not in `-> impl Future<...>` or `fn simple<J: Job<Checked>>`.
+fn item_impl(code: &str) -> Option<usize> {
+    let mut offset = 0;
+    for (index, part) in code.split('"').enumerate() {
+        if index % 2 == 0 {
+            for (at, _) in part.match_indices("impl") {
+                let before = part[..at].trim_end();
+                let starts = if before.is_empty() {
+                    index == 0
+                } else {
+                    before.ends_with([';', '{', '}', ']']) || before.ends_with("unsafe")
+                };
+                let after = part[at + "impl".len()..].chars().next();
+                if starts && matches!(after, Some(' ' | '<')) {
+                    return Some(offset + at);
+                }
+            }
+        }
+        offset += part.len() + 1;
+    }
+    None
 }
 
-/// Whether `code`, a line's Rust without its comment, opens an implementation's header: outside
-/// its string literals, it holds `impl` as a word, after no letter, digit or `_`, followed by a
-/// space or a `<`, as `impl Job for` and `impl<T> Job for` do, and `fn simple<J: Job<Checked>>`
-/// doesn't.
-fn opens_impl(code: &str) -> bool {
-    outside_strings(code).iter().any(|part| {
-        part.match_indices("impl").any(|(at, _)| {
-            let before = part[..at].chars().next_back();
-            let after = part[at + "impl".len()..].chars().next();
-            !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
-                && matches!(after, Some(' ' | '<'))
-        })
-    })
-}
-
-/// Whether `header`, an implementation's header as [`jobs`] joins it, implements `Job`: outside
-/// its string literals, it holds `Job` followed by ` for ` or `<`, as `impl Job for`,
-/// `impl jobs::Job for` and `impl Job<Checked> for` do.
+/// Whether `header`, an implementation's header as [`jobs`] joins it, implements `Job`: the trait
+/// that it names, from its `impl`, after the generic parameters that follow `impl`, to ` for `, is
+/// `Job`, or a path that ends with `::Job`, with or without generic arguments, as in
+/// `impl Job for`, `impl<T> jobs::Job for` and `impl Job<Checked> for`, where
+/// `impl<J: Job<Checked>> Describe for J` implements `Describe`.
 fn implements_job(header: &str) -> bool {
-    outside_strings(header)
-        .iter()
-        .any(|part| part.contains("Job for ") || part.contains("Job<"))
+    let Some(at) = item_impl(header) else {
+        return false;
+    };
+    let named = after_generics(header[at + "impl".len()..].trim_start());
+    let Some((path, _)) = named.split_once(" for ") else {
+        return false;
+    };
+    let path = path.split('<').next().unwrap_or_default().trim();
+    path.rsplit("::").next() == Some("Job")
+}
+
+/// `text` after the generic parameters it starts with, between a `<` and the `>` that closes it,
+/// or `text` itself when it starts with none; the `>` of a `->` closes nothing.
+fn after_generics(text: &str) -> &str {
+    if !text.starts_with('<') {
+        return text;
+    }
+    let mut depth = 0_usize;
+    let mut previous = ' ';
+    for (at, character) in text.char_indices() {
+        match character {
+            '<' => depth += 1,
+            '>' if previous != '-' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return &text[at + 1..];
+                }
+            }
+            _ => {}
+        }
+        previous = character;
+    }
+    ""
 }
 
 /// The string literals of `code` that could be kinds: `snake_case` words joined by dots.

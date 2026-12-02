@@ -218,6 +218,16 @@ impl Job for Impostor {
     const KIND: &'static str = "tests.mailing";
 }
 
+/// A payload type of [`Mailing`]'s kind that implements both `Job` and `Job<Checked>`.
+#[derive(Serialize, Deserialize)]
+struct Both {
+    label: String,
+}
+
+impl<P> Job<P> for Both {
+    const KIND: &'static str = "tests.mailing";
+}
+
 #[tokio::test]
 async fn platform_113_enqueue_refuses_a_kind_that_queued_email_registered() {
     let db = TestDatabase::migrated().await;
@@ -232,6 +242,22 @@ async fn platform_113_enqueue_refuses_a_kind_that_queued_email_registered() {
         .unwrap();
     let mut uow = database.begin(&support::client(), None).await.unwrap();
     let refused = uow.enqueue(JobScope::for_tests(), &impostor("after")).await;
+    let both = Both {
+        label: "both".to_owned(),
+    };
+    let refused_both = uow.enqueue(JobScope::for_tests(), &both).await;
+    let mut cloned = database
+        .clone()
+        .begin(&support::client(), None)
+        .await
+        .unwrap();
+    let refused_clone = cloned
+        .enqueue(JobScope::for_tests(), &impostor("a clone"))
+        .await;
+    drop(cloned);
+    uow.enqueue(JobScope::for_tests(), &probe("another kind"))
+        .await
+        .unwrap();
     uow.enqueue_email(
         JobScope::for_tests(),
         &Mailing {
@@ -242,15 +268,29 @@ async fn platform_113_enqueue_refuses_a_kind_that_queued_email_registered() {
     .await
     .unwrap();
     uow.commit().await.unwrap();
+    // A unit of work of another database, on which no registry is built.
+    let other = db.app().await;
+    enqueue(&other, JobScope::for_tests(), &impostor("another database")).await;
 
     assert!(
         refused.is_err(),
         "the impostor of a mailing kind was enqueued"
     );
+    assert!(
+        refused_both.is_err(),
+        "a type of both forms was enqueued as a Job"
+    );
+    assert!(
+        refused_clone.is_err(),
+        "a clone of the registry's database enqueued the impostor"
+    );
     let labels = db
         .owner_reads("SELECT payload->>'label' FROM jobs ORDER BY 1")
         .await;
-    assert_eq!(labels, ["before", "mailing"]);
+    assert_eq!(
+        labels,
+        ["another database", "another kind", "before", "mailing"]
+    );
 }
 
 #[tokio::test]

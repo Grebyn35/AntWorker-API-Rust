@@ -155,7 +155,9 @@ pub struct Jobs {
 
 impl Jobs {
     /// The registry, holding `platform`'s sweeps of its own tables on `database`, which delete
-    /// the dead letters older than `retention` (PLATFORM-019).
+    /// the dead letters older than `retention` (PLATFORM-019). The kinds that its `queued_email`
+    /// registers are the ones that `database`'s units of work refuse to `enqueue`, and a clone's
+    /// too (PLATFORM-113).
     pub fn new(database: &Database, retention: Duration) -> Self {
         let mut jobs = Self {
             queued: HashMap::new(),
@@ -183,19 +185,22 @@ impl Jobs {
 
     /// Registers `handler` for the jobs of kind `J`, whose run sends an email, as `queued`
     /// registers a job, handing it, for each run, a `Checked` to send with, for the one that
-    /// `UnitOfWork::enqueue_email` took when it enqueued the job (SEC-13, ADR-0272).
+    /// `UnitOfWork::enqueue_email` took: once it is registered, the units of work of the database
+    /// that the registry is built on refuse to `enqueue` the kind (PLATFORM-113, SEC-13,
+    /// ADR-0272).
     pub fn queued_email<J, F, Fut>(&mut self, handler: F) -> Result<(), Duplicate>
     where
         J: Job<Checked>,
         F: Fn(JobContext, J, Checked) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
-        self.email_kinds.insert(J::KIND);
         let handler = Arc::new(handler);
         self.register::<J, Checked>(Arc::new(move |context, payload| {
             let handler = handler.clone();
             Box::pin(async move { handler(context, decode(payload)?, Checked::new()).await })
-        }))
+        }))?;
+        self.email_kinds.insert(J::KIND);
+        Ok(())
     }
 
     /// Registers `run` as the handler of the jobs of kind `J`.

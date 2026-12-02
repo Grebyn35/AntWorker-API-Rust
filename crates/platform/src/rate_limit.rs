@@ -191,8 +191,9 @@ impl RateLimits {
 /// `Mail::send_now`, or by enqueuing a job whose run sends one, through
 /// `UnitOfWork::enqueue_email`, so that no route's action sends one that no per-action limit
 /// counted (SEC-13, ADR-0272). [`RateLimits::check`] gives one once a per-action limit counted the
-/// route's action and let it through. The dispatcher gives one to each run of a job that
-/// `enqueue_email` enqueued, for the one that the enqueue took, and an account's `Erasure` one to
+/// route's action and let it through. The dispatcher gives one to each run of a job of a kind that
+/// `Jobs::queued_email` registered, which the units of work of the database that the registry is
+/// built on enqueue through `enqueue_email` alone (PLATFORM-113), and an account's `Erasure` one to
 /// its deletion's email, for the one that `Erasure::own` took, or, for the operator's deletion,
 /// for the operator's. [`Checked::operator`] gives one for an email that a subcommand that an
 /// operator runs sends, which no per-action limit counts, since no route's action sends it.
@@ -200,18 +201,14 @@ impl RateLimits {
 pub struct Checked(());
 
 impl Checked {
-    /// The proof that `platform` gives: to each run of a job that `UnitOfWork::enqueue_email`
-    /// enqueued, for the one that the enqueue took, and to the email of an account's deletion,
-    /// through `Erasure::checked`, for the one that `Erasure::own` took, or, for the operator's
-    /// deletion, which no per-action limit counts, as the operator's.
+    /// The proof that the dispatcher and an account's `Erasure` give, as [`Checked`] says.
     pub(crate) fn new() -> Self {
         Self(())
     }
 
     /// The proof for an email that a subcommand that an operator runs sends, which no per-action
-    /// limit counts: the limits are those of a route's actions, and only the operator, on the
-    /// deployment's server, runs a subcommand (SEC-13). Only such a subcommand calls it; clippy
-    /// bans it elsewhere.
+    /// limit counts: the limits are those of a route's actions, and no route's action sends it
+    /// (SEC-13). Only such a subcommand calls it; clippy bans it elsewhere.
     pub fn operator() -> Self {
         Self(())
     }

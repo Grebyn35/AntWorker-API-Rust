@@ -587,7 +587,13 @@ mod tests {
                  impl<\n    T: Send,\n> Job for Wrapper<T>\n{\n}\n\
                  impl platform::jobs::Job\n    for crate::modules::things::Long\n{\n}\n\
                  fn simple<J: Job<Checked>>(job: J) {}\n\
-                 fn f() -> impl Future<Output = ()> {}\n",
+                 fn f() -> impl Future<Output = ()> {}\n\
+                 pub fn after<J>(job: J) -> impl Future<Output = ()>\nwhere\n    J: Job<Checked>,\n{\n}\n\
+                 impl<J: Job<Checked>> Describe for J {}\n\
+                 const S: &str = \"impl Job for X {}\";\n\
+                 fn send(&self) -> impl Future<Output = ()> + Send;\n\
+                 impl Job for SendCode {\n}\n\
+                 impl<F: Fn() -> u8> Job for G<F> {}\n",
             ),
             (
                 "crates/app/src/modules/things/jobs.rs",
@@ -607,6 +613,10 @@ mod tests {
                 "crates/app/src/modules/things/service.rs:4: a job is declared in its module's \
                  jobs.rs (OPS-09)",
                 "crates/app/src/modules/things/service.rs:9: a job is declared in its module's \
+                 jobs.rs (OPS-09)",
+                "crates/app/src/modules/things/service.rs:23: a job is declared in its module's \
+                 jobs.rs (OPS-09)",
+                "crates/app/src/modules/things/service.rs:25: a job is declared in its module's \
                  jobs.rs (OPS-09)",
             ]
         );

@@ -45,9 +45,10 @@ impl UnitOfWork {
     /// Enqueues `job` to run for `scope` once the unit of work commits, and never if it rolls
     /// back (PLATFORM-012), with the trace context of the current span, which its run links to
     /// (OBS-07). A job whose run sends an email goes through [`UnitOfWork::enqueue_email`]: a job of
-    /// a kind that `Jobs::queued_email` registered is refused, as an internal error, and enqueues
-    /// nothing, since its handler would send with a proof that no enqueue took, whatever payload
-    /// type declares the kind (PLATFORM-113, SEC-13).
+    /// a kind that a registry built on this unit of work's database registered with
+    /// `Jobs::queued_email` is refused, as an internal error, and enqueues nothing, since its
+    /// handler would send with a proof that no enqueue took, whatever payload type declares the
+    /// kind (PLATFORM-113, SEC-13).
     pub async fn enqueue<J: Job>(&mut self, scope: JobScope, job: &J) -> Result<(), Internal> {
         if self.email_kinds().holds(J::KIND) {
             return Err(Internal::new(
