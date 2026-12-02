@@ -198,7 +198,7 @@ async fn platform_012_a_job_exists_only_if_its_unit_of_work_commits() {
     assert_eq!(jobs, ["tests.probe committed waiting 0"]);
 }
 
-/// A job whose run would send an email, which `queued_email` registers (PLATFORM-113).
+/// A job whose run would send an email, which `queued_email` registers (PLATFORM-114).
 #[derive(Serialize, Deserialize)]
 struct Mailing {
     label: String,
@@ -208,10 +208,11 @@ impl Job<Checked> for Mailing {
     const KIND: &'static str = "tests.mailing";
 }
 
-/// A second payload type of [`Mailing`]'s kind, which implements `Job`.
+/// A second payload type of [`Mailing`]'s kind, which implements `Job`, and whose payload doesn't
+/// read as a `Mailing`.
 #[derive(Serialize, Deserialize)]
 struct Impostor {
-    label: String,
+    name: String,
 }
 
 impl Job for Impostor {
@@ -228,36 +229,37 @@ impl<P> Job<P> for Both {
     const KIND: &'static str = "tests.mailing";
 }
 
+fn impostor(name: &str) -> Impostor {
+    Impostor {
+        name: name.to_owned(),
+    }
+}
+
 #[tokio::test]
-async fn platform_113_enqueue_refuses_a_kind_that_queued_email_registered() {
+async fn platform_114_a_job_of_a_kind_that_queued_email_registered_runs_only_if_its_enqueue_took_the_proof()
+ {
     let db = TestDatabase::migrated().await;
     let database = db.app().await;
+    let ran = Arc::new(Mutex::new(Vec::new()));
     let mut jobs = Jobs::new(&database, Duration::from_secs(14 * 86_400));
-    let impostor = |label: &str| Impostor {
-        label: label.to_owned(),
-    };
-    enqueue(&database, JobScope::for_tests(), &impostor("before")).await;
-
-    jobs.queued_email(|_, _: Mailing, _| async { Ok(()) })
-        .unwrap();
+    let runs = ran.clone();
+    jobs.queued_email(move |_, mailing: Mailing, _| {
+        runs.lock().unwrap().push(mailing.label);
+        async { Ok(()) }
+    })
+    .unwrap();
     let mut uow = database.begin(&support::client(), None).await.unwrap();
-    let refused = uow.enqueue(JobScope::for_tests(), &impostor("after")).await;
-    let both = Both {
-        label: "both".to_owned(),
-    };
-    let refused_both = uow.enqueue(JobScope::for_tests(), &both).await;
-    let mut cloned = database
-        .clone()
-        .begin(&support::client(), None)
+    uow.enqueue(JobScope::for_tests(), &impostor("impostor"))
         .await
         .unwrap();
-    let refused_clone = cloned
-        .enqueue(JobScope::for_tests(), &impostor("a clone"))
-        .await;
-    drop(cloned);
-    uow.enqueue(JobScope::for_tests(), &probe("another kind"))
-        .await
-        .unwrap();
+    uow.enqueue(
+        JobScope::for_tests(),
+        &Both {
+            label: "both".to_owned(),
+        },
+    )
+    .await
+    .unwrap();
     uow.enqueue_email(
         JobScope::for_tests(),
         &Mailing {
@@ -268,28 +270,54 @@ async fn platform_113_enqueue_refuses_a_kind_that_queued_email_registered() {
     .await
     .unwrap();
     uow.commit().await.unwrap();
-    // A unit of work of another database, on which no registry is built.
+    // A unit of work of another database, on which no registry is built, as an operator's
+    // subcommand opens one.
     let other = db.app().await;
     enqueue(&other, JobScope::for_tests(), &impostor("another database")).await;
-
-    assert!(
-        refused.is_err(),
-        "the impostor of a mailing kind was enqueued"
-    );
-    assert!(
-        refused_both.is_err(),
-        "a type of both forms was enqueued as a Job"
-    );
-    assert!(
-        refused_clone.is_err(),
-        "a clone of the registry's database enqueued the impostor"
-    );
-    let labels = db
-        .owner_reads("SELECT payload->>'label' FROM jobs ORDER BY 1")
+    // A row that names no value, as a replica of a release before the column inserts one.
+    db.owner_executes(
+        "INSERT INTO jobs (kind, payload) VALUES ('tests.mailing', '{\"label\": \"previous release\"}')",
+    )
+    .await;
+    let recorded = db
+        .owner_reads(
+            "SELECT coalesce(payload->>'label', payload->>'name') || ' ' || checked::text \
+             FROM jobs ORDER BY 1",
+        )
         .await;
+
+    let clock: SharedClock = Arc::new(TestClock::default());
+    let runs = jobs.run_pending(&database, &clock).await;
+
     assert_eq!(
-        labels,
-        ["another database", "another kind", "before", "mailing"]
+        recorded,
+        [
+            "another database false",
+            "both false",
+            "impostor false",
+            "mailing true",
+            "previous release true",
+        ]
+    );
+    assert_eq!(runs, 5);
+    let mut ran = ran.lock().unwrap().clone();
+    ran.sort();
+    assert_eq!(ran, ["mailing", "previous release"]);
+    let left = db
+        .owner_reads(
+            "SELECT coalesce(payload->>'label', payload->>'name') || ' ' || state::text || ' ' \
+             || attempts || ' ' || failure FROM jobs ORDER BY 1",
+        )
+        .await;
+    let failure = "internal error: the job's enqueue took no proof that its email may be sent: a job \
+                   whose run sends an email is enqueued through enqueue_email";
+    assert_eq!(
+        left,
+        [
+            format!("another database dead 1 {failure}"),
+            format!("both dead 1 {failure}"),
+            format!("impostor dead 1 {failure}"),
+        ]
     );
 }
 

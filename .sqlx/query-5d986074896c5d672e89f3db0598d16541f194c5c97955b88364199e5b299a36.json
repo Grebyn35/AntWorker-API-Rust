@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE jobs SET\n                claim_id = gen_random_uuid(),\n                lease_expires_at = now() + make_interval(secs => $3),\n                attempts = attempts + 1\n            WHERE id IN (\n                SELECT id FROM jobs\n                WHERE state = 'waiting' AND run_at <= now() AND kind = ANY($1)\n                    AND (lease_expires_at IS NULL OR lease_expires_at <= now())\n                ORDER BY run_at\n                LIMIT $2\n                FOR UPDATE SKIP LOCKED\n            )\n            RETURNING id, kind, payload, user_id, workspace_id, traceparent, attempts,\n                claim_id AS \"claim_id!\"",
+  "query": "UPDATE jobs SET\n                claim_id = gen_random_uuid(),\n                lease_expires_at = now() + make_interval(secs => $3),\n                attempts = attempts + 1\n            WHERE id IN (\n                SELECT id FROM jobs\n                WHERE state = 'waiting' AND run_at <= now() AND kind = ANY($1)\n                    AND (lease_expires_at IS NULL OR lease_expires_at <= now())\n                ORDER BY run_at\n                LIMIT $2\n                FOR UPDATE SKIP LOCKED\n            )\n            RETURNING id, kind, payload, user_id, workspace_id, traceparent, checked, attempts,\n                claim_id AS \"claim_id!\"",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,17 @@
       },
       {
         "ordinal": 6,
+        "name": "checked",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "jobs",
+            "name": "checked"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "attempts",
         "type_info": "Int4",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "claim_id!",
         "type_info": "Uuid",
         "origin": {
@@ -107,8 +118,9 @@
       true,
       true,
       false,
+      false,
       true
     ]
   },
-  "hash": "1deace8254a669a360fb3a05f756888ad1b42e8a347e0e986b8a047bfbdef3c3"
+  "hash": "5d986074896c5d672e89f3db0598d16541f194c5c97955b88364199e5b299a36"
 }

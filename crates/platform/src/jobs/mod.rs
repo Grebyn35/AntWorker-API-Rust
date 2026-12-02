@@ -10,7 +10,6 @@ mod scheduler;
 mod sweeps;
 
 pub use context::{JobContext, JobScope};
-pub(crate) use enqueue::EmailKinds;
 pub use enqueue::{forget_user, forget_workspace};
 
 use std::{collections::HashMap, future::Future, sync::Arc, time::Duration};
@@ -76,8 +75,9 @@ static DELAY: Gauge<0> = Gauge::new(
 /// [`UnitOfWork::enqueue_email`](crate::db::UnitOfWork::enqueue_email) enqueues, given a
 /// `Checked`, the proof that the email may be sent, and only [`Jobs::queued_email`] registers,
 /// whose handler gets one to send with; any other job implements `Job`, which `enqueue` enqueues
-/// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so `enqueue`
-/// refuses a job of a kind that `queued_email` registered (PLATFORM-113, SEC-13, ADR-0272).
+/// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so it gives a
+/// handler that `queued_email` registered a proof only for a job whose row records that its
+/// enqueue took one, which a row that `enqueue` wrote doesn't (PLATFORM-114, SEC-13, ADR-0273).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a `Job<{Proof}>`",
     note = "a job whose run sends an email implements `Job<Checked>`, which `UnitOfWork::enqueue_email` enqueues and `Jobs::queued_email` registers, and any other implements `Job`, which `enqueue` and `queued` take (SEC-13)"
@@ -116,8 +116,10 @@ impl From<Internal> for JobFailure {
 #[error("the job {0} is registered twice")]
 pub struct Duplicate(&'static str);
 
+/// The handler of a kind of queued job, given a run's context, the job's payload, and whether its
+/// row records that its enqueue took a `Checked` (PLATFORM-114).
 type QueuedRun = Arc<
-    dyn Fn(JobContext, serde_json::Value) -> BoxFuture<'static, Result<(), JobFailure>>
+    dyn Fn(JobContext, serde_json::Value, bool) -> BoxFuture<'static, Result<(), JobFailure>>
         + Send
         + Sync,
 >;
@@ -148,21 +150,15 @@ struct Periodic {
 pub struct Jobs {
     queued: HashMap<&'static str, Queued>,
     periodic: HashMap<&'static str, Periodic>,
-    /// The kinds that `queued_email` registers, which the database's units of work refuse to
-    /// `enqueue` (PLATFORM-113).
-    email_kinds: EmailKinds,
 }
 
 impl Jobs {
     /// The registry, holding `platform`'s sweeps of its own tables on `database`, which delete
-    /// the dead letters older than `retention` (PLATFORM-019). The kinds that its `queued_email`
-    /// registers are the ones that `database`'s units of work refuse to `enqueue`, and a clone's
-    /// too (PLATFORM-113).
+    /// the dead letters older than `retention` (PLATFORM-019).
     pub fn new(database: &Database, retention: Duration) -> Self {
         let mut jobs = Self {
             queued: HashMap::new(),
             periodic: HashMap::new(),
-            email_kinds: database.email_kinds(),
         };
         sweeps::register(&mut jobs, database, retention);
         jobs
@@ -177,17 +173,18 @@ impl Jobs {
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
         let handler = Arc::new(handler);
-        self.register::<J, ()>(Arc::new(move |context, payload| {
+        self.register::<J, ()>(Arc::new(move |context, payload, _checked| {
             let handler = handler.clone();
             Box::pin(async move { handler(context, decode(payload)?).await })
         }))
     }
 
     /// Registers `handler` for the jobs of kind `J`, whose run sends an email, as `queued`
-    /// registers a job, handing it, for each run, a `Checked` to send with, for the one that
-    /// `UnitOfWork::enqueue_email` took: once it is registered, the units of work of the database
-    /// that the registry is built on refuse to `enqueue` the kind (PLATFORM-113, SEC-13,
-    /// ADR-0272).
+    /// registers a job, handing it, for each run of a job whose row records that its enqueue took
+    /// a `Checked`, as `UnitOfWork::enqueue_email` records, one to send with, for the one that
+    /// the enqueue took. A job whose row records none, as one that `UnitOfWork::enqueue` wrote,
+    /// fails at once, before its payload is read, and its handler doesn't run, since every attempt
+    /// would read the same row (PLATFORM-114, SEC-13, ADR-0273).
     pub fn queued_email<J, F, Fut>(&mut self, handler: F) -> Result<(), Duplicate>
     where
         J: Job<Checked>,
@@ -195,12 +192,15 @@ impl Jobs {
         Fut: Future<Output = Result<(), JobFailure>> + Send + 'static,
     {
         let handler = Arc::new(handler);
-        self.register::<J, Checked>(Arc::new(move |context, payload| {
+        self.register::<J, Checked>(Arc::new(move |context, payload, checked| {
             let handler = handler.clone();
-            Box::pin(async move { handler(context, decode(payload)?, Checked::new()).await })
-        }))?;
-        self.email_kinds.insert(J::KIND);
-        Ok(())
+            Box::pin(async move {
+                if !checked {
+                    return Err(JobFailure::Permanent(Internal::new(UNCHECKED)));
+                }
+                handler(context, decode(payload)?, Checked::new()).await
+            })
+        }))
     }
 
     /// Registers `run` as the handler of the jobs of kind `J`.
@@ -333,6 +333,11 @@ impl Jobs {
         (job.run)(JobContext::for_tests()).await
     }
 }
+
+/// The failure of a job of a kind that `Jobs::queued_email` registered whose row records that its
+/// enqueue took no `Checked`, which the dead letter keeps and its line names (PLATFORM-114).
+const UNCHECKED: &str = "the job's enqueue took no proof that its email may be sent: a job whose \
+                         run sends an email is enqueued through enqueue_email";
 
 /// `payload` as a `J`, or a failure that no attempt changes, since every attempt would read it the
 /// same way. The decoding error's text may quote the payload, so the failure names none.

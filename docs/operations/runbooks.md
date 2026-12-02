@@ -171,7 +171,7 @@ The receiver `otlp/clients` takes the batches that the telemetry proxy forwards 
 
 ## JobsDeadLettered
 
-**What it means.** A job failed on each of its attempts, or with a failure that every attempt would meet, and moved to the dead-letter state, where nothing retries it ([platform spec](../spec/platform.md#the-job-queue)). For `platform.send_email`, an email didn't go out: a mail server that refused it for good, one that didn't answer for the hours its retries span, which [MailServerUnreachable](#mailserverunreachable) pages for first, or an email that the API couldn't build, such as for a recipient that isn't an address a mail server takes ([platform spec](../spec/platform.md#sending-email)).
+**What it means.** A job failed on each of its attempts, or with a failure that every attempt would meet, and moved to the dead-letter state, where nothing retries it ([platform spec](../spec/platform.md#the-job-queue)). For `platform.send_email`, an email didn't go out: a mail server that refused it for good, one that didn't answer for the hours its retries span, which [MailServerUnreachable](#mailserverunreachable) pages for first, or an email that the API couldn't build, such as for a recipient that isn't an address a mail server takes ([platform spec](../spec/platform.md#sending-email)). A job whose run sends an email, enqueued without the proof that its email may be sent, fails with "the job's enqueue took no proof that its email may be sent", and its email never went out: the code that enqueued it, through `enqueue` rather than `enqueue_email`, is a defect ([platform spec](../spec/platform.md#the-job-queue)).
 
 **Look first.** The API's `ERROR` line "job dead-lettered" names the kind and the failure. With the bundled database, this lists the dead letters, without their payloads, which hold personal data such as an email's recipient:
 
@@ -181,7 +181,7 @@ ssh <host> "docker exec deployment-postgres-1 psql --username=postgres --dbname=
 
 With a managed database, run the same query in the provider's console. Add `payload` to the columns only when the failure doesn't say enough: it holds what the job needed, such as an email's recipient.
 
-**What to do.** Fix what the failure names, such as the mail server's settings or credentials with `just server-setup <host>`, or the sender's domain at the provider. A dead letter's remedy is the operation that caused it, done again, such as the request that sent an email, which sends a new one. The sweep deletes dead letters after `JOB_DEAD_LETTER_RETENTION_DAYS`, and the alert clears an hour after the last one.
+**What to do.** Fix what the failure names, such as the mail server's settings or credentials with `just server-setup <host>`, the sender's domain at the provider, or the code that enqueued a job without the proof. A dead letter's remedy is the operation that caused it, done again, such as the request that sent an email, which sends a new one. The sweep deletes dead letters after `JOB_DEAD_LETTER_RETENTION_DAYS`, and the alert clears an hour after the last one.
 
 ## PeriodicJobFailing
 
