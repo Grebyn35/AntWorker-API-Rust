@@ -14,9 +14,10 @@
 //!   `NOT NULL`, and doesn't end with `NOT VALID`;
 //! - it starts `ADD`, then `CONSTRAINT` and a name or neither, then `UNIQUE` or `PRIMARY KEY`,
 //!   and the words `USING INDEX` don't follow, since it builds its index in the transaction;
-//! - it starts `ADD` otherwise, as an added column does, and holds `REFERENCES`, `CHECK`,
-//!   `UNIQUE` or `PRIMARY KEY`, or `NOT` and `NULL` one after the other, a constraint that the
-//!   column brings with it;
+//! - it starts `ADD`, then neither `CONSTRAINT` nor `FOREIGN KEY`, `CHECK`, `NOT NULL`, `UNIQUE`
+//!   or `PRIMARY KEY`, as an added column does, and holds `REFERENCES`, `CHECK`, `UNIQUE` or
+//!   `PRIMARY KEY`, or `NOT` and `NULL` one after the other, a constraint that the column brings
+//!   with it;
 //! - it starts `ALTER`, and holds `SET NOT NULL`;
 //! - it starts `VALIDATE CONSTRAINT` and a name, and an action of the same migration starts
 //!   `ADD CONSTRAINT` and that name, since the migration's one transaction would hold the
@@ -300,7 +301,8 @@ mod tests {
              ALTER TABLE things ADD NOT NULL name;\n\
              ALTER TABLE things ADD COLUMN note text NOT NULL DEFAULT '';\n\
              ALTER TABLE things ADD flag boolean DEFAULT true NOT\n\
-             \x20   NULL;\n",
+             \x20   NULL;\n\
+             ALTER TABLE things ADD EXCLUDE USING gist (name WITH =) WHERE (name IS NOT NULL);\n",
         );
 
         assert_eq!(
@@ -319,6 +321,7 @@ mod tests {
                 "16: a `NOT NULL` added in fu",
                 "17: a column added with a co",
                 "18: a column added with a co",
+                "20: a column added with a co",
             ]
         );
     }
@@ -335,6 +338,7 @@ mod tests {
              \x20   ADD CONSTRAINT things_name_key UNIQUE USING INDEX things_name_key,\n\
              \x20   ADD COLUMN note text DEFAULT '',\n\
              \x20   ADD NOT NULL note NOT VALID,\n\
+             \x20   ADD CHECK (note IS NOT NULL) NOT VALID,\n\
              \x20   ALTER COLUMN name SET DEFAULT 'not null';\n\
              ALTER TABLE things VALIDATE CONSTRAINT things_earlier_check;\n\
              CREATE TABLE others (id uuid, owner_id uuid);\n\

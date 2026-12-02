@@ -359,7 +359,7 @@ Nothing runs after the response except background work driven by committed rows.
   - Hard deletes, with cascades declared in the schema.
 - **Side-effect tables.** A unit of work writes to the module's own tables, `audit_entries` and `audit_entry_clients` (owned by `audit`), and `events`, `jobs` and, for a keyed request, `idempotency_records` (owned by `platform`). After the commit:
   - Events reach every authorized stream, in the order their units of work committed, and a stream that reconnects replays what it missed.
-  - Jobs run at least once, with retry and backoff, and land in a dead-letter state after the last attempt. Every job handler is idempotent, but for an effect outside the API that a run can't take back, such as an email, whose spec states what a repeat causes (OPS-09).
+  - Jobs run at least once, with retry and backoff, and land in a dead-letter state after the last attempt, or at once after a failure that every attempt would meet (PLATFORM-014). Every job handler is idempotent, but for an effect outside the API that a run can't take back, such as an email, whose spec states what a repeat causes (OPS-09).
 - **Migrations** are forward-only and follow expand and contract, so the previous release keeps working during a rolling deploy (ADR-0015). They live in one ordered directory, and each file's name names its owning module (DATA-09).
 
 ## 8. Cross-cutting mechanisms

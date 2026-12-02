@@ -192,11 +192,11 @@ impl RateLimits {
 /// `UnitOfWork::enqueue_email`, so that no route's action sends one that no per-action limit
 /// counted (SEC-13, ADR-0272). [`RateLimits::check`] gives one once a per-action limit counted the
 /// route's action and let it through. The dispatcher gives one to each run of a job of a kind that
-/// `Jobs::queued_email` registered whose `may_send` records that its enqueue took one, as
-/// `enqueue_email` writes it (PLATFORM-114), and an account's `Erasure` one to its deletion's
-/// email, for the one that `Erasure::own` took, or, for the operator's deletion, for the
-/// operator's. [`Checked::operator`] gives one for an email that a subcommand that an
-/// operator runs sends, which no per-action limit counts, since no route's action sends it.
+/// `Jobs::queued_email` registered whose `may_send` is true, as `enqueue_email` writes it
+/// (PLATFORM-114), and an account's `Erasure` one to its deletion's email, for the one that
+/// `Erasure::own` took, or, for the operator's deletion, for the operator's.
+/// [`Checked::operator`] gives one for an email that a subcommand that an operator runs sends,
+/// which no per-action limit counts, since no route's action sends it.
 #[derive(Debug)]
 pub struct Checked(());
 

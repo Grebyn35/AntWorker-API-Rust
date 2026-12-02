@@ -76,8 +76,8 @@ static DELAY: Gauge<0> = Gauge::new(
 /// `Checked`, the proof that the email may be sent, and only [`Jobs::queued_email`] registers,
 /// whose handler gets one to send with; any other job implements `Job`, which `enqueue` enqueues
 /// and `queued` registers. The dispatcher finds a job's handler by its kind alone, so it gives a
-/// handler that `queued_email` registered a proof only for a job whose `may_send` records that
-/// its enqueue took one, which `enqueue` writes false (PLATFORM-114, SEC-13, ADR-0273).
+/// handler that `queued_email` registered a proof only for a job whose `may_send` is true, which
+/// `enqueue` writes false (PLATFORM-114, SEC-13, ADR-0273).
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a `Job<{Proof}>`",
     note = "a job whose run sends an email implements `Job<Checked>`, which `UnitOfWork::enqueue_email` enqueues and `Jobs::queued_email` registers, and any other implements `Job`, which `enqueue` and `queued` take (SEC-13)"
@@ -116,9 +116,10 @@ impl From<Internal> for JobFailure {
 #[error("the job {0} is registered twice")]
 pub struct Duplicate(&'static str);
 
-/// The run of a kind of queued job: given a run's context, the job's payload and its `may_send`,
-/// whether its enqueue took a `Checked`, it reads the payload and calls the handler that the
-/// kind's registration took. Only the run that `Jobs::queued_email` registers reads `may_send`
+/// What a kind's registration builds around the handler that it took, which the dispatcher calls
+/// for each run of a job of the kind with the run's context, the job's payload and its
+/// `may_send`: it reads the payload and calls the handler, but for a job of a kind that
+/// `Jobs::queued_email` registered whose `may_send` is false, whose run fails before either
 /// (PLATFORM-114).
 type QueuedRun = Arc<
     dyn Fn(JobContext, serde_json::Value, bool) -> BoxFuture<'static, Result<(), JobFailure>>
@@ -129,7 +130,7 @@ type QueuedRun = Arc<
 type PeriodicRun =
     Arc<dyn Fn(JobContext) -> BoxFuture<'static, Result<(), Internal>> + Send + Sync>;
 
-/// A kind of queued job, with its run.
+/// A kind of queued job, with what runs its jobs.
 #[derive(Clone)]
 struct Queued {
     kind: &'static str,
@@ -182,9 +183,9 @@ impl Jobs {
     }
 
     /// Registers `handler` for the jobs of kind `J`, whose run sends an email, as `queued`
-    /// registers a job, handing it, for each run of a job whose `may_send` is true, as
-    /// `UnitOfWork::enqueue_email` writes it, a `Checked` to send with, for the one that the
-    /// enqueue took. The run of a job of the kind whose `may_send` is false, as
+    /// registers a job, handing it a `Checked` to send with for each run of a job whose
+    /// `may_send` is true, as `UnitOfWork::enqueue_email` writes it. The run of a job of the kind
+    /// whose `may_send` is false, as
     /// `UnitOfWork::enqueue` writes it, fails at once, before its payload is read, and the handler
     /// doesn't run, since every attempt would read the same row (PLATFORM-114, SEC-13, ADR-0273).
     pub fn queued_email<J, F, Fut>(&mut self, handler: F) -> Result<(), Duplicate>
@@ -205,7 +206,7 @@ impl Jobs {
         }))
     }
 
-    /// Registers `run` as the handler of the jobs of kind `J`.
+    /// Registers `run` as what runs the jobs of kind `J`.
     fn register<J: Job<P>, P>(&mut self, run: QueuedRun) -> Result<(), Duplicate> {
         if self.queued.contains_key(J::KIND) {
             return Err(Duplicate(J::KIND));

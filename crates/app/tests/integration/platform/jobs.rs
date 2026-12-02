@@ -241,7 +241,9 @@ async fn platform_114_a_job_of_a_kind_that_queued_email_registered_runs_only_if_
     let db = TestDatabase::migrated().await;
     let database = db.app().await;
     let ran = Arc::new(Mutex::new(Vec::new()));
-    let mut jobs = Jobs::new(&database, Duration::from_secs(14 * 86_400));
+    // A probe's kind, which `Jobs::queued` registers, beside a mailing's.
+    let (steering, mut starts) = Steering::new(&[]);
+    let mut jobs = registry(&database, &steering);
     let runs = ran.clone();
     jobs.queued_email(move |_, mailing: Mailing, _| {
         runs.lock().unwrap().push(mailing.label);
@@ -252,14 +254,13 @@ async fn platform_114_a_job_of_a_kind_that_queued_email_registered_runs_only_if_
     uow.enqueue(JobScope::for_tests(), &impostor("impostor"))
         .await
         .unwrap();
-    uow.enqueue(
-        JobScope::for_tests(),
-        &Both {
-            label: "both".to_owned(),
-        },
-    )
-    .await
-    .unwrap();
+    let both = Both {
+        label: "both".to_owned(),
+    };
+    uow.enqueue(JobScope::for_tests(), &both).await.unwrap();
+    uow.enqueue(JobScope::for_tests(), &probe("probe"))
+        .await
+        .unwrap();
     uow.enqueue_email(
         JobScope::for_tests(),
         &Mailing {
@@ -297,9 +298,11 @@ async fn platform_114_a_job_of_a_kind_that_queued_email_registered_runs_only_if_
             "impostor false",
             "mailing true",
             "previous release true",
+            "probe false",
         ]
     );
-    assert_eq!(runs, 5);
+    assert_eq!(runs, 6);
+    assert_eq!(starts.try_recv().unwrap(), "probe");
     let mut ran = ran.lock().unwrap().clone();
     ran.sort();
     assert_eq!(ran, ["mailing", "previous release"]);

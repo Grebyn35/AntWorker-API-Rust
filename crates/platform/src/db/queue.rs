@@ -33,7 +33,8 @@ pub(crate) struct ClaimedJob {
     pub(crate) workspace_id: Option<Uuid>,
     /// The trace context of the span that enqueued it.
     pub(crate) traceparent: Option<String>,
-    /// Whether its enqueue took a `Checked`, the proof that an email may be sent (PLATFORM-114).
+    /// Its `may_send`, which `UnitOfWork::enqueue` writes false, since it takes no `Checked`, the
+    /// proof that an email may be sent (PLATFORM-114).
     pub(crate) may_send: bool,
     /// Its attempts, this one included.
     pub(crate) attempts: i32,
