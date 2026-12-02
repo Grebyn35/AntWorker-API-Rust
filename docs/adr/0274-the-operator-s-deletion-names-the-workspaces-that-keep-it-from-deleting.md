@@ -19,7 +19,7 @@ The alternatives were:
 
 ## Decision
 
-As it refuses an account whose user owns a workspace that has another member, with or without `--confirm`, the subcommand shows the operator the ID of each such workspace, a line each, in the order of their IDs, every one, on its standard output, outside its log, as it shows what the deletion would delete (ACCOUNTS-040, ACCOUNTS-041). The failure's message, which the log keeps, still says how many. `access::erasable` answers the IDs where it answered their number, from the read that locks the memberships.
+As it refuses an account whose user owns a workspace that has another member, with or without `--confirm`, the subcommand shows the operator the ID of each such workspace, a line each, in the order of their IDs, every one, on its standard output, outside its log, as it shows what the deletion would delete (ACCOUNTS-040, ACCOUNTS-041). The failure's message, which the log keeps, still says how many. `access::erasable`, once it has locked the user's memberships, answers the IDs where it answered their number.
 
 The owner decided on 2026-12-02 that the refusal names the workspaces, by their IDs. Where they are shown, at which steps, and that every one is, were decided as the developer's choice within it.
 

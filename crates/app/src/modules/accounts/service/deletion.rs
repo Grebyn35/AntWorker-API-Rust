@@ -227,7 +227,8 @@ async fn operate(
                 Ok(OperatorDeletion::Deleted(Deleted { user, sole, joined }))
             }
             // A workspace that the user came to own since the step's read, with another member, such
-            // as one that they created and another user joined, or one transferred to them.
+            // as one that they created and another user joined: a transfer to them waits for the
+            // step's lock of their memberships.
             Outcome::OwnsSharedWorkspace { workspaces } => {
                 Ok(OperatorDeletion::OwnsSharedWorkspaces { workspaces })
             }

@@ -365,6 +365,7 @@ async fn accounts_041_an_address_that_no_account_holds_or_that_isn_t_one_changes
 
             operator::refused(&output, AREA, message, &[given]);
             assert!(shown(&output).is_empty(), "{}", printed(&output));
+            assert!(refusal_shown(&output).is_empty(), "{}", printed(&output));
         }
     }
     assert_eq!(counts(&api).await, before);
@@ -415,10 +416,24 @@ async fn owning(api: &Api) -> Owning {
     Owning { shared, others }
 }
 
+/// The line that comes before the IDs that ACCOUNTS-041 has a refusal show.
+const HEADER: &str = "The workspaces that the account's user owns with another member:";
+
 /// The lines that ACCOUNTS-041 has the refusal of `workspaces` show, in their order.
 fn refusal_lines(workspaces: &[String]) -> Vec<String> {
-    std::iter::once("The workspaces that the account's user owns with another member:".to_owned())
+    std::iter::once(HEADER.to_owned())
         .chain(workspaces.iter().map(|id| format!("  workspace {id}")))
+        .collect()
+}
+
+/// The lines of what `output` showed the operator on its standard output that are such a
+/// refusal's, by how [`refusal_lines`] starts each, which a refusal for another reason shows none
+/// of.
+fn refusal_shown(output: &Output) -> Vec<String> {
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| line.starts_with(HEADER) || line.starts_with("  workspace "))
+        .map(str::to_owned)
         .collect()
 }
 
@@ -444,20 +459,21 @@ async fn accounts_041_a_user_who_owns_workspaces_with_another_member_keeps_the_a
             &["ada@example.com"],
         );
         assert!(shown(&output).is_empty(), "{}", printed(&output));
-        // The three that she owns with another member, and none of the others, each on a line of
-        // its own, which holds nothing else: no log line holds one.
-        let written = printed(&output);
-        let naming: Vec<&str> = written
+        // On the standard output, the three that she owns with another member, and none of the
+        // others, each on a line of its own, which holds nothing else, so no log line there holds
+        // one; and nothing on stderr names one.
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let naming: Vec<&str> = stdout
             .lines()
             .filter(|line| {
-                line.starts_with("The workspaces that the account's user owns")
-                    || shared
-                        .iter()
-                        .chain(&others)
-                        .any(|id| line.contains(id.as_str()))
+                line.starts_with(HEADER) || shared.iter().chain(&others).any(|id| line.contains(id))
             })
             .collect();
-        assert_eq!(naming, refusal_lines(&shared), "{written}");
+        assert_eq!(naming, refusal_lines(&shared), "{}", printed(&output));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        for id in shared.iter().chain(&others) {
+            assert!(!stderr.contains(id.as_str()), "{id}: {}", printed(&output));
+        }
     }
     assert_eq!(counts(&api).await, before);
 }
@@ -525,6 +541,12 @@ async fn accounts_041_with_confirm_a_deletion_that_a_held_row_interrupts_changes
          deletion deletes, or a request of the user's added a membership while it ran: nothing \
          changed; run it again",
         &["ada@example.com"],
+    );
+    assert!(shown(&interrupted).is_empty(), "{}", printed(&interrupted));
+    assert!(
+        refusal_shown(&interrupted).is_empty(),
+        "{}",
+        printed(&interrupted)
     );
     assert_eq!(counts(&api).await, before);
 }
