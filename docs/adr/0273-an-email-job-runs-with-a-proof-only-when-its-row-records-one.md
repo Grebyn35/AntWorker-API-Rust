@@ -36,4 +36,4 @@ The rest of ADR-0272 stands: `Checked`, `Mail::send` and `Mail::send_now` taking
 
 ## Status
 
-Proposed.
+Accepted.
