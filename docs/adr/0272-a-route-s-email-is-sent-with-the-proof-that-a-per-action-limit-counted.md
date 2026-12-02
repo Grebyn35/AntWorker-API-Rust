@@ -37,4 +37,4 @@ The code doesn't compile where a route's action sends an email, or enqueues a jo
 
 ## Status
 
-Proposed.
+Accepted.
