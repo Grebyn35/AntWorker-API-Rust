@@ -76,9 +76,10 @@
 #       Shows what deleting the account that holds <email> would delete, changing nothing, or,
 #       with --confirm, deletes it, through the API's subcommand of the same name, with the image
 #       of the color that serves. Fails, changing nothing, when no account holds the address, when
-#       its user owns a workspace that has another member, or, with --confirm, when another
-#       transaction, such as a request of the user's or a job, held what the deletion deletes,
-#       or a request of the user's added a membership while it ran.
+#       its user owns a workspace that has another member, showing the ID of each such workspace,
+#       or, with --confirm, when another transaction, such as a request of the user's or a job,
+#       held what the deletion deletes, or a request of the user's added a membership while it
+#       ran.
 # part: files
 #   deploy.sh restore-files <moment>
 #       Writes again each object of the files bucket whose version at <moment> isn't its current

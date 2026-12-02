@@ -1189,8 +1189,8 @@ async fn access_008_erasable_waits_for_a_join_that_holds_the_owner_s_membership_
     let accepted = crate::support::invitations::accepting(&api, &bob, &id);
     queries_wait_on_locks(db, 1).await;
 
-    // The deletion's `erasable` waits for the acceptance at Ada's membership, before it counts
-    // the workspace's members.
+    // The deletion's `erasable` waits for the acceptance at Ada's membership, before it reads
+    // which of her workspaces have another member.
     let deleted = users::deleting(&api, &ada);
     queries_wait_on_locks(db, 2).await;
     execute_on(&mut invitation, "ROLLBACK").await;

@@ -371,11 +371,12 @@ async fn accounts_041_an_address_that_no_account_holds_or_that_isn_t_one_changes
     assert_eq!(counts(&api).await, before);
 }
 
-/// Ada, who owns three workspaces with another member, created in the reverse of their names'
-/// order, one whose only member she is, and is a member of one that Bob owns, and Bob, who owns
-/// one with Carol that Ada isn't a member of.
+/// Ada, who owns five workspaces with another member, created in the reverse of their names'
+/// order, so that few orders but their IDs' would match theirs by chance, one whose only member
+/// she is, and is a member of one that Bob owns, and Bob, who owns one with Carol that Ada isn't a
+/// member of.
 struct Owning {
-    /// The three that Ada owns with another member, in the order of their IDs.
+    /// The five that Ada owns with another member, in the order of their IDs.
     shared: Vec<String>,
     /// Each other workspace, which no refusal shows.
     others: [String; 3],
@@ -389,6 +390,8 @@ async fn owning(api: &Api) -> Owning {
     let db = api.database();
     let mut shared = Vec::new();
     for (name, role) in [
+        ("Wonka", "member"),
+        ("Stark", "admin"),
         ("Initech", "member"),
         ("Globex", "admin"),
         ("Acme", "member"),
@@ -453,13 +456,13 @@ async fn accounts_041_a_user_who_owns_workspaces_with_another_member_keeps_the_a
         operator::refused(
             &output,
             AREA,
-            "the account's user owns workspaces that have another member, 3 of them, and the \
+            "the account's user owns workspaces that have another member, 5 of them, and the \
              account is deleted only once each has another owner, or no other member: nothing \
              changed",
             &["ada@example.com"],
         );
         assert!(shown(&output).is_empty(), "{}", printed(&output));
-        // On the standard output, the three that she owns with another member, and none of the
+        // On the standard output, the five that she owns with another member, and none of the
         // others, each on a line of its own, which holds nothing else, so no log line there holds
         // one; and nothing on stderr names one.
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -549,6 +552,64 @@ async fn accounts_041_with_confirm_a_deletion_that_a_held_row_interrupts_changes
         printed(&interrupted)
     );
     assert_eq!(counts(&api).await, before);
+}
+
+#[tokio::test]
+async fn accounts_041_with_confirm_the_ids_are_those_that_the_deletion_s_own_read_finds() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    let bob = users::register(&api, "bob@example.com").await;
+    let db = api.database();
+    workspaces::arrange(db, "Mine", &[(&ada.user_id, "owner")]).await;
+    let acme = one(&api, "SELECT uuidv7()::text").await;
+    // Another transaction holds Ada's membership of Mine, and creates Acme, which she owns with
+    // Bob as a member.
+    let mut creation = db
+        .holding(&format!(
+            "SELECT 1 FROM workspace_memberships WHERE user_id = '{}' FOR UPDATE",
+            ada.user_id
+        ))
+        .await;
+    execute_on(
+        &mut creation,
+        &format!("INSERT INTO workspaces (id, name) VALUES ('{acme}', 'Acme')"),
+    )
+    .await;
+    execute_on(
+        &mut creation,
+        &format!(
+            "INSERT INTO workspace_memberships (workspace_id, user_id, role) \
+             VALUES ('{acme}', '{}', 'owner'), ('{acme}', '{}', 'member')",
+            ada.user_id, bob.user_id
+        ),
+    )
+    .await;
+
+    let deletion = tokio::spawn({
+        let api = api.clone();
+        async move { run(&api, &SENDS_EMAIL, &["ada@example.com", "--confirm"]).await }
+    });
+    // The step's lock of Ada's memberships waits at Mine's, and its read, whose snapshot came
+    // before the creation commits, finds Mine alone; the deletion's own read finds Acme.
+    query_waits_on_a_lock(db, "FROM workspace_memberships").await;
+    execute_on(&mut creation, "COMMIT").await;
+    let refused = deletion.await.unwrap();
+
+    operator::refused(
+        &refused,
+        AREA,
+        "the account's user owns workspaces that have another member, 1 of them, and the account \
+         is deleted only once each has another owner, or no other member: nothing changed",
+        &["ada@example.com"],
+    );
+    assert_eq!(
+        refusal_shown(&refused),
+        refusal_lines(&[acme]),
+        "{}",
+        printed(&refused)
+    );
+    let record = api.get("/v1/users/me").bearer(&ada.access).send().await;
+    assert_eq!(record.status, 200);
 }
 
 #[tokio::test]
