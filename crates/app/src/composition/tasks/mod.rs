@@ -12,7 +12,12 @@ mod setup;
 mod superadmin;
 // end part: superadmins
 
-use platform::{db::Database, errors::Internal, mail::Mail, types::EmailAddress};
+use platform::{
+    db::Database,
+    errors::Internal,
+    mail::Mail,
+    types::{EmailAddress, WorkspaceId},
+};
 
 use crate::modules::{accounts, auth};
 
@@ -53,7 +58,8 @@ pub enum Operation {
     /// each workspace whose only member is its user, once the operator has checked that the
     /// person who asks owns the address. Without `--confirm`, it changes nothing, and shows what
     /// the deletion would delete. Exits 1, changing nothing, when no account holds the address,
-    /// when its user owns a workspace that has another member, or, with `--confirm`, when
+    /// when its user owns a workspace that has another member, showing the ID of each such
+    /// workspace, or, with `--confirm`, when
     /// another transaction, such as a request of the user's or a job, held what the deletion
     /// deletes, or a request of the user's added a membership while it ran.
     DeleteAccount {
@@ -113,7 +119,8 @@ impl Done {
 }
 
 /// Why an operator's subcommand changed nothing, which its message says without personal data,
-/// since the logs hold none (OPS-03, OBS-04).
+/// since the logs hold none (OPS-03, OBS-04), and what it shows the operator besides
+/// ([`Refused::shown`]).
 #[derive(Debug, thiserror::Error)]
 pub enum Refused {
     /// Why `remove-second-factor` changed nothing.
@@ -135,6 +142,19 @@ pub enum Refused {
     #[error(transparent)]
     Superadmin(#[from] SuperadminRefused),
     // end part: superadmins
+}
+
+impl Refused {
+    /// What the refusal shows the operator who ran the subcommand, a line each, which the binary
+    /// prints to its standard output, outside the logs, as it prints those of a [`Done`]: the IDs
+    /// of the workspaces that keep `delete-account` from deleting, a list that has no bound
+    /// (ACCOUNTS-041, OPS-03). Any other refusal shows nothing.
+    pub fn shown(&self) -> Vec<String> {
+        match self {
+            Self::DeleteAccount(refused) => refused.shown(),
+            _ => Vec::new(),
+        }
+    }
 }
 
 impl Operation {
@@ -275,15 +295,17 @@ pub enum DeletionRefused {
     /// No account holds the address.
     #[error("no account holds the address: nothing changed")]
     NoAccount,
-    /// The account's user owns workspaces that have another member (ACCOUNTS-012).
+    /// The account's user owns `workspaces`, which have another member (ACCOUNTS-012), whose
+    /// number the message says, and whose IDs [`DeletionRefused::shown`] shows (ACCOUNTS-041).
     #[error(
-        "the account's user owns workspaces that have another member, {workspaces} of them, and \
-         the account is deleted only once each has another owner, or no other member: nothing \
-         changed"
+        "the account's user owns workspaces that have another member, {} of them, and the \
+         account is deleted only once each has another owner, or no other member: nothing \
+         changed",
+        .workspaces.len()
     )]
     OwnsSharedWorkspaces {
-        /// How many.
-        workspaces: usize,
+        /// Which, in the order of their IDs.
+        workspaces: Vec<WorkspaceId>,
     },
     /// Another transaction, such as a request of the user's or a job, held what the deletion
     /// deletes, or a request of the user's added a membership while it ran (ACCOUNTS-016).
@@ -296,6 +318,28 @@ pub enum DeletionRefused {
     /// The deletion couldn't run.
     #[error(transparent)]
     Internal(#[from] Internal),
+}
+
+impl DeletionRefused {
+    /// What the refusal shows the operator, a line each: for workspaces that the account's user
+    /// owns with another member, the ID of each, in the order of the IDs, on a line that follows
+    /// one that says what they are; nothing for any other refusal (ACCOUNTS-041).
+    pub fn shown(&self) -> Vec<String> {
+        match self {
+            Self::OwnsSharedWorkspaces { workspaces } => std::iter::once(
+                "The workspaces that the account's user owns with another member:".to_owned(),
+            )
+            .chain(
+                workspaces
+                    .iter()
+                    .map(|workspace| format!("  workspace {workspace}")),
+            )
+            .collect(),
+            Self::NotAnAddress | Self::NoAccount | Self::AccountChanged | Self::Internal(_) => {
+                Vec::new()
+            }
+        }
+    }
 }
 
 /// Deletes, on `database`, through `deletion`, the account that holds `email`, as its user's own

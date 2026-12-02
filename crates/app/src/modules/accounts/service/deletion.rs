@@ -10,7 +10,7 @@ use platform::{
     db::{Database, UnitOfWork},
     errors::Internal,
     personal_data::{ErasureError, PersonalData},
-    types::{EmailAddress, Timestamp, UserId},
+    types::{EmailAddress, Timestamp, UserId, WorkspaceId},
 };
 
 use crate::modules::{
@@ -23,15 +23,15 @@ use crate::modules::{
 };
 
 /// What deleting an account came to, which `auth` answers with codes of its own (AUTH-023).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// The account is deleted, once the unit of work commits, or was, by another deletion that
     /// committed while this one waited for it (ACCOUNTS-019).
     Deleted,
     /// The user owns workspaces that have another member, so nothing was erased (ACCOUNTS-012).
     OwnsSharedWorkspace {
-        /// How many.
-        workspaces: usize,
+        /// Which, in the order of their IDs.
+        workspaces: Vec<WorkspaceId>,
     },
     /// A request of the user's changed their account while the deletion ran, so the unit of
     /// work rolls back (ACCOUNTS-016).
@@ -113,11 +113,11 @@ pub(crate) enum OperatorDeletion {
     Deleted(Deleted),
     /// No account holds the address.
     NoAccount,
-    /// The user owns `workspaces` workspaces that have another member, which refuse the deletion
-    /// (ACCOUNTS-012).
+    /// The user owns `workspaces`, which have another member, and refuse the deletion
+    /// (ACCOUNTS-012, ACCOUNTS-041).
     OwnsSharedWorkspaces {
-        /// How many.
-        workspaces: usize,
+        /// Which, in the order of their IDs.
+        workspaces: Vec<WorkspaceId>,
     },
     /// Another transaction, such as a request of the user's or a job, held what the deletion
     /// deletes, or a request of the user's added a membership while it ran, which interrupted it

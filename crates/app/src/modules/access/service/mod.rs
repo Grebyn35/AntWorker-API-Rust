@@ -206,11 +206,11 @@ pub(crate) async fn is_member(
 
 /// Locks every membership of the user whose account `erasure` names, and answers whether their
 /// account may be deleted: that no workspace they own has another member (ACCESS-008,
-/// ACCOUNTS-012), with how many workspaces they own that have one, how many whose only member
-/// they are, and of how many others they are a member. Only `accounts` calls it, once it holds the
-/// user's row: the deletion of an account, as its first lock after that row, and the operator's
-/// deletion, before it shows or deletes, so it takes its locks before any other (the accounts
-/// spec's "Deleting an account" and "The operator's deletion").
+/// ACCOUNTS-012), with the workspaces they own that have one, in the order of their IDs, how many
+/// whose only member they are, and of how many others they are a member. Only `accounts` calls
+/// it, once it holds the user's row: the deletion of an account, as its first lock after that row,
+/// and the operator's deletion, before it shows or deletes, so it takes its locks before any other
+/// (the accounts spec's "Deleting an account" and "The operator's deletion").
 pub(crate) async fn erasable(
     uow: &mut UnitOfWork,
     erasure: &Erasure,
@@ -223,13 +223,13 @@ pub(crate) async fn erasable(
         .map(|(workspace, _)| *workspace)
         .collect();
     let shared_owned = if owned.is_empty() {
-        0
+        Vec::new()
     } else {
         repo::shared(uow, &owned, user).await?
     };
     Ok(Erasable {
+        sole: owned.len().saturating_sub(shared_owned.len()),
         shared_owned,
-        sole: owned.len().saturating_sub(shared_owned),
         joined: held.len().saturating_sub(owned.len()),
     })
 }

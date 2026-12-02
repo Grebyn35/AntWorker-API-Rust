@@ -92,11 +92,12 @@ pub(crate) struct Membership {
 /// (ACCESS-008).
 ///
 /// [`erasable`]: crate::modules::access::erasable
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Erasable {
-    /// How many workspaces the user owns that have another member, each of which refuses the
-    /// deletion (ACCOUNTS-012).
-    pub(crate) shared_owned: usize,
+    /// The workspaces the user owns that have another member, in the order of their IDs, each of
+    /// which refuses the deletion (ACCOUNTS-012), and which the operator's deletion shows as it
+    /// refuses (ACCOUNTS-041).
+    pub(crate) shared_owned: Vec<WorkspaceId>,
     /// How many workspaces the user owns whose only member they are, which the deletion deletes.
     pub(crate) sole: usize,
     /// Of how many workspaces that another member owns the user is a member, whose memberships
@@ -107,7 +108,7 @@ pub(crate) struct Erasable {
 impl Erasable {
     /// Whether the account may be deleted: no workspace that the user owns has another member.
     pub(crate) fn allows(&self) -> bool {
-        self.shared_owned == 0
+        self.shared_owned.is_empty()
     }
 }
 

@@ -319,23 +319,24 @@ pub(super) async fn held(
         .collect()
 }
 
-/// How many of `workspaces`, which came from the user's own memberships, have a member other
-/// than `user` (ACCESS-008).
+/// Which of `workspaces`, which came from the user's own memberships, have a member other than
+/// `user`, in the order of their IDs (ACCESS-008).
 pub(super) async fn shared(
     uow: &mut UnitOfWork,
     workspaces: &[WorkspaceId],
     user: UserId,
-) -> Result<usize, Internal> {
+) -> Result<Vec<WorkspaceId>, Internal> {
     let workspaces: Vec<uuid::Uuid> = workspaces.iter().map(|id| id.uuid()).collect();
-    let count = sqlx::query_scalar!(
-        r#"SELECT count(DISTINCT workspace_id) AS "count!" FROM workspace_memberships
-        WHERE workspace_id = ANY($1) AND user_id <> $2"#,
+    let shared = sqlx::query_scalar!(
+        r#"SELECT DISTINCT workspace_id FROM workspace_memberships
+        WHERE workspace_id = ANY($1) AND user_id <> $2
+        ORDER BY workspace_id"#,
         &workspaces,
         user.uuid(),
     )
-    .fetch_one(uow.executor())
+    .fetch_all(uow.executor())
     .await?;
-    usize::try_from(count).map_err(Internal::new)
+    Ok(shared.into_iter().map(WorkspaceId::from_uuid).collect())
 }
 
 /// Every membership of each of `users`, with its workspace, role and the transaction that added

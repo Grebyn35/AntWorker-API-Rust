@@ -324,7 +324,7 @@ const OPERATOR_CONNECTIONS: u32 = 1;
 /// connects to the database, builds the deployment's emails as `config` describes them, runs it,
 /// and logs what it answers it did, or, as a failure that ends the subcommand, why it changed
 /// nothing; neither holds personal data, which the logs never hold (OPS-03, OBS-04). What it
-/// shows the operator, it prints first.
+/// shows the operator, as what it did or as why it changed nothing, it prints first.
 async fn operate(area: String, config: OperatorConfig, operation: app::Operation) -> ExitCode {
     let database =
         match Database::connect(&config.database_url, OPERATOR_CONNECTIONS, &app::MIGRATIONS).await
@@ -338,8 +338,9 @@ async fn operate(area: String, config: OperatorConfig, operation: app::Operation
         Err(error) => return failed("mail", &error),
     };
     let done = operation.run(&database, &mail).await;
-    if let Ok(done) = &done {
-        show(&done.shown);
+    match &done {
+        Ok(done) => show(&done.shown),
+        Err(refused) => show(&refused.shown()),
     }
     ended(&area, done.map(|done| done.outcome))
 }
@@ -357,8 +358,9 @@ fn ended(area: &str, done: Result<String, impl Error + 'static>) -> ExitCode {
 }
 
 /// Prints what a subcommand shows the operator who ran it, a line each, such as the name of the
-/// account that `delete-account` would delete: on the standard output, outside the logging setup,
-/// so no log holds a line's personal data (ACCOUNTS-040, OBS-04).
+/// account that `delete-account` would delete, or the IDs of the workspaces that keep it from
+/// deleting: on the standard output, outside the logging setup, so no log holds a line's personal
+/// data, or a list that has no bound (ACCOUNTS-040, ACCOUNTS-041, OBS-04, OPS-03).
 #[expect(
     clippy::print_stdout,
     reason = "the lines are the subcommand's answer to the operator who ran it (CODE-03)"

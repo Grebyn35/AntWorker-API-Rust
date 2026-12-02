@@ -370,22 +370,62 @@ async fn accounts_041_an_address_that_no_account_holds_or_that_isn_t_one_changes
     assert_eq!(counts(&api).await, before);
 }
 
+/// Ada, who owns three workspaces with another member, created in the reverse of their names'
+/// order, one whose only member she is, and is a member of one that Bob owns, and Bob, who owns
+/// one with Carol that Ada isn't a member of.
+struct Owning {
+    /// The three that Ada owns with another member, in the order of their IDs.
+    shared: Vec<String>,
+    /// Each other workspace, which no refusal shows.
+    others: [String; 3],
+}
+
+/// Registers Ada, Bob and Carol, with their workspaces, as [`Owning`] says.
+async fn owning(api: &Api) -> Owning {
+    let ada = users::register(api, "ada@example.com").await;
+    let bob = users::register(api, "bob@example.com").await;
+    let carol = users::register(api, "carol@example.com").await;
+    let db = api.database();
+    let mut shared = Vec::new();
+    for (name, role) in [
+        ("Initech", "member"),
+        ("Globex", "admin"),
+        ("Acme", "member"),
+    ] {
+        shared.push(
+            workspaces::arrange(db, name, &[(&ada.user_id, "owner"), (&bob.user_id, role)]).await,
+        );
+    }
+    shared.sort();
+    let others = [
+        workspaces::arrange(db, "Mine", &[(&ada.user_id, "owner")]).await,
+        workspaces::arrange(
+            db,
+            "Hooli",
+            &[(&bob.user_id, "owner"), (&ada.user_id, "member")],
+        )
+        .await,
+        workspaces::arrange(
+            db,
+            "Umbrella",
+            &[(&bob.user_id, "owner"), (&carol.user_id, "member")],
+        )
+        .await,
+    ];
+    Owning { shared, others }
+}
+
+/// The lines that ACCOUNTS-041 has the refusal of `workspaces` show, in their order.
+fn refusal_lines(workspaces: &[String]) -> Vec<String> {
+    std::iter::once("The workspaces that the account's user owns with another member:".to_owned())
+        .chain(workspaces.iter().map(|id| format!("  workspace {id}")))
+        .collect()
+}
+
 #[tokio::test]
 async fn accounts_041_a_user_who_owns_workspaces_with_another_member_keeps_the_account() {
     let api = Api::new().await;
-    let ada = users::register(&api, "ada@example.com").await;
-    let bob = users::register(&api, "bob@example.com").await;
-    let db = api.database();
-    // Two workspaces that Ada owns with Bob as a member, and one whose only member she is.
-    for name in ["Acme", "Globex"] {
-        workspaces::arrange(
-            db,
-            name,
-            &[(&ada.user_id, "owner"), (&bob.user_id, "member")],
-        )
-        .await;
-    }
-    workspaces::arrange(db, "Mine", &[(&ada.user_id, "owner")]).await;
+    let Owning { shared, others } = owning(&api).await;
     let before = counts(&api).await;
 
     for confirm in [&[][..], &["--confirm"][..]] {
@@ -398,14 +438,62 @@ async fn accounts_041_a_user_who_owns_workspaces_with_another_member_keeps_the_a
         operator::refused(
             &output,
             AREA,
-            "the account's user owns workspaces that have another member, 2 of them, and the \
+            "the account's user owns workspaces that have another member, 3 of them, and the \
              account is deleted only once each has another owner, or no other member: nothing \
              changed",
             &["ada@example.com"],
         );
         assert!(shown(&output).is_empty(), "{}", printed(&output));
+        // The three that she owns with another member, and none of the others, each on a line of
+        // its own, which holds nothing else: no log line holds one.
+        let written = printed(&output);
+        let naming: Vec<&str> = written
+            .lines()
+            .filter(|line| {
+                line.starts_with("The workspaces that the account's user owns")
+                    || shared
+                        .iter()
+                        .chain(&others)
+                        .any(|id| line.contains(id.as_str()))
+            })
+            .collect();
+        assert_eq!(naming, refusal_lines(&shared), "{written}");
     }
     assert_eq!(counts(&api).await, before);
+}
+
+#[tokio::test]
+async fn ops_03_what_delete_account_s_refusal_shows_its_operator_is_printed_outside_the_logs() {
+    let api = Api::without_email().await;
+    let Owning { shared, .. } = owning(&api).await;
+    let settings: Vec<(&str, &str)> = EMAIL_OFF
+        .into_iter()
+        .chain([("ENVIRONMENT", "production")])
+        .collect();
+
+    let output = run(&api, &settings, &["ada@example.com"]).await;
+
+    assert_eq!(output.status.code(), Some(1), "{}", printed(&output));
+    // Production logs JSON lines (OBS-01): what the refusal shows is no line of them, and no log
+    // line holds what it shows.
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let (logs, lines): (Vec<&str>, Vec<&str>) = stdout
+        .lines()
+        .partition(|line| serde_json::from_str::<serde_json::Value>(line).is_ok());
+    assert_eq!(lines, refusal_lines(&shared), "{stdout}");
+    let failed: Vec<serde_json::Value> = logs
+        .iter()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .filter(|line| line["message"] == "startup failed")
+        .collect();
+    assert_eq!(failed.len(), 1, "{stdout}");
+    assert_eq!(failed[0]["startup.area"], AREA);
+    for id in &shared {
+        assert!(
+            logs.iter().all(|line| !line.contains(id.as_str())),
+            "{id}: {stdout}"
+        );
+    }
 }
 
 #[tokio::test]
