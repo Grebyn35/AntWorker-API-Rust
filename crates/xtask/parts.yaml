@@ -256,6 +256,7 @@ parts:
       - docs/adr/0159-superadmins-create-workspaces-in-every-fork.md
       - docs/adr/0160-seed-makes-a-superadmin.md
       - docs/adr/0270-a-superadmin-transfers-a-workspace-to-one-of-its-members.md
+      - docs/adr/0275-a-change-of-who-is-a-superadmin-reaches-the-user-s-streams.md
       - docs/spec/superadmins.md
       - migrations/20261115120100_workspaces_created_at_index.sql
     words:

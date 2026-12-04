@@ -1582,6 +1582,12 @@
             "$ref": "#/components/schemas/StreamOpenedFrame"
           },
           {
+            "$ref": "#/components/schemas/SuperadminAddedFrame"
+          },
+          {
+            "$ref": "#/components/schemas/SuperadminRemovedFrame"
+          },
+          {
             "$ref": "#/components/schemas/TelemetryConsentUpdatedFrame"
           },
           {
@@ -5958,6 +5964,66 @@
         "description": "`superadmin.added`: An operator made the user a superadmin. It is recorded in a user's own log.",
         "x-audit-action": "superadmin.added"
       },
+      "SuperadminAddedFrame": {
+        "description": "`superadmin.added`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SuperadminChanged"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "superadmin.added"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "superadmin.added"
+      },
+      "SuperadminChanged": {
+        "description": "The payload of `superadmin.added` and `superadmin.removed`: the user, whose clients read\nwhether they are a superadmin from the event's name, or through\n`GET /v1/users/me/superadmin` (API-19).",
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/UserId",
+            "description": "The user."
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
       "SuperadminRemovedEntry": {
         "allOf": [
           {
@@ -5986,6 +6052,53 @@
         ],
         "description": "`superadmin.removed`: An operator ended the user's being a superadmin. It is recorded in a user's own log.",
         "x-audit-action": "superadmin.removed"
+      },
+      "SuperadminRemovedFrame": {
+        "description": "`superadmin.removed`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SuperadminChanged"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "superadmin.removed"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "superadmin.removed"
       },
       "SuperadminStanding": {
         "description": "Whether the caller is a superadmin (SUPERADMINS-006).",

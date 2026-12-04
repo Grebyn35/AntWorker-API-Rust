@@ -16,6 +16,7 @@ use platform::{
 use super::{
     audit,
     error::SuperadminsError,
+    events::{SUPERADMIN_ADDED, SUPERADMIN_REMOVED, SuperadminChanged},
     model::{Change, Listed, Refusal, SuperadminStanding},
     repo,
 };
@@ -62,9 +63,10 @@ pub(super) async fn standing(
 }
 
 /// Makes the account that holds `email` a superadmin, or ends its being one, as `change` says,
-/// in one unit of work on `database`, which records it in the account's own log with no actor;
-/// or reports why it changed nothing. With `email_on`, only an account that has proved the
-/// address becomes one (SUPERADMINS-001 to SUPERADMINS-003).
+/// in one unit of work on `database`, which records it in the account's own log with no actor,
+/// and publishes its event to that user's streams; or reports why it changed nothing. With
+/// `email_on`, only an account that has proved the address becomes one (SUPERADMINS-001 to
+/// SUPERADMINS-003).
 pub(crate) async fn change(
     database: &Database,
     email_on: bool,
@@ -89,21 +91,23 @@ pub(crate) async fn change(
     let Some((user, address)) = holder else {
         return Ok(Err(Refusal::NoAccount));
     };
-    let action = match change {
+    let (action, event) = match change {
         Change::Add if email_on && !address.verified => {
             return Ok(Err(Refusal::AddressUnproved));
         }
         Change::Add if !repo::insert(&mut uow, user).await? => {
             return Ok(Err(Refusal::AlreadySuperadmin));
         }
-        Change::Add => audit::SUPERADMIN_ADDED,
+        Change::Add => (audit::SUPERADMIN_ADDED, &SUPERADMIN_ADDED),
         Change::Remove if !repo::delete(&mut uow, user).await? => {
             return Ok(Err(Refusal::NotSuperadmin));
         }
-        Change::Remove => audit::SUPERADMIN_REMOVED,
+        Change::Remove => (audit::SUPERADMIN_REMOVED, &SUPERADMIN_REMOVED),
     };
     let entry = Entry::new(action, audit::USER, user.uuid());
     log::record(&mut uow, AuditScope::attempt(user), entry).await?;
+    uow.publish_to_user(event, user, &SuperadminChanged { user_id: user })
+        .await?;
     uow.commit().await?;
     Ok(Ok(()))
 }

@@ -4,6 +4,7 @@
 
 mod audit;
 mod error;
+mod events;
 mod model;
 mod personal_data;
 mod repo;

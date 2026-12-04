@@ -82,6 +82,18 @@ async fn entries(api: &Api, action: &str) -> (Vec<String>, usize) {
     (entries, audit::with_a_client(api.database(), action).await)
 }
 
+/// The scope, user and payload of each event named `name`, the oldest first.
+async fn events(api: &Api, name: &str) -> Vec<String> {
+    reads(
+        api,
+        &format!(
+            "SELECT scope || ' ' || user_id || ' ' || payload::text FROM events \
+             WHERE name = '{name}' ORDER BY position"
+        ),
+    )
+    .await
+}
+
 /// Whether `user` reads that they are a superadmin (SUPERADMINS-006).
 async fn standing(api: &Api, user: &SignedIn) -> Value {
     let response = api
@@ -197,6 +209,40 @@ async fn superadmins_001_add_makes_the_account_that_holds_the_address_a_superadm
 }
 
 #[tokio::test]
+async fn superadmins_001_add_tells_the_streams_of_the_user_it_made_a_superadmin() {
+    let api = Api::new().await;
+    let (her_address, his_address) = (mailbox::address("ada"), mailbox::address("bob"));
+    let ada = users::register(&api, &her_address).await;
+    let bob = users::register(&api, &his_address).await;
+    let mut hers = streams::opened(&api, &ada).await;
+    let mut his = streams::opened(&api, &bob).await;
+
+    let first = operator::run(&api, AREA, &SENDS_EMAIL, &["add", &her_address]).await;
+    let second = operator::run(&api, AREA, &SENDS_EMAIL, &["add", &his_address]).await;
+    let told_her = hers.event().await;
+    // Bob's event committed after Ada's, so a stream of his that got hers would read it first.
+    let told_him = his.event().await;
+
+    assert_eq!(first.status.code(), Some(0), "{}", printed(&first));
+    assert_eq!(second.status.code(), Some(0), "{}", printed(&second));
+    let (her, him) = (&ada.user_id, &bob.user_id);
+    for (told, user) in [(&told_her, her), (&told_him, him)] {
+        assert_eq!(told.event.as_deref(), Some("superadmin.added"));
+        assert_eq!(told.payload(), &json!({ "user_id": user }));
+        // No request published it (REALTIME-002).
+        assert_eq!(told.data.as_ref().unwrap()["trace_id"], Value::Null);
+    }
+    assert_eq!(
+        events(&api, "superadmin.added").await,
+        [
+            format!("user {her} {{\"user_id\": \"{her}\"}}"),
+            format!("user {him} {{\"user_id\": \"{him}\"}}")
+        ]
+    );
+    assert!(events(&api, "superadmin.removed").await.is_empty());
+}
+
+#[tokio::test]
 async fn superadmins_002_add_changes_nothing_for_what_names_no_account() {
     let api = Api::new().await;
     users::register(&api, &mailbox::address("ada")).await;
@@ -219,6 +265,7 @@ async fn superadmins_002_add_changes_nothing_for_what_names_no_account() {
     );
     assert!(superadmins_of(&api).await.is_empty());
     assert!(entries(&api, "superadmin.added").await.0.is_empty());
+    assert!(events(&api, "superadmin.added").await.is_empty());
 }
 
 #[tokio::test]
@@ -238,6 +285,7 @@ async fn superadmins_002_with_email_on_an_account_that_has_not_proved_its_addres
     );
     assert!(superadmins_of(&api).await.is_empty());
     assert!(entries(&api, "superadmin.added").await.0.is_empty());
+    assert!(events(&api, "superadmin.added").await.is_empty());
 }
 
 #[tokio::test]
@@ -284,6 +332,7 @@ async fn superadmins_002_an_account_that_is_a_superadmin_already_stays_one() {
     );
     assert_eq!(superadmins_of(&api).await, [ada.user_id]);
     assert_eq!(entries(&api, "superadmin.added").await.0.len(), 1);
+    assert_eq!(events(&api, "superadmin.added").await.len(), 1);
 }
 
 #[tokio::test]
@@ -323,6 +372,32 @@ async fn superadmins_003_remove_ends_the_account_s_being_a_superadmin() {
 }
 
 #[tokio::test]
+async fn superadmins_003_remove_tells_the_streams_of_the_user_it_ended_as_a_superadmin() {
+    let api = Api::new().await;
+    let address = mailbox::address("ada");
+    let ada = users::register(&api, &address).await;
+    let grace = users::register(&api, &mailbox::address("grace")).await;
+    // Two superadmins, whom no run of the subcommand made, so no event tells of either yet.
+    superadmins::make(&api, &ada).await;
+    superadmins::make(&api, &grace).await;
+    let mut hers = streams::opened(&api, &ada).await;
+
+    let removed = operator::run(&api, AREA, &SENDS_EMAIL, &["remove", &address]).await;
+    let told = hers.event().await;
+
+    assert_eq!(removed.status.code(), Some(0), "{}", printed(&removed));
+    let user = &ada.user_id;
+    assert_eq!(told.event.as_deref(), Some("superadmin.removed"));
+    assert_eq!(told.payload(), &json!({ "user_id": user }));
+    assert_eq!(
+        events(&api, "superadmin.removed").await,
+        [format!("user {user} {{\"user_id\": \"{user}\"}}")]
+    );
+    assert!(events(&api, "superadmin.added").await.is_empty());
+    assert_eq!(superadmins_of(&api).await, [grace.user_id]);
+}
+
+#[tokio::test]
 async fn superadmins_003_remove_changes_nothing_for_an_account_that_is_no_superadmin() {
     let api = Api::new().await;
     let address = mailbox::address("ada");
@@ -355,6 +430,7 @@ async fn superadmins_003_remove_changes_nothing_for_an_account_that_is_no_supera
     );
     assert_eq!(superadmins_of(&api).await, [grace.user_id]);
     assert!(entries(&api, "superadmin.removed").await.0.is_empty());
+    assert!(events(&api, "superadmin.removed").await.is_empty());
 }
 
 #[tokio::test]

@@ -3,7 +3,8 @@
 
 use super::{Api, second_factors, users::SignedIn};
 
-/// Makes `user` a superadmin, as an operator's run of `superadmin add` does.
+/// Makes `user` a superadmin, by the row that an operator's run of `superadmin add` inserts,
+/// without the run's entry and its event.
 pub async fn make(api: &Api, user: &SignedIn) {
     api.database()
         .owner_executes(&format!(
