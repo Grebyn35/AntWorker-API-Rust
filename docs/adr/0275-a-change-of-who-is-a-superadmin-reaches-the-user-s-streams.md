@@ -30,4 +30,4 @@ The owner decided on 2026-12-04 that the two changes publish events. Their names
 
 ## Status
 
-Proposed.
+Accepted.
