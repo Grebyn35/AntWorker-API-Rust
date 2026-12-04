@@ -266,8 +266,8 @@ where
     }
     // end part: files
 
-    /// Registers `events`, which the module's routes publish or send, in the event catalog of
-    /// the routes' document (REALTIME-008).
+    /// Registers `events`, which the module publishes or its stream sends, in the event catalog
+    /// of the routes' document (REALTIME-008).
     #[must_use]
     pub fn events(mut self, events: &[&dyn Catalogued]) -> Self {
         let components = self

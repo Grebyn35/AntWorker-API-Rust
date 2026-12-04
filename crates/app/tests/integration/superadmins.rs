@@ -389,6 +389,8 @@ async fn superadmins_003_remove_tells_the_streams_of_the_user_it_ended_as_a_supe
     let user = &ada.user_id;
     assert_eq!(told.event.as_deref(), Some("superadmin.removed"));
     assert_eq!(told.payload(), &json!({ "user_id": user }));
+    // No request published it (REALTIME-002).
+    assert_eq!(told.data.as_ref().unwrap()["trace_id"], Value::Null);
     assert_eq!(
         events(&api, "superadmin.removed").await,
         [format!("user {user} {{\"user_id\": \"{user}\"}}")]

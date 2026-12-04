@@ -1,5 +1,5 @@
-//! Builders of superadmins, through the `owner` connection, for the tests of what a superadmin's
-//! routes serve (TEST-09). The tests of the subcommand make theirs through the binary.
+//! Builders of superadmins, through the `owner` connection (TEST-09), for a test that needs a
+//! superadmin, and not the run of the subcommand that makes one.
 
 use super::{Api, second_factors, users::SignedIn};
 
