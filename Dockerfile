@@ -38,10 +38,15 @@ FROM tools AS build
 ENV SQLX_OFFLINE=true
 COPY --from=planner /src/recipe.json recipe.json
 RUN cargo chef cook --release --locked --zigbuild --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl --package app --bin antworker-api --recipe-path recipe.json
-# The license texts of what the binary is built from (OPS-23), written from the manifests and the
-# lock that cargo-chef left here, so a change to the API's own code leaves this layer cached too.
+# The license texts of what the binary is built from (OPS-23). The crates' come by the manifests
+# and the lock that cargo-chef left here, so a change to the API's own code leaves this layer
+# cached too: cargo-about writes their texts, and the loop copies the NOTICE files of their
+# packages. The others are copies too: of the licenses beside the data that the code includes,
+# and of files of the toolchain and of zig.
 COPY about.toml about.hbs ./
+COPY crates/app/data/*.LICENSE /out/licenses/data/
 RUN mkdir -p /out/licenses/rust /out/licenses/zig \
+    && chmod 0644 /out/licenses/data/*.LICENSE \
     && cargo about generate --locked --fail --config about.toml --manifest-path crates/app/Cargo.toml --output-file /out/licenses/crates.txt about.hbs \
     && cargo tree --locked --package app --edges normal,build --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl --prefix none --format '{p}' > /tmp/crates \
     && sed -n 's/^\([^ ]*\) v\([^ ]*\).*$/\1-\2/p' /tmp/crates | sort -u | while read -r package; do \
@@ -64,7 +69,6 @@ RUN cargo auditable zigbuild --release --locked --package app --bin antworker-ap
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
 ARG TARGETARCH
 COPY --from=build /out/licenses /licenses
-COPY --chmod=0644 crates/app/data/*.LICENSE /licenses/data/
 COPY --from=build /out/$TARGETARCH/antworker-api /usr/local/bin/antworker-api
 USER 65532:65532
 # health waits up to 3 seconds for the connection, and up to 3 for each read of the answer

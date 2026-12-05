@@ -2,14 +2,14 @@ The license texts of the crates that this image's binary is built from.
 
 cargo-about wrote this file as the image was built. Each block below starts with a line that
 holds a license's identifier between two runs of four equals signs. It names the crates that are
-taken under that license with one text, and then gives the text: as a file of each crate's package
-holds it, or the license's standard text, where cargo-about found none in the package.
+taken under that license with one text, and then gives the text: as a file of each of those crates
+holds it, or the license's standard text, where cargo-about found no such file.
 {{#each licenses}}
 
 ==== {{{id}}} ====
 {{{name}}}
 {{#if source_path}}
-Text: a file of the package
+Text: a file of the crate's
 {{else}}
 Text: the license's standard text
 {{/if}}

@@ -29,18 +29,18 @@ The alternatives were:
 
 ## Decision
 
-The API's image holds, in `/licenses`, the license texts of what its binary is built from, as OPS-23 lists them: the crates', which cargo-about writes into `crates.txt` through `about.hbs`, with each `NOTICE` file of a crate's package; the standard library's, as the pinned toolchain holds them; those of what zig links in, as the pinned zig's archive holds them; and the license of each file of another maker's that the code includes, which stands beside the file in `crates/app/data/`. The image's build writes all but the last, from the manifests and the lock that it compiles the dependencies from, in a layer that both platforms' images share.
+The API's image holds, in `/licenses`, the license texts of what its binary is built from, as OPS-23 lists them: the crates', which cargo-about writes into `crates.txt` through `about.hbs`, with each `NOTICE` file of a crate's package; the standard library's, as the pinned toolchain holds them; those of what zig links in, as the pinned zig's archive holds them; and the license of each file of another maker's that the code includes, which stands beside the file in `crates/app/data/`. The image's build puts them into one layer, which both platforms' images share: it writes the crates' from the manifests and the lock that it compiles the dependencies from, and copies the others.
 
-`about.toml` lists the licenses that CODE-13 allows, Apache-2.0 first, so a crate that offers it is taken under it. A standard text stands for Apache-2.0 alone: the end-to-end test of OPS-23 fails on one of another license, until a `clarify` table of `about.toml` names the file that holds the crate's own text. The same test compares `crates.txt` with the crates that `cargo tree` lists as normal and build dependencies of `app` for the image's targets, and reads which licenses the standard library's file names for the library's own files. It doesn't compare with the SBOM, which lists crates that no build compiles.
+`about.toml` lists the licenses that `deny.toml` allows, Apache-2.0 first, so a crate that offers it is taken under it. A standard text stands for Apache-2.0 alone: the end-to-end test of OPS-23 fails on one of another license, until a `clarify` table of `about.toml` names the file that holds the crate's own text. The same test compares `crates.txt` with the crates that `cargo tree` lists as normal and build dependencies of `app` for the image's targets, and reads which licenses the standard library's file names for the library's own files. It doesn't compare with the SBOM, which lists crates that no build compiles.
 
 The owner decided on 2026-12-05 that the template guarantees the texts in its published image. The files, their place, the tool and the test were decided as the developer's choice within it.
 
 ## Consequences
 
-- A crate that a product adds brings its license text into the next image that is built. The image's build fails on a crate whose license `about.toml`'s list doesn't satisfy, and a license that joins CODE-13's list joins that one.
+- A crate that a product adds brings its license text into the next image that is built. The image's build fails on a crate whose license `about.toml`'s list doesn't satisfy, and the end-to-end tests fail while that list and `deny.toml`'s differ, so a license that joins CODE-13's list joins both.
 - A crate under a license other than Apache-2.0 in whose package cargo-about finds no text of it fails the end-to-end test, until `about.toml` holds a `clarify` table for it. One whose table names a file of the crate's repository has cargo-about fetch that file as the image is built.
 - A file of another maker's that a product has its code include goes into `crates/app/data/`, with its license beside it.
-- The image grows by its `/licenses`, 1,990,331 bytes when this was decided, of which the standard library's file is 1,512,515.
+- The image grows by its `/licenses`, 1,990,324 bytes when this was decided, of which the standard library's file is 1,512,515.
 - An update of the toolchain or of zig brings the files of the new one. The end-to-end test fails when the standard library's file names a license for the library's own files whose text the build doesn't copy.
 - The SBOM goes on naming no license, and on listing the six crates that no build compiles: its generator reads what the binary records.
 - The Postgres image, with what the official image holds, and the images of other makers that the reference deployment runs, stay as they are.

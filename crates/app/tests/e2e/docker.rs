@@ -73,6 +73,15 @@ pub fn postgres_network() -> String {
         .clone()
 }
 
+/// A file or a directory of a container: its path from the directory that holds the path that
+/// was asked for, whether it is a directory, the bits of its mode, and a file's bytes.
+pub struct Entry {
+    pub path: String,
+    pub directory: bool,
+    pub mode: u32,
+    pub bytes: Vec<u8>,
+}
+
 /// A running container. Dropping it removes the container.
 pub struct Container {
     id: String,
@@ -93,20 +102,21 @@ impl Container {
         &self.id
     }
 
-    /// The regular files at and under `path` in the container, also once it has ended, each with
-    /// its path from the directory that holds `path` and its bytes. Panics on an entry that is
-    /// neither a file nor a directory, and on a path of more than 100 bytes.
-    pub fn files(&self, path: &str) -> Vec<(String, Vec<u8>)> {
+    /// The files and the directories at and under `path` in the container, also once it has ended.
+    /// Panics with what `docker cp` wrote when it fails, on an entry that is neither a file nor a
+    /// directory, and on a path of more than 100 bytes.
+    pub fn entries(&self, path: &str) -> Vec<Entry> {
         let output = Command::new("docker")
             .args(["cp", &format!("{}:{path}", self.id), "-"])
             .output()
             .expect("run docker cp");
         assert!(output.status.success(), "{}", lossy(&output));
-        // `docker cp` writes a tar archive: for each entry a header of 512 bytes, with its name in
-        // the first 100, its size in octal from byte 124, its type at byte 156 and what a longer
-        // name goes on with from byte 345, then its bytes, padded to whole blocks of 512. An
-        // entry of another type, as the one that holds a longer name, is refused.
-        let mut files = Vec::new();
+        // `docker cp` writes a tar archive: for each entry a header of 512 bytes, then its bytes,
+        // padded to whole blocks of 512. The header holds the entry's name in its first 100
+        // bytes, its mode in octal from byte 100, its size in octal from byte 124, its type at
+        // byte 156 and, from byte 345, the start of a path that those 100 bytes don't hold. An
+        // entry of another type, as the one that holds a longer path, is refused.
+        let mut entries = Vec::new();
         let mut archive = output.stdout.as_slice();
         while let Some((header, rest)) = archive.split_at_checked(512)
             && header.iter().any(|byte| *byte != 0)
@@ -116,18 +126,22 @@ impl Container {
                     .trim_matches(['\0', ' '])
                     .to_owned()
             };
-            let size = usize::from_str_radix(&field(&header[124..136]), 8).expect("a size");
+            let octal = |bytes: &[u8]| u32::from_str_radix(&field(bytes), 8).expect("a number");
+            let size = usize::try_from(octal(&header[124..136])).expect("a size");
             let name = field(&header[..100]);
             assert!(
                 matches!(header[156], b'0' | b'5' | 0) && field(&header[345..500]).is_empty(),
                 "{path}: {name} is no file or directory with a path of 100 bytes at most"
             );
-            if matches!(header[156], b'0' | 0) {
-                files.push((name, rest[..size].to_vec()));
-            }
+            entries.push(Entry {
+                path: name,
+                directory: header[156] == b'5',
+                mode: octal(&header[100..108]),
+                bytes: rest[..size].to_vec(),
+            });
             archive = &rest[size.next_multiple_of(512)..];
         }
-        files
+        entries
     }
 
     /// The value of `format`, a Go template, for the container, such as `{{.Config.User}}`.

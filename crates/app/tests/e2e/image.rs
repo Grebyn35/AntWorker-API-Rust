@@ -303,7 +303,7 @@ fn blocks(text: &str) -> Vec<Block> {
         assert!(
             matches!(
                 source,
-                Some("Text: a file of the package" | "Text: the license's standard text")
+                Some("Text: a file of the crate's" | "Text: the license's standard text")
             ),
             "the block of {license} says of its text: {source:?}"
         );
@@ -420,7 +420,23 @@ fn ops_23_the_image_holds_the_license_texts_of_what_its_binary_is_built_from() {
     // The image holds no shell to read a file with: `docker cp` reads the files of a container
     // that printed the binary's help and ended.
     let container = Container::start(&["--platform", image.platform(), &image.on_host(), "--help"]);
-    let files: BTreeMap<String, Vec<u8>> = container.files("/licenses").into_iter().collect();
+    let entries = container.entries("/licenses");
+    let files: BTreeMap<&str, &Vec<u8>> = entries
+        .iter()
+        .filter(|entry| !entry.directory)
+        .map(|entry| (entry.path.as_str(), &entry.bytes))
+        .collect();
+
+    // A directory that every user may list and enter, and a file that every user may read.
+    let closed: Vec<&str> = entries
+        .iter()
+        .filter(|entry| {
+            let open = if entry.directory { 0o555 } else { 0o444 };
+            entry.mode & open != open
+        })
+        .map(|entry| entry.path.as_str())
+        .collect();
+    assert!(closed.is_empty(), "not every user may read {closed:?}");
 
     let crates = files
         .get("licenses/crates.txt")
@@ -460,8 +476,8 @@ fn ops_23_the_image_holds_the_license_texts_of_what_its_binary_is_built_from() {
     for (name, license) in data_licenses() {
         let path = format!("licenses/data/{name}");
         assert_eq!(
-            files.get(&path),
-            Some(&license),
+            files.get(path.as_str()),
+            Some(&&license),
             "{path}: {:?}",
             files.keys()
         );
@@ -475,13 +491,58 @@ fn ops_23_the_image_holds_the_license_texts_of_what_its_binary_is_built_from() {
     }
 }
 
+/// The strings of the array that the line of `toml` that starts with `key` and ` = [` opens, up
+/// to the first `]`. Panics when no line starts so, and on an element that isn't a string between
+/// double quotes, as a comment isn't.
+fn strings<'toml>(toml: &'toml str, key: &str) -> Vec<&'toml str> {
+    let opening = format!("{key} = [");
+    let start = toml
+        .match_indices(&opening)
+        .find(|(index, _)| *index == 0 || toml[..*index].ends_with('\n'))
+        .map(|(index, _)| index + opening.len())
+        .expect("a line that opens the array");
+    toml[start..]
+        .split(']')
+        .next()
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|element| !element.is_empty())
+        .map(|element| {
+            element
+                .strip_prefix('"')
+                .and_then(|rest| rest.strip_suffix('"'))
+                .expect("a string between double quotes")
+        })
+        .collect()
+}
+
+#[test]
+fn ops_23_about_toml_lists_the_licenses_that_deny_toml_allows_apache_2_0_first() {
+    let accepted = strings(include_str!("../../../../about.toml"), "accepted");
+    let allowed = strings(include_str!("../../../../deny.toml"), "allow");
+
+    assert_eq!(accepted.first(), Some(&"Apache-2.0"));
+    assert_eq!(
+        accepted.iter().collect::<BTreeSet<_>>(),
+        allowed.iter().collect::<BTreeSet<_>>()
+    );
+    assert_eq!(
+        strings(
+            "list = [\n    \"one\",\n    \"two\",\n]\nother = [\"three\"]\n",
+            "list"
+        ),
+        ["one", "two"]
+    );
+}
+
 #[test]
 fn ops_23_a_block_says_whether_its_text_is_the_license_s_standard_text_and_names_its_crates() {
     let blocks = blocks(
         "The license texts.\n\n\
          ==== MIT ====\nMIT License\nText: the license's standard text\nCrates:\n  one 1.0.0\n  \
          two 2.0.0-rc.1\n\nCopyright (c) <year> <copyright holders>\n\n\
-         ==== Apache-2.0 ====\nApache License 2.0\nText: a file of the package\nCrates:\n  \
+         ==== Apache-2.0 ====\nApache License 2.0\nText: a file of the crate's\nCrates:\n  \
          three 0.3.0\n\nCrates:\n  not a crate\n",
     );
 
