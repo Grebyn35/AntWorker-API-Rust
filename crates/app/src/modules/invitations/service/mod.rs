@@ -409,10 +409,7 @@ pub(crate) async fn decline(
     let entry = Entry::new(audit::INVITATION_DECLINED, audit::INVITATION, id);
     log::record(&mut uow, scope, entry).await?;
     announce(&mut uow, &published::INVITATION_DECLINED, workspace, id).await?;
-    let (declined, invitee) = (
-        &published::RECEIVED_INVITATION_DECLINED,
-        principal.user_id(),
-    );
-    tell(&mut uow, declined, invitee, workspace, id).await?;
+    let (turned_down, invitee) = (&published::INVITATION_TURNED_DOWN, principal.user_id());
+    tell(&mut uow, turned_down, invitee, workspace, id).await?;
     Ok(uow.commit().await?)
 }

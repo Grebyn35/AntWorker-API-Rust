@@ -923,8 +923,8 @@ async fn test_06_a_test_that_waits_for_a_stream_s_frame_logs_which_one() {
     assert_eq!(after(waits.last()), Some(json!(opening)));
 }
 
-/// The audit actions that the request with the trace ID `trace_id` recorded, in their order, and
-/// the names of the events that it published.
+/// The audit actions that the request with the trace ID `trace_id` recorded, and the names of the
+/// events that it published, each sorted by name.
 async fn recorded_and_published(api: &Api, trace_id: &str) -> (Vec<String>, Vec<String>) {
     let database = api.database();
     let recorded = database
@@ -946,23 +946,24 @@ async fn recorded_and_published(api: &Api, trace_id: &str) -> (Vec<String>, Vec<
 async fn api_21_a_request_that_recorded_a_change_and_published_no_event_fails_the_test() {
     let api = Api::new().await;
     let ada = users::register(&api, "ada@example.com").await;
-    let renamed = users::rename(&api, &ada, "Ada Lovelace", None).await;
-    let trace_id = renamed.trace_id();
-    // The rename as it would stand had it published nothing.
-    api.database()
-        .owner_executes(&format!(
-            "DELETE FROM events WHERE split_part(traceparent, '-', 2) = '{trace_id}'"
-        ))
+    // From here on, the database deletes each event's row as the unit of work that published it
+    // commits, so a request publishes no event, as one whose service published none would.
+    let database = api.database();
+    database
+        .owner_executes(
+            "CREATE FUNCTION drop_event() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS \
+             $$ BEGIN DELETE FROM events WHERE id = NEW.id; RETURN NULL; END $$",
+        )
         .await;
-    let (recorded, published) = recorded_and_published(&api, trace_id).await;
-    assert_eq!(
-        (recorded.as_slice(), published.len()),
-        (["user.renamed".to_owned()].as_slice(), 0),
-        "the rename's entry stands alone"
-    );
+    database
+        .owner_executes(
+            "CREATE CONSTRAINT TRIGGER drop_events AFTER INSERT ON events \
+             DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION drop_event()",
+        )
+        .await;
 
-    api.check_changes_told(&http::Method::PATCH, "/v1/users/me", &renamed)
-        .await;
+    // The client fails the rename as it sends it.
+    users::rename(&api, &ada, "Ada Lovelace", None).await;
 }
 
 #[tokio::test]
@@ -970,13 +971,9 @@ async fn api_21_a_request_passes_with_an_event_or_with_an_action_that_the_list_h
     let api = Api::new().await;
     let ada = users::register(&api, "ada@example.com").await;
 
-    // Each passed the check as the client sent it, and passes it again here.
+    // The client checked each as it sent it, and failed neither.
     let renamed = users::rename(&api, &ada, "Ada Lovelace", None).await;
     let refreshed = users::refresh(&api, &ada.refresh).await;
-    api.check_changes_told(&http::Method::PATCH, "/v1/users/me", &renamed)
-        .await;
-    api.check_changes_told(&http::Method::POST, "/v1/sessions/refresh", &refreshed)
-        .await;
 
     assert_eq!(renamed.status, StatusCode::OK);
     assert_eq!(refreshed.status, StatusCode::OK);

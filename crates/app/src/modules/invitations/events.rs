@@ -27,8 +27,8 @@ pub(super) const INVITATION_WITHDRAWN: UserEvent<AddressedInvitation> =
     UserEvent::new("invitation.withdrawn");
 /// The user declined an invitation to their address, sent to their own streams
 /// (INVITATIONS-017).
-pub(super) const RECEIVED_INVITATION_DECLINED: UserEvent<AddressedInvitation> =
-    UserEvent::new("received_invitation.declined");
+pub(super) const INVITATION_TURNED_DOWN: UserEvent<AddressedInvitation> =
+    UserEvent::new("invitation.turned_down");
 /// A member invited someone, sent to the members who may read the workspace's invitations
 /// (INVITATIONS-001).
 pub(super) const INVITATION_CREATED: WorkspaceEvent<InvitationsRead, InvitationChanged> =

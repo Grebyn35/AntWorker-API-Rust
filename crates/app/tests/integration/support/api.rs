@@ -53,7 +53,7 @@ pub const PEER: &str = "198.51.100.20:50000";
 
 /// The audit actions that a request may record while it publishes no event (API-21): a request
 /// that isn't safe, succeeded, recorded an entry of another action and published no event fails
-/// its test ([`Api::check_changes_told`]). Each group's comment says why the API's requests that
+/// its test (`check_changes_told`). Each group's comment says why the API's requests that
 /// record one of its actions, and publish nothing, need no event.
 pub const UNPUBLISHED: &[&str] = &[
     // A change whose commit closes each stream that its event would reach, or whose account can
@@ -67,14 +67,16 @@ pub const UNPUBLISHED: &[&str] = &[
     "email.verified",
     // A use of a session or of another credential, for what the credential keeps of its use. A
     // change of the password is a proof of who its session's user is too (AUTH-095), and no
-    // route answers a password.
+    // read answers a password.
     "session.refreshed",
     "session.reauthenticated",
     "recovery_code.used",
     "password.changed",
-    // What no route answers: a setup that isn't confirmed, and a sign-in's challenge.
+    // What no read answers: a setup that isn't confirmed, a sign-in's challenge, and the hash
+    // of a password, which a sign-in that answers a challenge stores again (AUTH-014).
     "second_factor.setup_started",
     "sign_in.challenged",
+    "password.rehashed",
 ];
 
 // part: client_telemetry
@@ -733,7 +735,7 @@ impl Api {
     /// Checks that the request that `response` answers told the streams of what it changed
     /// (API-21): when it recorded an audit entry, as its trace ID names them, of an action that
     /// [`UNPUBLISHED`] doesn't hold, it published an event, as its trace ID names them too.
-    pub async fn check_changes_told(&self, method: &Method, path: &str, response: &Response) {
+    async fn check_changes_told(&self, method: &Method, path: &str, response: &Response) {
         let trace_id = response.trace_id();
         let recorded = self
             .database
@@ -757,7 +759,7 @@ impl Api {
             .await;
         assert!(
             published != ["0"],
-            "{method} {path} recorded `{untold}` and published no event: a change of what a route \
+            "{method} {path} recorded `{untold}` and published no event: a change of what a read \
              answers publishes one, and an action that a request may record without one stands \
              in `UNPUBLISHED` (API-21)"
         );

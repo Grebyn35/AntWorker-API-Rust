@@ -1593,6 +1593,9 @@
             "$ref": "#/components/schemas/InvitationRevisedFrame"
           },
           {
+            "$ref": "#/components/schemas/InvitationTurnedDownFrame"
+          },
+          {
             "$ref": "#/components/schemas/InvitationUpdatedFrame"
           },
           {
@@ -1615,9 +1618,6 @@
           },
           {
             "$ref": "#/components/schemas/MembershipCreatedFrame"
-          },
-          {
-            "$ref": "#/components/schemas/ReceivedInvitationDeclinedFrame"
           },
           {
             "$ref": "#/components/schemas/RecoveryCodesIssuedFrame"
@@ -2315,6 +2315,53 @@
         ],
         "description": "`invitation.role_changed`: A member changed the role that an invitation offers. It is recorded in a workspace's log. A workspace's log shows it to a reader whose role holds `invitations.read`.",
         "x-audit-action": "invitation.role_changed"
+      },
+      "InvitationTurnedDownFrame": {
+        "description": "`invitation.turned_down`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/AddressedInvitation"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "invitation.turned_down"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "invitation.turned_down"
       },
       "InvitationUpdatedEntry": {
         "allOf": [
@@ -4701,53 +4748,6 @@
           "inviter_name"
         ],
         "type": "object"
-      },
-      "ReceivedInvitationDeclinedFrame": {
-        "description": "`received_invitation.declined`, a user event: it reaches its user's streams.",
-        "properties": {
-          "data": {
-            "contentMediaType": "application/json",
-            "contentSchema": {
-              "properties": {
-                "data": {
-                  "$ref": "#/components/schemas/AddressedInvitation"
-                },
-                "trace_id": {
-                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                }
-              },
-              "required": [
-                "data",
-                "trace_id"
-              ],
-              "type": "object"
-            },
-            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
-            "type": "string"
-          },
-          "event": {
-            "enum": [
-              "received_invitation.declined"
-            ],
-            "type": "string"
-          },
-          "id": {
-            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
-            "format": "uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "event",
-          "data",
-          "id"
-        ],
-        "type": "object",
-        "x-event": "received_invitation.declined"
       },
       "RecoveryCode": {
         "description": "The 24 characters of the code, of Crockford's base32 alphabet, without regard to case, which hyphens and whitespace may separate.",

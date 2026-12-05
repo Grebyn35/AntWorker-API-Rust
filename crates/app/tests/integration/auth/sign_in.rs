@@ -7,7 +7,7 @@ use serde_json::json;
 use crate::support::{
     Api, Options, TestDatabase, answer_while_holding,
     api::Response,
-    execute_on, limited_while_holding, query_waits_on_a_lock,
+    execute_on, limited_while_holding, query_waits_on_a_lock, second_factors,
     users::{self, PASSWORD, sign_in_from, signing_in},
 };
 
@@ -846,10 +846,9 @@ async fn auth_014_passwords_are_argon2id_hashes_at_the_owasp_minimum() {
     );
 }
 
-#[tokio::test]
-async fn auth_014_a_sign_in_rehashes_a_password_stored_with_other_parameters() {
-    let api = Api::new().await;
-    users::register(&api, "ada@example.com").await;
+/// Stores every password of `api`'s database as the hash of [`PASSWORD`] with other parameters
+/// than AUTH-014's.
+async fn hashed_with_other_parameters(api: &Api) {
     let older = Argon2::new(
         Algorithm::Argon2id,
         Version::V0x13,
@@ -861,6 +860,13 @@ async fn auth_014_a_sign_in_rehashes_a_password_stored_with_other_parameters() {
     api.database()
         .owner_executes(&format!("UPDATE identities SET password_hash = '{older}'"))
         .await;
+}
+
+#[tokio::test]
+async fn auth_014_a_sign_in_rehashes_a_password_stored_with_other_parameters() {
+    let api = Api::new().await;
+    users::register(&api, "ada@example.com").await;
+    hashed_with_other_parameters(&api).await;
 
     let ada = users::new_session(&api, "ada@example.com").await;
 
@@ -875,6 +881,31 @@ async fn auth_014_a_sign_in_rehashes_a_password_stored_with_other_parameters() {
         )
         .await,
         [format!("{0} {0} identity true", ada.user_id)]
+    );
+}
+
+#[tokio::test]
+async fn auth_014_a_sign_in_that_answers_a_challenge_rehashes_the_password_too() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    second_factors::add_app(&api, &ada).await;
+    hashed_with_other_parameters(&api).await;
+
+    // The account has an app, so the sign-in starts no session, and publishes no event.
+    let challenged = users::sign_in(&api, "ada@example.com", PASSWORD).await;
+
+    assert_eq!(challenged.status, 200, "{}", challenged.json());
+    assert!(challenged.json()["challenge"].is_string());
+    let db = api.database();
+    let stored = db.owner_reads("SELECT password_hash FROM identities").await;
+    assert!(stored[0].starts_with("$argon2id$v=19$m=19456,t=2,p=1$"));
+    assert_eq!(
+        db.owner_reads(
+            "SELECT e.user_id || ' ' || e.resource_type || ' ' || (e.resource_id = i.id)::text \
+             FROM audit_entries e, identities i WHERE e.action = 'password.rehashed'"
+        )
+        .await,
+        [format!("{} identity true", ada.user_id)]
     );
 }
 
