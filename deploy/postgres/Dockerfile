@@ -17,8 +17,12 @@ FROM postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc5
 # high, in the 2.41-12+deb13u4 that the build holds. The four packages of the Kerberos libraries,
 # which the server and psql load, come from Debian's security updates at 1.21.3-5+deb13u2, which
 # fixes CVE-2026-112314, CVE-2026-112320 to CVE-2026-112323 and CVE-2026-119079, rated high, in
-# the 1.21.3-5+deb13u1 that the build holds. The build fails once the official image holds one of
-# the three fixes, so each leaves the install with the update of the digest that brings it.
+# the 1.21.3-5+deb13u1 that the build holds. OpenSSL's three packages, whose library the server
+# and psql load, come from Debian's security updates at 3.5.10-1~deb13u1, which fixes
+# CVE-2026-84786, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692, CVE-2026-107493,
+# CVE-2026-107494, CVE-2026-107496, CVE-2026-121482 and CVE-2026-124709, rated high, in the
+# 3.5.7-1~deb13u3 that the build holds. The build fails once the official image holds one of the
+# four fixes, so each leaves the install with the update of the digest that brings it.
 RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zlib1g)" ge 1:1.3.dfsg+really1.3.1-1+deb13u1; then \
         echo "postgres:18.6 holds zlib1g 1.3.1-1+deb13u1 or later: remove it from this install" >&2; exit 1; \
     fi \
@@ -28,10 +32,14 @@ RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zl
     && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libkrb5-3)" ge 1.21.3-5+deb13u2; then \
         echo "postgres:18.6 holds libkrb5-3 1.21.3-5+deb13u2 or later: remove the Kerberos libraries' packages from this install" >&2; exit 1; \
     fi \
+    && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libssl3t64)" ge 3.5.10-1~deb13u1; then \
+        echo "postgres:18.6 holds libssl3t64 3.5.10-1~deb13u1 or later: remove OpenSSL's packages from this install" >&2; exit 1; \
+    fi \
     && apt-get update \
     && apt-get install --yes --no-install-recommends pgbackrest=2.59.3-1.pgdg13+1 ca-certificates=20250419+deb13u1 jq=1.7.1-6+deb13u4 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
         libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5 libc-l10n=2.41-12+deb13u5 locales=2.41-12+deb13u5 \
         libkrb5-3=1.21.3-5+deb13u2 libgssapi-krb5-2=1.21.3-5+deb13u2 libk5crypto3=1.21.3-5+deb13u2 libkrb5support0=1.21.3-5+deb13u2 \
+        libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt /var/log/dpkg.log /var/cache/apt/*.bin
 
 COPY pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
