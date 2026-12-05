@@ -52,6 +52,7 @@ flowchart LR
 ```
 Cargo.toml          workspace manifest, beside Cargo.lock
 rust-toolchain.toml the pinned toolchain; clippy.toml, rustfmt.toml and deny.toml configure its lints, its formatting and cargo-deny
+about.toml          the licenses, and about.hbs the template, that cargo-about writes the image's license texts from (OPS-23)
 justfile            every task, run identically locally and in CI (ADR-0021), with its settings and variables
 just/               the tasks the justfile imports, a file for each group that `just` lists (CODE-08)
 Dockerfile          the image (OPS-13)
@@ -439,7 +440,7 @@ Each of these has a standard in `docs/standards/` with numbered rules. This is t
 | OpenAPI | `utoipa`, `utoipa-axum` | The document comes from the handlers' own annotations, and a route is registered with its documentation (API-14, API-17) |
 | API reference | Swagger UI, from the jsDelivr content delivery network, which the API serves in development only (ADR-0028) | The most widely used reference for OpenAPI documents, under Apache-2.0; on the API's own origin, its requests carry the session's cookies, and it needs no copy in the repository or the image (PLATFORM-052) |
 | Command line | `clap` | The binary's subcommands (ARCH-14) |
-| Container image | BuildKit, through `docker buildx`; zig, through cargo-zigbuild, which compiles both platforms' static binaries against musl on one machine; cargo-chef; cargo-auditable; distroless's static base (ADR-0043) | One build gives both platforms' images, the compiled dependencies stay cached, the scans and the software bill of materials (SBOM) see the binary's crates, and the base has no shell, package manager or C library (OPS-12, OPS-13) |
+| Container image | BuildKit, through `docker buildx`; zig, through cargo-zigbuild, which compiles both platforms' static binaries against musl on one machine; cargo-chef; cargo-auditable; cargo-about; distroless's static base (ADR-0043, ADR-0277) | One build gives both platforms' images, the compiled dependencies stay cached, the scans and the software bill of materials (SBOM) see the binary's crates, the image holds their license texts, and the base has no shell, package manager or C library (OPS-12, OPS-13, OPS-23) |
 | Allocator of the image's binary | `mimalloc`, for the musl targets only | Under musl's own allocator, a replica's memory grows with every request it serves, until the container's memory limit kills it; under mimalloc it stays flat (OPS-16) |
 | Reverse proxy and TLS | Caddy | It obtains and renews certificates through the ACME protocol on its own, and checks the replicas' readiness before it sends them requests (OPS-14, OPS-17) |
 | Deployment | Docker Compose on one server, set up by `deploy/server-setup.sh` and driven by `deploy/deploy.sh`, scripts for any shell of the Portable Operating System Interface (POSIX), which the tasks of `just`'s `server` group, such as `just deploy`, run over Secure Shell (SSH) from a developer's machine (OPS-19) | The server needs only Docker, which the setup installs; the release's files and its signed images are all a deploy takes, with no agent and no checkout on the server (ADR-0045, ADR-0051) |

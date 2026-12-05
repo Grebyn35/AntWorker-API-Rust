@@ -93,6 +93,7 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Documentation set and Claude Code guidance | ADR-0027, ADR-0264 |
 | Template versioning and changelog | ADR-0015, ADR-0029 |
 | License | `Q1` |
+| The license texts of what the image's binary is built from | ADR-0277 |
 
 ## Product domains
 

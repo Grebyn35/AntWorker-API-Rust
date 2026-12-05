@@ -1,0 +1,23 @@
+# cargo-about writes the license texts of the crates that the image's binary is built from, as
+# the image is built, through about.hbs (OPS-23).
+
+# The licenses that CODE-13 allows. A crate that offers a choice of licenses is taken under the
+# first of its choices in this list, and Apache-2.0 comes first: its terms ask a copy for the
+# license's text and for no line of an author's, so its standard text serves a crate whose package
+# holds no file of it (ADR-0277).
+accepted = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+]
+# The image's targets (OPS-12).
+targets = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+# A crate that only tests, examples and benches use reaches no binary.
+ignore-dev-dependencies = true
+# The workspace's own crates are unpublished, and have no license (ADR-0265).
+private = { ignore = true }

@@ -17,8 +17,9 @@ FROM zig-$BUILDARCH AS zig
 
 # rustup installs the toolchain that rust-toolchain.toml pins, whichever one the image holds
 # (CODE-01). cargo-zigbuild builds with zig, cargo-auditable records the crates in the binary for
-# the scans and the software bill of materials (SBOM), and cargo-chef builds the dependencies in a
-# layer of their own, which a change to the API's own code leaves cached.
+# the scans and the software bill of materials (SBOM), cargo-chef builds the dependencies in a
+# layer of their own, which a change to the API's own code leaves cached, and cargo-about writes
+# the crates' license texts (OPS-23).
 FROM --platform=$BUILDPLATFORM rust:1.100.0-slim-trixie@sha256:6f14b2b4b278ec0d50aa1d69541c304ce0f95e0f6268487aa9924af1c2e9aebe AS tools
 COPY --from=zig /zig /opt/zig
 ENV PATH=/opt/zig:$PATH
@@ -26,6 +27,7 @@ WORKDIR /src
 COPY rust-toolchain.toml .
 RUN rustup toolchain install && rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
 RUN cargo install --locked cargo-zigbuild@0.24.0 cargo-auditable@0.7.7 cargo-chef@0.1.78
+RUN cargo install --locked --features=cli cargo-about@0.9.3
 
 FROM tools AS planner
 COPY . .
@@ -36,6 +38,21 @@ FROM tools AS build
 ENV SQLX_OFFLINE=true
 COPY --from=planner /src/recipe.json recipe.json
 RUN cargo chef cook --release --locked --zigbuild --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl --package app --bin antworker-api --recipe-path recipe.json
+# The license texts of what the binary is built from (OPS-23), written from the manifests and the
+# lock that cargo-chef left here, so a change to the API's own code leaves this layer cached too.
+COPY about.toml about.hbs ./
+RUN mkdir -p /out/licenses/rust /out/licenses/zig \
+    && cargo about generate --locked --fail --config about.toml --manifest-path crates/app/Cargo.toml --output-file /out/licenses/crates.txt about.hbs \
+    && cargo tree --locked --package app --edges normal,build --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl --prefix none --format '{p}' > /tmp/crates \
+    && sed -n 's/^\([^ ]*\) v\([^ ]*\).*$/\1-\2/p' /tmp/crates | sort -u | while read -r package; do \
+        for notice in /usr/local/cargo/registry/src/*/"$package"/[Nn][Oo][Tt][Ii][Cc][Ee]*; do \
+            if [ -f "$notice" ]; then mkdir -p "/out/licenses/crates/$package" && cp "$notice" "/out/licenses/crates/$package/" || exit 1; fi; \
+        done; \
+    done \
+    && cd "$(rustc --print sysroot)/share/doc/rust" \
+    && cp --parents COPYRIGHT-library.html licenses/Apache-2.0.txt licenses/MIT.txt licenses/Unicode-3.0.txt licenses/LLVM-exception.txt licenses/BSD-2-Clause.txt /out/licenses/rust/ \
+    && cd /opt/zig \
+    && cp --parents LICENSE lib/libc/musl/COPYRIGHT lib/libunwind/LICENSE.TXT /out/licenses/zig/
 COPY . .
 RUN cargo auditable zigbuild --release --locked --package app --bin antworker-api --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl \
     && mkdir -p /out/amd64 /out/arm64 \
@@ -46,6 +63,7 @@ RUN cargo auditable zigbuild --release --locked --package app --bin antworker-ap
 # and the unprivileged user 65532, and no shell or package manager.
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
 ARG TARGETARCH
+COPY --from=build /out/licenses /licenses
 COPY --from=build /out/$TARGETARCH/antworker-api /usr/local/bin/antworker-api
 USER 65532:65532
 # health waits up to 3 seconds for the connection, and up to 3 for each read of the answer

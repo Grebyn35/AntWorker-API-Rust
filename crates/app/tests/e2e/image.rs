@@ -1,7 +1,10 @@
-//! The images (OPS-12, OPS-13, OPS-17), and the turns of CPU-heavy work in a container
+//! The images (OPS-12, OPS-13, OPS-17, OPS-23), and the turns of CPU-heavy work in a container
 //! (PLATFORM-060).
 
-use std::process::{Command, Output};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    process::{Command, Output},
+};
 
 use serde_json::Value;
 
@@ -271,4 +274,164 @@ fn ops_17_the_postgres_image_holds_the_authorities_that_a_bucket_s_certificate_i
         .parse()
         .unwrap_or(0);
     assert!(certificates > 100, "{authorities}: {}", lossy(&output));
+}
+
+/// A block of the image's `/licenses/crates.txt`, as `about.hbs` writes one: the identifier of
+/// its license, whether its text is the license's standard text, and its crates, each as its
+/// name, a space and its version.
+struct Block {
+    license: String,
+    standard: bool,
+    crates: Vec<String>,
+}
+
+/// The blocks of `text`, the image's `/licenses/crates.txt`. A block starts with a line that holds
+/// its license's identifier between `==== ` and ` ====`; its third line says where its text is
+/// from, and the lines after `Crates:`, up to the first empty one, name its crates.
+fn blocks(text: &str) -> Vec<Block> {
+    let mut blocks = Vec::new();
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
+        let Some(license) = line
+            .strip_prefix("==== ")
+            .and_then(|rest| rest.strip_suffix(" ===="))
+        else {
+            continue;
+        };
+        let source = lines.nth(1);
+        assert!(
+            matches!(
+                source,
+                Some("Text: a file of the package" | "Text: the license's standard text")
+            ),
+            "the block of {license} says of its text: {source:?}"
+        );
+        let standard = source == Some("Text: the license's standard text");
+        assert_eq!(lines.next(), Some("Crates:"), "the block of {license}");
+        blocks.push(Block {
+            license: license.to_owned(),
+            standard,
+            crates: lines
+                .by_ref()
+                .take_while(|line| !line.is_empty())
+                .map(|line| line.trim().to_owned())
+                .collect(),
+        });
+    }
+    blocks
+}
+
+/// The crates from a registry that the image's binary is built from, each as its name, a space
+/// and its version: those that `cargo tree` lists as normal and build dependencies of `app` for
+/// the image's two targets, but the workspace's own, the packages of `Cargo.lock` that name no
+/// source.
+fn built_from() -> BTreeSet<String> {
+    let own: BTreeSet<String> = include_str!("../../../../Cargo.lock")
+        .split("[[package]]")
+        .filter(|package| !package.lines().any(|line| line.starts_with("source = ")))
+        .filter_map(|package| {
+            let value = |key: &str| {
+                package
+                    .lines()
+                    .find_map(|line| line.strip_prefix(key)?.strip_suffix('"'))
+            };
+            Some(format!(
+                "{} {}",
+                value("name = \"")?,
+                value("version = \"")?
+            ))
+        })
+        .collect();
+    let listed = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args(["tree", "--locked", "--package", "app"])
+        .args(["--edges", "normal,build", "--prefix", "none"])
+        .args(["--target", "x86_64-unknown-linux-musl"])
+        .args(["--target", "aarch64-unknown-linux-musl"])
+        .args(["--format", "{p}"])
+        .output()
+        .expect("run cargo tree");
+    assert!(listed.status.success(), "{}", lossy(&listed));
+    String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split(' ');
+            Some(format!(
+                "{} {}",
+                words.next()?,
+                words.next()?.strip_prefix('v')?
+            ))
+        })
+        .filter(|listed| !own.contains(listed))
+        .collect()
+}
+
+/// The identifiers of the licenses that `library`, the toolchain's `COPYRIGHT-library.html`, names
+/// for the standard library's own files: the words of each `License:` line between its headings
+/// with the IDs `in-tree-files` and `out-of-tree-dependencies`, without their parentheses, but
+/// `OR`, `AND` and `WITH`.
+fn library_licenses(library: &str) -> BTreeSet<&str> {
+    library
+        .split("id=\"in-tree-files\"")
+        .nth(1)
+        .and_then(|rest| rest.split("id=\"out-of-tree-dependencies\"").next())
+        .expect("the section of the library's own files")
+        .split("<b>License:</b>")
+        .skip(1)
+        .filter_map(|rest| rest.split('<').next())
+        .flat_map(|expression| expression.split([' ', '(', ')']))
+        .filter(|word| !matches!(*word, "" | "OR" | "AND" | "WITH"))
+        .collect()
+}
+
+#[test]
+fn ops_23_the_image_holds_the_license_texts_of_the_crates_its_binary_is_built_from_and_of_what_zig_links_in()
+ {
+    let image = Pushed::api();
+    let built_from = built_from();
+
+    let container = Container::created(&["--platform", image.platform(), &image.on_host()]);
+    let files: BTreeMap<String, Vec<u8>> = container.files("/licenses").into_iter().collect();
+
+    let crates = files
+        .get("licenses/crates.txt")
+        .map(|bytes| String::from_utf8_lossy(bytes))
+        .expect("/licenses/crates.txt");
+    let blocks = blocks(&crates);
+    let named: BTreeSet<&str> = blocks
+        .iter()
+        .flat_map(|block| block.crates.iter().map(String::as_str))
+        .collect();
+    let unnamed: Vec<&String> = built_from
+        .iter()
+        .filter(|built_from| !named.contains(built_from.as_str()))
+        .collect();
+    let standard: Vec<(&String, &Vec<String>)> = blocks
+        .iter()
+        .filter(|block| block.standard && block.license != "Apache-2.0")
+        .map(|block| (&block.license, &block.crates))
+        .collect();
+    assert!(!built_from.is_empty(), "cargo tree lists no crate");
+    assert!(unnamed.is_empty(), "no block names {unnamed:?}");
+    assert!(
+        standard.is_empty(),
+        "a standard text stands for a file of the crate's: {standard:?}"
+    );
+    let library = files
+        .get("licenses/rust/COPYRIGHT-library.html")
+        .map(|bytes| String::from_utf8_lossy(bytes))
+        .expect("/licenses/rust/COPYRIGHT-library.html");
+    let licenses = library_licenses(&library);
+    assert!(licenses.contains("Apache-2.0"), "{licenses:?}");
+    let held = |path: &str| files.get(path).is_some_and(|bytes| !bytes.is_empty());
+    for license in licenses {
+        let path = format!("licenses/rust/licenses/{license}.txt");
+        assert!(held(&path), "{path}: {:?}", files.keys());
+    }
+    for path in [
+        "licenses/zig/LICENSE",
+        "licenses/zig/lib/libc/musl/COPYRIGHT",
+        "licenses/zig/lib/libunwind/LICENSE.TXT",
+    ] {
+        assert!(held(path), "{path}: {:?}", files.keys());
+    }
 }

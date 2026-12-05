@@ -94,7 +94,7 @@ Git and path dependencies outside the workspace are not allowed.
 - Check: `ci: deny` (`cargo-deny` bans), `ci: check-deps` (each dependency is named in the code its kind builds), plus `review`.
 
 ### CODE-13 Dependency licenses are permissive
-`cargo-deny` allows only permissive licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0. It checks every crate that a build for one of the targets `just deny` names compiles: the platforms a developer builds on, and the image's. Any other license needs a rule change.
+`cargo-deny` allows only permissive licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, 0BSD, ISC, Zlib, Unicode-3.0. It checks every crate that a build for one of the targets `just deny` names compiles: the platforms a developer builds on, and the image's. Any other license needs a rule change, and joins `about.toml`'s list of them too (OPS-23).
 - Why: the template has no license so far, and a copyleft dependency would close off options (owner question Q1).
 - Check: `ci: deny`.
 

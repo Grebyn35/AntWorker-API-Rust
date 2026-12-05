@@ -6,3 +6,5 @@
 !.sqlx
 !crates
 !migrations
+!about.toml
+!about.hbs

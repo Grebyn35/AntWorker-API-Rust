@@ -165,13 +165,13 @@ jobs:
         with:
           tool: just@1.59.0
       - run: just env
-      # BuildKit's cache: the build tools and the compiled dependencies, which change only with
-      # the files in the key.
+      # BuildKit's cache: the build tools, the compiled dependencies and the license texts, which
+      # change only with the files in the key.
       - id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/image-cache
-          key: image-${{ hashFiles('Dockerfile', 'Cargo.lock', 'rust-toolchain.toml', 'compose.yaml') }}
+          key: image-${{ hashFiles('Dockerfile', 'Cargo.lock', 'rust-toolchain.toml', 'about.toml', 'about.hbs', 'compose.yaml') }}
           restore-keys: image-
       - run: just image
         env:

@@ -26,6 +26,8 @@ pub const API_IMAGE: &[&str] = &[
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
+    "about.toml",
+    "about.hbs",
     ".env.example",
     ".sqlx",
     "migrations",
