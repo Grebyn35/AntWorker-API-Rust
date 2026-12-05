@@ -50,4 +50,4 @@ The owner decided on 2026-12-04 that these changes publish events, and that a ru
 
 ## Status
 
-Proposed.
+Accepted.
