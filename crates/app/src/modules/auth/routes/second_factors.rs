@@ -23,6 +23,7 @@ use utoipa_axum::routes;
 use super::{SessionResponse, body_token, created, delivery, held};
 use crate::modules::auth::{
     error::AuthError,
+    events::{RECOVERY_CODES_ISSUED, SECOND_FACTOR_ENABLED, SECOND_FACTOR_REMOVED},
     model::{AppCode, FactorProof, RecoveryCode, TokenDelivery},
     service::{Auth, Challenge, Completion, SecondFactors, Setup},
 };
@@ -30,11 +31,16 @@ use crate::modules::auth::{
 /// The name of the cookie that holds a browser's sign-in challenge, after `__Host-` (AUTH-058).
 pub(super) const CHALLENGE_COOKIE: &str = "sign_in_challenge";
 
-/// The routes of second factors (AUTH-054 to AUTH-064). Reading one's second factors, setting up
-/// an app and confirming the setup serve an account that has none while the deployment requires
-/// one (AUTH-070).
+/// The routes of second factors (AUTH-054 to AUTH-064), and the events that a change of them
+/// publishes (AUTH-110). Reading one's second factors, setting up an app and confirming the
+/// setup serve an account that has none while the deployment requires one (AUTH-070).
 pub(super) fn routes() -> Routes<Arc<Auth>> {
     Routes::new()
+        .events(&[
+            &SECOND_FACTOR_ENABLED,
+            &SECOND_FACTOR_REMOVED,
+            &RECOVERY_CODES_ISSUED,
+        ])
         .public(
             routes!(complete_sign_in),
             &[

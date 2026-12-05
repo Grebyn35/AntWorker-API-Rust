@@ -161,12 +161,16 @@ async fn accounts_020_a_request_answers_202_with_the_pending_export_records_it_a
  {
     let api = Api::new().await;
     let ada = users::register(&api, "ada@example.com").await;
+    let mut stream = streams::opened(&api, &ada).await;
 
     let response = request(&api, &ada).await;
+    let told = stream.event().await;
 
     assert_eq!(response.status, 202);
     let export = response.json();
     let id = export["id"].as_str().unwrap();
+    assert_eq!(told.event.as_deref(), Some("export.requested"));
+    assert_eq!(told.payload(), &json!({ "export_id": id }));
     assert_eq!(
         response.header("location"),
         format!("/v1/users/me/exports/{id}")
@@ -226,6 +230,7 @@ async fn accounts_020_a_session_that_proved_its_user_more_than_5_minutes_ago_is_
         .await,
         "0"
     );
+    assert!(event_users(&api, "export.requested").await.is_empty());
     // The refusal took nothing of the day's one export: once the session proves its user again,
     // the request is let through (ACCOUNTS-021).
     let reauthenticated = users::reauthenticate(&api, &ada, users::PASSWORD).await;
@@ -250,8 +255,17 @@ async fn accounts_021_a_second_request_within_24_hours_answers_429_and_creates_n
     assert_eq!(again.header("ratelimit-policy"), "\"export\";q=1;w=86400");
     let exports = one(&api, "SELECT count(*)::text FROM exports").await;
     assert_eq!(exports, "1");
-    // Each user has a bucket of their own.
+    assert_eq!(
+        event_users(&api, "export.requested").await,
+        std::slice::from_ref(&ada.user_id),
+        "the refused request published nothing"
+    );
+    // Each user has a bucket of their own, and each request's event goes to its own user.
     assert_eq!(request(&api, &grace).await.status, 202);
+    assert_eq!(
+        event_users(&api, "export.requested").await,
+        [ada.user_id, grace.user_id]
+    );
 }
 
 #[tokio::test]
@@ -402,11 +416,11 @@ async fn accounts_023_the_job_builds_the_archive_makes_the_export_ready_and_publ
     let api = Api::new().await;
     let address = mailbox::address("ada");
     let ada = users::register(&api, &address).await;
-    let mut stream = streams::opened(&api, &ada).await;
     let id = request(&api, &ada).await.json()["id"]
         .as_str()
         .unwrap()
         .to_owned();
+    let mut stream = streams::opened(&api, &ada).await;
 
     api.run_jobs().await;
 
@@ -468,11 +482,11 @@ async fn accounts_023_the_job_builds_the_archive_makes_the_export_ready_and_publ
 async fn accounts_023_a_last_attempt_that_fails_makes_the_export_failed_and_publishes_it() {
     let api = Api::new().await;
     let ada = users::register(&api, "ada@example.com").await;
-    let mut stream = streams::opened(&api, &ada).await;
     let id = request(&api, &ada).await.json()["id"]
         .as_str()
         .unwrap()
         .to_owned();
+    let mut stream = streams::opened(&api, &ada).await;
     // The job's tenth attempt, the last, whose contract of `auth` can't read the sessions.
     api.database()
         .owner_executes("UPDATE jobs SET attempts = 9 WHERE kind = 'accounts.export'")
@@ -578,14 +592,15 @@ async fn accounts_023_a_run_of_a_job_whose_export_is_gone_changes_nothing() {
 
     api.run_jobs().await;
 
+    // Of an export's events, the request's alone stands: the run published none.
     let left = one(
         &api,
         "SELECT (SELECT count(*) FROM exports) || ' ' || (SELECT count(*) FROM export_entries) \
          || ' ' || (SELECT count(*) FROM jobs) || ' ' || \
-         (SELECT count(*) FROM events WHERE name LIKE 'export.%')",
+         (SELECT string_agg(name, ' ') FROM events WHERE name LIKE 'export.%')",
     )
     .await;
-    assert_eq!(left, "0 0 0 0");
+    assert_eq!(left, "0 0 0 export.requested");
 }
 
 #[tokio::test]

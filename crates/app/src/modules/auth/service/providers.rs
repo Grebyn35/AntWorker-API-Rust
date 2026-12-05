@@ -134,6 +134,7 @@ impl Auth {
                 Entry::new(audit::EMAIL_VERIFIED, audit::USER, user_id.uuid()),
             )
             .await?;
+            accounts::publish_verified(&mut uow, user_id).await?;
         }
         let trusted = self
             .trusted_in(

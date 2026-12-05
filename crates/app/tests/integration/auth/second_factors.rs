@@ -10,9 +10,10 @@ use crate::support::{
     audit, mailbox, password_reset,
     providers::{self, gives, identity},
     second_factors::{
-        self, App, add_app, code, confirm, forget_steps, new_codes, other_code, read,
+        self, App, add_app, changes_told, code, confirm, forget_steps, new_codes, other_code, read,
         reauthenticate, remove, second_factor_rows, start_setup, with_a_challenge,
     },
+    streams,
     upstream::Upstream,
     users::{self, PASSWORD, SignedIn},
     with_fields,
@@ -1104,5 +1105,132 @@ async fn auth_068_a_recovery_code_used_on_each_route_that_checks_one_tells_the_a
             .is_empty(),
             "{proof:?}"
         );
+    }
+}
+
+#[tokio::test]
+async fn auth_110_a_setup_new_codes_and_a_removal_each_reach_the_user_s_streams() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    // A second session of hers, as on another device, whose stream is told as the first's is.
+    let other = users::new_session(&api, "ada@example.com").await;
+    let mut first = streams::opened(&api, &ada).await;
+    let mut second = streams::opened(&api, &other).await;
+
+    add_app(&api, &ada).await;
+    let codes = new_codes(&api, &ada).await;
+    let removal = remove(&api, &ada).await;
+    let told = [first.events(3).await, second.events(3).await];
+
+    assert_eq!(codes.status, 200);
+    assert_eq!(removal.status, 204);
+    let payload = json!({ "user_id": ada.user_id });
+    for frames in told {
+        let frames: Vec<(Option<&str>, &Value)> = frames
+            .iter()
+            .map(|frame| (frame.event.as_deref(), frame.payload()))
+            .collect();
+        assert_eq!(
+            frames,
+            [
+                (Some("second_factor.enabled"), &payload),
+                (Some("recovery_codes.issued"), &payload),
+                (Some("second_factor.removed"), &payload),
+            ]
+        );
+    }
+}
+
+#[tokio::test]
+async fn auth_110_each_change_s_event_goes_to_its_user_s_streams_alone() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    let bob = users::register(&api, "bob@example.com").await;
+    let mut bobs = streams::opened(&api, &bob).await;
+
+    add_app(&api, &ada).await;
+    let codes = new_codes(&api, &ada).await;
+    let removal = remove(&api, &ada).await;
+    add_app(&api, &bob).await;
+    // The first event of Bob's stream is his own: none of Ada's three reached it.
+    let first = bobs.event().await;
+
+    assert_eq!(codes.status, 200);
+    assert_eq!(removal.status, 204);
+    let (ada_id, bob_id) = (&ada.user_id, &bob.user_id);
+    assert_eq!(first.event.as_deref(), Some("second_factor.enabled"));
+    assert_eq!(first.payload(), &json!({ "user_id": bob_id }));
+    assert_eq!(
+        changes_told(&api).await,
+        [
+            format!("second_factor.enabled {ada_id} {ada_id}"),
+            format!("recovery_codes.issued {ada_id} {ada_id}"),
+            format!("second_factor.removed {ada_id} {ada_id}"),
+            format!("second_factor.enabled {bob_id} {bob_id}"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn auth_110_a_request_that_makes_no_change_publishes_none_of_them() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+
+    // A removal and new codes for an account without an app, and a setup's wrong code.
+    let nothing = remove(&api, &ada).await;
+    let no_app = new_codes(&api, &ada).await;
+    let setup = start_setup(&api, &ada).await;
+    let secret = setup.json()["secret"].as_str().unwrap().to_owned();
+    let wrong = confirm(&api, &ada, &other_code(&code(&api, &secret).await)).await;
+    let before_an_app = changes_told(&api).await;
+    // With an app, new codes and a removal whose session proved its user too long ago.
+    add_app(&api, &ada).await;
+    users::authenticated_ago(&api, &ada, 10).await;
+    let unproved = [new_codes(&api, &ada).await, remove(&api, &ada).await];
+
+    assert_eq!(nothing.status, 204);
+    assert_eq!(
+        reads(
+            &api,
+            &format!(
+                "SELECT name FROM events WHERE split_part(traceparent, '-', 2) = '{}'",
+                nothing.trace_id()
+            )
+        )
+        .await,
+        [] as [String; 0],
+        "a removal for an account without an app publishes nothing"
+    );
+    assert_eq!(no_app.status, 409);
+    assert_eq!(wrong.status, 422);
+    assert_eq!(before_an_app, [] as [String; 0]);
+    for response in &unproved {
+        assert_eq!(response.status, 403, "{}", response.json());
+    }
+    let ada_id = &ada.user_id;
+    assert_eq!(
+        changes_told(&api).await,
+        [format!("second_factor.enabled {ada_id} {ada_id}")],
+        "the setup's alone"
+    );
+}
+
+#[tokio::test]
+async fn auth_110_a_use_of_a_recovery_code_publishes_none_of_them() {
+    for proof in Proof::ALL {
+        let mut prover = Prover::arrange(proof, true).await;
+        let before = changes_told(&prover.api).await;
+        let code = prover.app.recovery_codes[0].clone();
+
+        let used = prover.send(json!({ "recovery_code": code })).await;
+
+        assert!(used.status.is_success(), "{proof:?}: {}", used.json());
+        let user_id = &prover.user.user_id;
+        assert_eq!(
+            before,
+            [format!("second_factor.enabled {user_id} {user_id}")],
+            "{proof:?}: the setup's"
+        );
+        assert_eq!(changes_told(&prover.api).await, before, "{proof:?}");
     }
 }

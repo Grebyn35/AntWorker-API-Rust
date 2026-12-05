@@ -51,6 +51,29 @@ pub const ENCRYPTION_KEYS: &str = "1:BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc
 /// The address the tests' requests come from, unless a test names another.
 pub const PEER: &str = "198.51.100.20:50000";
 
+/// The audit actions whose change API-21 gives no event: a request that recorded an entry of
+/// another action, and published no event, fails its test ([`Api::check_changes_told`]).
+pub const UNPUBLISHED: &[&str] = &[
+    // A change whose commit closes each stream that its event would reach, or whose account can
+    // open none until it is made: a reset ends every session of its user, a deletion of a
+    // workspace ends every membership of it, and an account that confirms a code that proves its
+    // address is served no stream before. A sign-in through a provider that proves an address
+    // records the last too, and publishes `user.updated` (AUTH-075).
+    "password.reset",
+    "workspace.deleted",
+    "email.verified",
+    // A use of a session or of another credential, for what the credential keeps of its use. A
+    // change of the password is a proof of who its session's user is too (AUTH-095), and no
+    // route answers a password.
+    "session.refreshed",
+    "session.reauthenticated",
+    "recovery_code.used",
+    "password.changed",
+    // What no route answers: a setup that isn't confirmed, and a sign-in's challenge.
+    "second_factor.setup_started",
+    "sign_in.challenged",
+];
+
 // part: client_telemetry
 /// The route of a user's consent to the telemetry of their clients.
 pub const CONSENT: &str = "/v1/users/me/telemetry-consent";
@@ -704,6 +727,39 @@ impl Api {
         }
     }
 
+    /// Checks that the request that `response` answers told the streams of what it changed
+    /// (API-21): when it recorded an audit entry, as its trace ID names them, of an action that
+    /// [`UNPUBLISHED`] doesn't hold, it published an event, as its trace ID names them too.
+    pub async fn check_changes_told(&self, method: &Method, path: &str, response: &Response) {
+        let trace_id = response.trace_id();
+        let recorded = self
+            .database
+            .owner_reads(&format!(
+                "SELECT DISTINCT action FROM audit_entries WHERE trace_id = '{trace_id}' \
+                 ORDER BY action"
+            ))
+            .await;
+        let Some(untold) = recorded
+            .iter()
+            .find(|action| !UNPUBLISHED.contains(&action.as_str()))
+        else {
+            return;
+        };
+        let published = self
+            .database
+            .owner_reads(&format!(
+                "SELECT count(*)::text FROM events \
+                 WHERE split_part(traceparent, '-', 2) = '{trace_id}'"
+            ))
+            .await;
+        assert!(
+            published != ["0"],
+            "{method} {path} recorded `{untold}` and published no event: a change of what a route \
+             answers publishes one, and an action whose change needs none stands in the tests' \
+             client's list (API-21)"
+        );
+    }
+
     /// A request with `method` to `path`, which may hold a query.
     pub fn request(&self, method: Method, path: &str) -> Call<'_> {
         Call {
@@ -815,6 +871,9 @@ impl Call<'_> {
                 .await;
             self.api
                 .check_log_permissions(&self.method, &self.path, &response)
+                .await;
+            self.api
+                .check_changes_told(&self.method, &self.path, &response)
                 .await;
         }
         response

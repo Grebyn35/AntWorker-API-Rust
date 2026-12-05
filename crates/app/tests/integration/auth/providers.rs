@@ -12,11 +12,22 @@ use crate::support::{
         self, VERIFIER, gives, grant, identity, kept_token_logged, reauthenticate, sign_in,
         signed_in,
     },
-    second_factors,
+    second_factors, streams,
     upstream::Upstream,
     users::{self, PASSWORD, SignedIn, at_once, one_session_on_the_laptop},
     with_fields,
 };
+
+/// The `user.updated` events, each as the user whose streams it goes to and the user that its
+/// payload names.
+async fn records_updated(api: &Api) -> Vec<String> {
+    api.database()
+        .owner_reads(
+            "SELECT user_id || ' ' || (payload->>'user_id') FROM events \
+             WHERE name = 'user.updated' ORDER BY position",
+        )
+        .await
+}
 
 /// The redirect URI of the stand-in's second client, whose tokens don't lapse.
 const SECOND_REDIRECT_URI: &str = "https://second.example.com/callback";
@@ -317,6 +328,32 @@ async fn auth_075_a_sign_in_whose_provider_proves_the_account_s_address_proves_i
         entries(&api, "email.verified").await,
         [format!("user {ada} - user {ada} {{}}")]
     );
+    assert_eq!(records_updated(&api).await, [format!("{ada} {ada}")]);
+}
+
+#[tokio::test]
+async fn auth_075_the_proof_reaches_the_streams_that_the_account_holds_while_email_is_off() {
+    let upstream = Upstream::start().await;
+    let api = Api::with(providers::stand_in(&upstream).set("EMAIL", "off")).await;
+    gives(&upstream, identity("subject-1", "ada@example.com", false));
+    let ada = signed_in(&api).await;
+    // With email off, the API serves the account before it proves its address.
+    let mut stream = streams::opened(&api, &ada).await;
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    // From another device, so the session that holds the stream stays (AUTH-008).
+    let phone = with_fields(grant(), json!({ "device_id": "phone" }));
+
+    let proved = sign_in(&api, &phone).await;
+    let told = stream.event().await;
+    // A sign-in to the account once its address is proved proves nothing more.
+    let again = sign_in(&api, &phone).await;
+
+    assert_eq!(proved.status, 201, "{}", proved.json());
+    assert_eq!(again.status, 201, "{}", again.json());
+    assert_eq!(told.event.as_deref(), Some("user.updated"));
+    assert_eq!(told.payload(), &json!({ "user_id": ada.user_id }));
+    let ada_id = &ada.user_id;
+    assert_eq!(records_updated(&api).await, [format!("{ada_id} {ada_id}")]);
 }
 
 #[tokio::test]
@@ -332,6 +369,7 @@ async fn auth_075_a_sign_in_whose_provider_proves_another_address_proves_nothing
     let response = sign_in(&api, &grant()).await;
 
     assert_eq!(response.json()["email_verification_required"], true);
+    assert_eq!(records_updated(&api).await, [] as [String; 0]);
 }
 
 #[tokio::test]

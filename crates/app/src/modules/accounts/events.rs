@@ -15,13 +15,16 @@ use utoipa::ToSchema;
 use super::model::TermsVersion;
 use crate::modules::access::MembersRead;
 
-/// The user's record changed, sent to their own streams (ACCOUNTS-007).
+/// The user's record changed, sent to their own streams (ACCOUNTS-007, AUTH-075).
 pub(super) const USER_UPDATED: UserEvent<UserUpdated> = UserEvent::new("user.updated");
 
 /// A member's record changed, such as their name, sent in each workspace they belong to, to the
 /// members who may list members (ACCOUNTS-007).
 pub(super) const MEMBER_UPDATED: WorkspaceEvent<MembersRead, MemberUpdated> =
     WorkspaceEvent::new("member.updated");
+
+/// The user requested an export of their data, sent to their own streams (ACCOUNTS-020).
+pub(super) const EXPORT_REQUESTED: UserEvent<ExportChanged> = UserEvent::new("export.requested");
 
 /// The user's export is ready to download, sent to their own streams (ACCOUNTS-023).
 pub(super) const EXPORT_COMPLETED: UserEvent<ExportChanged> = UserEvent::new("export.completed");
@@ -50,8 +53,8 @@ pub(super) struct UserUpdated {
     pub(super) user_id: UserId,
 }
 
-/// The payload of `export.completed` and `export.failed`: the export, which a client reads
-/// through `GET /v1/users/me/exports/{export_id}` (API-19).
+/// The payload of `export.requested`, `export.completed` and `export.failed`: the export, which a
+/// client reads through `GET /v1/users/me/exports/{export_id}` (API-19).
 #[derive(Debug, Serialize, ToSchema)]
 pub(super) struct ExportChanged {
     /// The export.

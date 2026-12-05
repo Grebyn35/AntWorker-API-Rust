@@ -957,7 +957,7 @@
         "type": "object"
       },
       "ExportChanged": {
-        "description": "The payload of `export.completed` and `export.failed`: the export, which a client reads\nthrough `GET /v1/users/me/exports/{export_id}` (API-19).",
+        "description": "The payload of `export.requested`, `export.completed` and `export.failed`: the export, which a\nclient reads through `GET /v1/users/me/exports/{export_id}` (API-19).",
         "properties": {
           "export_id": {
             "description": "The export.",
@@ -1179,6 +1179,53 @@
         ],
         "description": "`export.requested`: The user asked for an export of their data. It is recorded in a user's own log.",
         "x-audit-action": "export.requested"
+      },
+      "ExportRequestedFrame": {
+        "description": "`export.requested`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/ExportChanged"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "export.requested"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "export.requested"
       },
       "ExportState": {
         "description": "Where an export stands (ACCOUNTS-022).",
@@ -1516,6 +1563,9 @@
             "$ref": "#/components/schemas/ExportFailedFrame"
           },
           {
+            "$ref": "#/components/schemas/ExportRequestedFrame"
+          },
+          {
             "$ref": "#/components/schemas/FileDeletedFrame"
           },
           {
@@ -1538,6 +1588,9 @@
           },
           {
             "$ref": "#/components/schemas/InvitationReceivedFrame"
+          },
+          {
+            "$ref": "#/components/schemas/InvitationRefusedFrame"
           },
           {
             "$ref": "#/components/schemas/InvitationRevisedFrame"
@@ -1565,6 +1618,15 @@
           },
           {
             "$ref": "#/components/schemas/MembershipCreatedFrame"
+          },
+          {
+            "$ref": "#/components/schemas/RecoveryCodesIssuedFrame"
+          },
+          {
+            "$ref": "#/components/schemas/SecondFactorEnabledFrame"
+          },
+          {
+            "$ref": "#/components/schemas/SecondFactorRemovedFrame"
           },
           {
             "$ref": "#/components/schemas/SessionCreatedFrame"
@@ -2148,6 +2210,53 @@
         ],
         "type": "object",
         "x-event": "invitation.received"
+      },
+      "InvitationRefusedFrame": {
+        "description": "`invitation.refused`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/AddressedInvitation"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "invitation.refused"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "invitation.refused"
       },
       "InvitationResentEntry": {
         "allOf": [
@@ -4705,6 +4814,53 @@
         "description": "`recovery_codes.issued`: The user got new recovery codes, in place of their others. It is recorded in a user's own log.",
         "x-audit-action": "recovery_codes.issued"
       },
+      "RecoveryCodesIssuedFrame": {
+        "description": "`recovery_codes.issued`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SecondFactorsChanged"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "recovery_codes.issued"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "recovery_codes.issued"
+      },
       "RecoveryCodesResponse": {
         "description": "The recovery codes, shown once (AUTH-056, AUTH-063).",
         "properties": {
@@ -4955,6 +5111,53 @@
         "description": "`second_factor.enabled`: The user set up an authenticator app, which their sign-ins now ask the code of. It is recorded in a user's own log.",
         "x-audit-action": "second_factor.enabled"
       },
+      "SecondFactorEnabledFrame": {
+        "description": "`second_factor.enabled`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SecondFactorsChanged"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "second_factor.enabled"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "second_factor.enabled"
+      },
       "SecondFactorRemovedEntry": {
         "allOf": [
           {
@@ -4984,6 +5187,53 @@
         "description": "`second_factor.removed`: The account's authenticator app was removed, by the user or by an operator. It is recorded in a user's own log.",
         "x-audit-action": "second_factor.removed"
       },
+      "SecondFactorRemovedFrame": {
+        "description": "`second_factor.removed`, a user event: it reaches its user's streams.",
+        "properties": {
+          "data": {
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/SecondFactorsChanged"
+                },
+                "trace_id": {
+                  "description": "For an event, the trace ID of the request that published it, on a stream of that request's user; null on every other stream, and for an event that no request of a signed-in user published, such as a job's. For a frame of the stream's own, the trace ID of the request that opened the stream (REALTIME-002).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "trace_id"
+              ],
+              "type": "object"
+            },
+            "description": "JSON: the payload, and the trace ID that the stream reads of what sent it, or null (REALTIME-002).",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "second_factor.removed"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "What a client that reconnects names in `Last-Event-ID` (REALTIME-004).",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "data",
+          "id"
+        ],
+        "type": "object",
+        "x-event": "second_factor.removed"
+      },
       "SecondFactorSetupStartedEntry": {
         "allOf": [
           {
@@ -5012,6 +5262,19 @@
         ],
         "description": "`second_factor.setup_started`: The user began to set up an authenticator app. It is recorded in a user's own log.",
         "x-audit-action": "second_factor.setup_started"
+      },
+      "SecondFactorsChanged": {
+        "description": "The payload of `second_factor.enabled`, `second_factor.removed` and `recovery_codes.issued`:\nthe user, whose clients read their second factors again through\n`GET /v1/users/me/second-factors`, since an app has no ID that a route answers (API-19).",
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/UserId",
+            "description": "The user."
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
       },
       "SecondFactorsResponse": {
         "description": "A user's second factors (AUTH-054).",

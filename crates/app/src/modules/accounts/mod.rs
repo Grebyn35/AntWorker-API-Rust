@@ -32,5 +32,6 @@ pub(crate) use service::exports::Exports;
 pub(crate) use service::terms::{accept_terms, accepted_terms};
 pub(crate) use service::{
     Creation, EmailChange, address, address_for_update, change_email, create, find_by_email,
-    find_by_email_for_key_share, holder_for_update, matching, profiles, verify_email,
+    find_by_email_for_key_share, holder_for_update, matching, profiles, publish_verified,
+    verify_email,
 };

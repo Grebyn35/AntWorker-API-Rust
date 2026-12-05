@@ -401,6 +401,31 @@ async fn auth_072_the_subcommand_removes_the_app_and_the_codes_and_ends_every_se
 }
 
 #[tokio::test]
+async fn auth_110_the_operator_s_removal_publishes_none_of_the_three_events() {
+    let api = Api::new().await;
+    let address = mailbox::address("ada");
+    let ada = users::register(&api, &address).await;
+    add_app(&api, &ada).await;
+    let before = second_factors::changes_told(&api).await;
+
+    let removed = remove(&api, &address).await;
+
+    assert_eq!(removed.status.code(), Some(0), "{}", printed(&removed));
+    let ada_id = &ada.user_id;
+    assert_eq!(
+        before,
+        [format!("second_factor.enabled {ada_id} {ada_id}")],
+        "the setup's"
+    );
+    assert_eq!(second_factors::changes_told(&api).await, before);
+    // The run published the end of the account's one session (AUTH-046), and nothing of the app.
+    assert_eq!(
+        users::session_events(&api, "session.ended").await,
+        [format!("{ada_id} {}", ada.session_id)]
+    );
+}
+
+#[tokio::test]
 async fn auth_072_the_removal_leaves_another_account_s_app_codes_challenges_and_sessions() {
     let api = Api::new().await;
     let address = mailbox::address("ada");

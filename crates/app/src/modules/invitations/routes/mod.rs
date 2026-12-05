@@ -22,7 +22,8 @@ use super::{
     error::InvitationsError,
     events::{
         INVITATION_CANCELLED, INVITATION_CREATED, INVITATION_DECLINED, INVITATION_RECEIVED,
-        INVITATION_REVISED, INVITATION_UPDATED, INVITATION_WITHDRAWN, MEMBER_JOINED,
+        INVITATION_REFUSED, INVITATION_REVISED, INVITATION_UPDATED, INVITATION_WITHDRAWN,
+        MEMBER_JOINED,
     },
     model::{Accepted, CurrentInvitation, Invitation, NewInvitation, ReceivedInvitation},
     service::{self, Invitations},
@@ -36,6 +37,7 @@ pub(crate) fn routes() -> Routes<Invitations> {
             &INVITATION_RECEIVED,
             &INVITATION_REVISED,
             &INVITATION_WITHDRAWN,
+            &INVITATION_REFUSED,
             &INVITATION_CREATED,
             &INVITATION_UPDATED,
             &INVITATION_CANCELLED,

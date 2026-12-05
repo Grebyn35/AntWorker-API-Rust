@@ -16,15 +16,16 @@ use utoipa_axum::routes;
 
 use crate::modules::accounts::{
     error::AccountsError,
-    events::{EXPORT_COMPLETED, EXPORT_FAILED},
+    events::{EXPORT_COMPLETED, EXPORT_FAILED, EXPORT_REQUESTED},
     model::Export,
     service::exports::{ArchiveBytes, Exports},
 };
 
-/// The routes of exports, which take the exports' state, and the events their job publishes.
+/// The routes of exports, which take the exports' state, and the events that an export's request
+/// and its job publish.
 pub(crate) fn export_routes() -> Routes<Exports> {
     Routes::new()
-        .events(&[&EXPORT_COMPLETED, &EXPORT_FAILED])
+        .events(&[&EXPORT_REQUESTED, &EXPORT_COMPLETED, &EXPORT_FAILED])
         .user(routes!(list_exports), &[])
         .user(routes!(read_export), &[&AccountsError::ExportNotFound])
         .user_download(routes!(download_export), &DOWNLOAD_ERRORS)

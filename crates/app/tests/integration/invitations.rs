@@ -1144,11 +1144,19 @@ async fn invitations_017_declining_deletes_the_invitation_records_and_publishes(
     db.owner_executes("UPDATE invitations SET expires_at = now() - interval '1 second'")
         .await;
     db.owner_executes("DELETE FROM events").await;
+    // Another client of Carol's, which lists the invitation.
+    let mut stream = streams::opened(&api, &carol).await;
 
     let response = decline(&api, &carol, id).await;
+    let told = stream.event().await;
     let again = decline(&api, &carol, id).await;
 
     assert_eq!(response.status, 204);
+    assert_eq!(told.event.as_deref(), Some("invitation.refused"));
+    assert_eq!(
+        told.payload(),
+        &json!({ "invitation_id": id, "workspace_id": workspace })
+    );
     assert!(
         db.owner_reads("SELECT id FROM invitations")
             .await
@@ -1169,18 +1177,21 @@ async fn invitations_017_declining_deletes_the_invitation_records_and_publishes(
             carol.user_id
         )]
     );
+    // The members' event in the workspace, then the invitee's own, to her alone.
     let events = db
         .owner_reads(
-            "SELECT name || ' ' || scope || ' ' || workspace_id || ' ' || permission || ' ' \
-             || payload::text FROM events",
+            "SELECT name || ' ' || coalesce(workspace_id::text, '-') || ' ' \
+             || coalesce(user_id::text, '-') || ' ' || coalesce(permission, '-') || ' ' \
+             || payload::text FROM events ORDER BY position",
         )
         .await;
+    let payload = format!("{{\"workspace_id\": \"{workspace}\", \"invitation_id\": \"{id}\"}}");
     assert_eq!(
         events,
-        [format!(
-            "invitation.declined workspace {workspace} invitations.read \
-             {{\"workspace_id\": \"{workspace}\", \"invitation_id\": \"{id}\"}}"
-        )]
+        [
+            format!("invitation.declined {workspace} - invitations.read {payload}"),
+            format!("invitation.refused - {} - {payload}", carol.user_id),
+        ]
     );
     assert_eq!(again.status, 404);
     assert_eq!(again.json()["code"], "invitations.not_found");

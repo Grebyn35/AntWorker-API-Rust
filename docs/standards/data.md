@@ -188,7 +188,7 @@ Nor does it wait on object storage: uploads write the object before the transact
 - Check: `review`.
 
 ### DATA-22 Side effects join the unit of work
-Audit entries (`audit::record`), events (`uow.publish_to_user` and `uow.publish_to_workspace`) and jobs (`uow.enqueue`, or `uow.enqueue_email` for one whose run sends an email) are written in the same unit of work as the change that causes them.
+Audit entries (`audit::record`), events (`uow.publish_to_user` and `uow.publish_to_workspace`) and jobs (`uow.enqueue`, or `uow.enqueue_email` for one whose run sends an email) are written in the same unit of work as the change that causes them. API-21 says which changes publish an event.
 
 What is audited:
 - Every change that a request, an enqueued job or an operator's subcommand makes to data a module owns.

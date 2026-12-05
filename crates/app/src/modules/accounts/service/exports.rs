@@ -103,9 +103,9 @@ impl Exports {
     }
 
     /// Requests an export of the caller's data, once their bucket counts it, in a unit of work
-    /// of `client`'s request that records it in their own log and enqueues its job
-    /// (ACCOUNTS-020, ACCOUNTS-021). `auth` calls it, once the caller's session has proved who
-    /// they are just before (ADR-0137).
+    /// of `client`'s request that records it in their own log, enqueues its job and tells their
+    /// streams (ACCOUNTS-020, ACCOUNTS-021). `auth` calls it, once the caller's session has
+    /// proved who they are just before (ADR-0137).
     pub(crate) async fn request(
         &self,
         limits: &RateLimits,
@@ -116,16 +116,15 @@ impl Exports {
         let checked = limits.check(EXPORT_BUCKET, user.uuid().as_bytes()).await?;
         let mut uow = self.database.begin(client, Some(principal)).await?;
         let export = stored::insert(&mut uow, user, LIFETIME).await?;
-        let entry = Entry::new(audit::EXPORT_REQUESTED, audit::EXPORT, export.id);
+        let id = export.id;
+        let entry = Entry::new(audit::EXPORT_REQUESTED, audit::EXPORT, id);
         log::record(&mut uow, principal.audit_scope(), entry).await?;
-        uow.enqueue_email(
-            principal.job_scope(),
-            &crate::modules::accounts::jobs::Build {
-                export_id: export.id,
-            },
-            &checked,
-        )
-        .await?;
+        let job = crate::modules::accounts::jobs::Build { export_id: id };
+        uow.enqueue_email(principal.job_scope(), &job, &checked)
+            .await?;
+        let payload = published::ExportChanged { export_id: id };
+        uow.publish_to_user(&published::EXPORT_REQUESTED, user, &payload)
+            .await?;
         uow.commit().await?;
         Ok(export)
     }

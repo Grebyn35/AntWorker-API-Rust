@@ -16,6 +16,7 @@ use platform::{
     db::{Database, UnitOfWork},
     encryption::{Binding, Keyring},
     errors::Internal,
+    events::UserEvent,
     jobs::JobScope,
     rate_limit::{Checked, RateLimits},
     types::{Client, EmailAddress, Secret, Timestamp, UserId},
@@ -36,6 +37,10 @@ use crate::modules::{
         audit,
         emails::{FactorChange, FactorChangedEmail},
         error::AuthError,
+        events::{
+            RECOVERY_CODES_ISSUED, SECOND_FACTOR_ENABLED, SECOND_FACTOR_REMOVED,
+            SecondFactorsChanged,
+        },
         metrics::{self, FactorCheck},
         model::{AppCode, AppSecret, RecoveryCode, STEP_SECONDS},
         repo::second_factors as factors,
@@ -127,7 +132,8 @@ impl Auth {
     }
 
     /// Confirms the caller's setup with a code of its secret: the app becomes theirs, in place of
-    /// any before it, with ten new recovery codes, which it returns (AUTH-056).
+    /// any before it, with ten new recovery codes, which it returns, and their streams are told
+    /// (AUTH-056, AUTH-110).
     pub(crate) async fn confirm_setup(
         &self,
         limits: &RateLimits,
@@ -184,12 +190,14 @@ impl Auth {
             (FactorChange::AppAdded, &checked),
         )
         .await?;
+        publish(&mut uow, &SECOND_FACTOR_ENABLED, user_id).await?;
         uow.commit().await?;
         Ok(codes)
     }
 
     /// Replaces the caller's recovery codes with ten new ones, which it returns, once their
-    /// session proved who they are within the last 5 minutes (AUTH-063).
+    /// session proved who they are within the last 5 minutes, and tells their streams (AUTH-063,
+    /// AUTH-110).
     pub(crate) async fn new_recovery_codes(
         &self,
         limits: &RateLimits,
@@ -221,13 +229,14 @@ impl Auth {
             (FactorChange::CodesReplaced, &checked),
         )
         .await?;
+        publish(&mut uow, &RECOVERY_CODES_ISSUED, user_id).await?;
         uow.commit().await?;
         Ok(codes)
     }
 
     /// Removes the caller's app, with their recovery codes and their sign-in challenges, once
-    /// their session proved who they are within the last 5 minutes; without an app, it changes
-    /// nothing (AUTH-064, AUTH-069). While the deployment requires a second factor, it refuses
+    /// their session proved who they are within the last 5 minutes, and tells their streams;
+    /// without an app, it changes nothing (AUTH-064, AUTH-069, AUTH-110). While the deployment requires a second factor, it refuses
     /// once its bucket has counted it, before it reads the proof, since the app may only be
     /// replaced, whatever the proof (AUTH-071).
     pub(crate) async fn remove_app(
@@ -266,6 +275,7 @@ impl Auth {
             (FactorChange::AppRemoved, &checked),
         )
         .await?;
+        publish(&mut uow, &SECOND_FACTOR_REMOVED, user_id).await?;
         uow.commit().await?;
         Ok(())
     }
@@ -302,6 +312,17 @@ impl Auth {
         let email = FactorChangedEmail { to, change }.render()?;
         self.mail.send(uow, scope, email, checked).await
     }
+}
+
+/// Publishes `event`, a change of `user_id`'s second factors that they made, to their own
+/// streams (AUTH-110).
+async fn publish(
+    uow: &mut UnitOfWork,
+    event: &UserEvent<SecondFactorsChanged>,
+    user_id: UserId,
+) -> Result<(), Internal> {
+    uow.publish_to_user(event, user_id, &SecondFactorsChanged { user_id })
+        .await
 }
 
 /// When the step `step` began.

@@ -203,6 +203,18 @@ pub async fn second_factor_rows(api: &Api, filter: &str) -> Vec<String> {
     rows
 }
 
+/// The events of a change of a user's second factors, in the order they committed: each as its
+/// name, the user whose streams it goes to, and the user that its payload names (AUTH-110).
+pub async fn changes_told(api: &Api) -> Vec<String> {
+    super::api::reads(
+        api,
+        "SELECT name || ' ' || user_id || ' ' || (payload->>'user_id') FROM events \
+         WHERE name IN ('second_factor.enabled', 'second_factor.removed', 'recovery_codes.issued') \
+         ORDER BY position",
+    )
+    .await
+}
+
 /// Completes the sign-in of `challenge` with `body`'s code, and returns the response.
 pub async fn complete(api: &Api, challenge: &str, body: Value) -> Response {
     let mut body = body;

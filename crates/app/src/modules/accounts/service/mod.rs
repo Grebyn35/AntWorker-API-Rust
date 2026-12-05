@@ -245,6 +245,17 @@ pub(super) async fn publish_updated(
     publish_changed(uow, principal.user_id(), workspaces).await
 }
 
+/// Publishes `user.updated` to `user_id`'s own streams, once a sign-in through a provider proved
+/// their address, since their record shows the proof, and their other clients may hold a stream
+/// while email is off (AUTH-075). No workspace is told, since no member reads whether another's
+/// address is proved (ACCOUNTS-005).
+pub(crate) async fn publish_verified(
+    uow: &mut UnitOfWork,
+    user_id: UserId,
+) -> Result<(), AccountsError> {
+    publish_changed(uow, user_id, Vec::new()).await
+}
+
 /// Publishes that the record of `user` changed: `user.updated` to their own streams, and
 /// `member.updated` in each of `workspaces`, the workspaces they belong to.
 async fn publish_changed(
