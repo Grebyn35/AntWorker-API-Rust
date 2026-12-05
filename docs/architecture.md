@@ -52,7 +52,7 @@ flowchart LR
 ```
 Cargo.toml          workspace manifest, beside Cargo.lock
 rust-toolchain.toml the pinned toolchain; clippy.toml, rustfmt.toml and deny.toml configure its lints, its formatting and cargo-deny
-about.toml          the licenses, and about.hbs the template, that cargo-about writes the image's license texts from (OPS-23)
+about.toml          the licenses, and about.hbs the template, that cargo-about writes the crates' license texts in the image from (OPS-23)
 justfile            every task, run identically locally and in CI (ADR-0021), with its settings and variables
 just/               the tasks the justfile imports, a file for each group that `just` lists (CODE-08)
 Dockerfile          the image (OPS-13)

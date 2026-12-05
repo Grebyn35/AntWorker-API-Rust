@@ -3,8 +3,8 @@
 
 # The licenses that CODE-13 allows. A crate that offers a choice of licenses is taken under the
 # first of its choices in this list, and Apache-2.0 comes first: its terms ask a copy for the
-# license's text and for no line of an author's, so its standard text serves a crate whose package
-# holds no file of it (ADR-0277).
+# license's text, and for no line of an author's outside a NOTICE file, so its standard text
+# serves a crate in whose package cargo-about finds no text of it (ADR-0277).
 accepted = [
     "Apache-2.0",
     "MIT",

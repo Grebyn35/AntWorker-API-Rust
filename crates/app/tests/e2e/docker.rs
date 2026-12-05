@@ -73,7 +73,7 @@ pub fn postgres_network() -> String {
         .clone()
 }
 
-/// A container that the tests started or created. Dropping it removes the container.
+/// A running container. Dropping it removes the container.
 pub struct Container {
     id: String,
 }
@@ -88,33 +88,24 @@ impl Container {
         Self { id }
     }
 
-    /// Creates a container with `args`, the arguments of `docker create`, labelled as the tests'
-    /// own, once the run holds the machine (machine.rs), and starts nothing in it.
-    pub fn created(args: &[&str]) -> Self {
-        machine::claim();
-        let label = format!("{}=true", machine::LABEL);
-        let id = docker(&[&["create", "--label", &label], args].concat());
-        Self { id }
-    }
-
     /// The container's ID.
     pub fn id(&self) -> &str {
         &self.id
     }
 
-    /// The regular files at and under `path` in the container, each with its path from the
-    /// directory that holds `path` and its bytes, read from the tar archive that `docker cp`
-    /// writes: a header of 512 bytes for each entry, with its name in the first 100, its size in
-    /// octal from byte 124 and its type at byte 156, then its bytes, padded to whole blocks of 512.
-    /// Panics on an entry that is neither a file nor a directory, as the entry is that holds a
-    /// name too long for a header, and on a name that goes on in the header's prefix, from byte
-    /// 345.
+    /// The regular files at and under `path` in the container, also once it has ended, each with
+    /// its path from the directory that holds `path` and its bytes. Panics on an entry that is
+    /// neither a file nor a directory, and on a path of more than 100 bytes.
     pub fn files(&self, path: &str) -> Vec<(String, Vec<u8>)> {
         let output = Command::new("docker")
             .args(["cp", &format!("{}:{path}", self.id), "-"])
             .output()
             .expect("run docker cp");
         assert!(output.status.success(), "{}", lossy(&output));
+        // `docker cp` writes a tar archive: for each entry a header of 512 bytes, with its name in
+        // the first 100, its size in octal from byte 124, its type at byte 156 and what a longer
+        // name goes on with from byte 345, then its bytes, padded to whole blocks of 512. An
+        // entry of another type, as the one that holds a longer name, is refused.
         let mut files = Vec::new();
         let mut archive = output.stdout.as_slice();
         while let Some((header, rest)) = archive.split_at_checked(512)
@@ -129,7 +120,7 @@ impl Container {
             let name = field(&header[..100]);
             assert!(
                 matches!(header[156], b'0' | b'5' | 0) && field(&header[345..500]).is_empty(),
-                "{path}: {name} is no file or directory with a name of 100 bytes at most"
+                "{path}: {name} is no file or directory with a path of 100 bytes at most"
             );
             if matches!(header[156], b'0' | 0) {
                 files.push((name, rest[..size].to_vec()));

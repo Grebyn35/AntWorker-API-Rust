@@ -108,17 +108,19 @@ One image serves every subcommand. It holds the API's static binary on a base wi
 - Check: `ci: image-scan` (no vulnerability that has a fix and is rated high or critical), plus `ci: e2e` (bootstrap, migrate and serve run from the image as its user on a read-only root, and the health check, which runs `health`, reports the serving instance healthy).
 
 ### OPS-23 The image holds the license texts of what its binary is built from
-The API's image holds, in `/licenses`, the license texts of the code that the build puts into its binary. The build writes them once, and each platform's image holds the same files:
-- `crates.txt`, which cargo-about writes from the crates that the build locks. It names each crate that `cargo tree` lists as a normal or a build dependency of `app` for one of the image's two targets, but the workspace's own, under each license that the crate's license expression requires, the first in `about.toml`'s list where the expression gives a choice. Under a license, it gives each text of it that cargo-about finds in the files of the crate's package, or, where it finds none, the license's standard text, which cargo-about holds. `about.toml` lists the licenses that CODE-13 allows, Apache-2.0 first, and the build fails on a crate whose license expression they don't satisfy. A standard text stands for Apache-2.0 alone: where a crate's package holds no text of another license that the crate is taken under, a `clarify` table of `about.toml` names the file that holds it, in the package or in the crate's repository.
+The API's image holds, in `/licenses`, the license texts of the code and the data of other makers that the build puts into its binary, the same files in each platform's image:
+- `crates.txt`, which cargo-about writes from the crates that the build locks. It names each crate that `cargo tree` lists as a normal or a build dependency of `app` for one of the image's two targets, but the workspace's own, under each license that the crate's license expression requires, the first in `about.toml`'s list where the expression gives a choice. Under a license, it gives each text of it that cargo-about finds in the files of the crate's package, or, where it finds none, the license's standard text, which cargo-about holds. `about.toml` lists the licenses that CODE-13 allows, Apache-2.0 first, and the build fails on a crate whose license expression they don't satisfy. A standard text stands for Apache-2.0 alone: where cargo-about finds no text of another license that a crate is taken under, a `clarify` table of `about.toml` names the file that holds it, in the package or in the crate's repository.
 - under `crates/<name>-<version>/`, each file at the root of such a crate's package whose name starts with `NOTICE`, in any case, whose notices the Apache license asks a copy to carry.
 - under `rust/`, the pinned toolchain's `COPYRIGHT-library.html`, which states the copyrights and the licenses of Rust's standard library and of the crates that it is built with, and, under `rust/licenses/`, the toolchain's text of each license that the file names for the library's own files.
 - under `zig/`, at their paths in the pinned zig's archive, the license files of what zig, which links the binary, builds for a link: `LICENSE`, zig's own, for its compiler runtime; `lib/libc/musl/COPYRIGHT`, the C library's; and `lib/libunwind/LICENSE.TXT`, the unwinder's.
+- under `data/`, each file of `crates/app/data/` whose name ends in `.LICENSE`. A file of another maker's that the code includes, as it includes the list of breached passwords (AUTH-003), stands in that directory, with its license beside it in such a file.
 - Why: most of the licenses that CODE-13 allows ask that a copy carries their text, as MIT asks for its notice "in all copies or substantial portions of the Software", and a product made from the template may pass its image on (ADR-0277).
-- Check: `ci: e2e` (each item below), plus `review` (the files whose names start with `NOTICE`, and that the build fails on a license that the list lacks).
+- Check: `ci: e2e` (each item below), plus `review` (the rest of the rule).
   - `crates.txt` names each crate that `cargo tree` lists so
   - no standard text stands for a license other than Apache-2.0
   - `rust/licenses/` holds a text for each license that `COPYRIGHT-library.html` names for the library's own files
   - zig's three license files are there
+  - `data/` holds each file of `crates/app/data/` whose name ends in `.LICENSE`
 
 ## Deploy and recovery
 

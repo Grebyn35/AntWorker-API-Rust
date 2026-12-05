@@ -17,9 +17,9 @@ use std::{
 use serde_json::Value;
 
 /// The files that the API's image is built from, as git's pathspecs: the `Dockerfile` and its
-/// `.dockerignore`, and what the `.dockerignore` lets into the build's context, without what no
-/// build of the API's binary reads, the tests of `app` and all of `xtask` but its manifest, which
-/// the workspace names.
+/// `.dockerignore`, and what the `.dockerignore` lets into the build's context, without the tests
+/// of `app` and all of `xtask` but its manifest, which the workspace names: no build of the image
+/// compiles them.
 pub const API_IMAGE: &[&str] = &[
     "Dockerfile",
     ".dockerignore",

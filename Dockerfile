@@ -64,6 +64,7 @@ RUN cargo auditable zigbuild --release --locked --package app --bin antworker-ap
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:aafe993665bf6200db38a02c11a9351e782a84b6a45e7f33b6695638c88e3931
 ARG TARGETARCH
 COPY --from=build /out/licenses /licenses
+COPY --chmod=0644 crates/app/data/*.LICENSE /licenses/data/
 COPY --from=build /out/$TARGETARCH/antworker-api /usr/local/bin/antworker-api
 USER 65532:65532
 # health waits up to 3 seconds for the connection, and up to 3 for each read of the answer

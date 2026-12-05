@@ -74,7 +74,8 @@ image-scan:
 # registry that Compose runs, which they empty first, and run them from there, against the tests'
 # Postgres, or a deployment's own server (crates/app/tests/e2e/machine.rs). Every other image
 # the tests pull is fetched first: this machine's, and, into the mirror's store, their servers', which
-# run on this machine's platform, so no test reaches a registry outside (TEST-06). The arguments go
+# run on this machine's platform, so no test reaches a registry outside (TEST-06). So are the
+# crates of the image's two targets, which the test of OPS-23 has cargo list offline. The arguments go
 # to the test harness: names run only the tests whose names hold one of them, such as
 # `just e2e obs_13`, and `--skip` leaves out those whose names hold the name after it, as CI's
 # jobs do. A name with a slash is refused: it would be a platform, which matches no test, so the
@@ -87,6 +88,7 @@ e2e *tests: bound-build services
     docker compose --profile observability pull --quiet collector prometheus loki tempo grafana
     {{ xtask }} mirror {{ native_platform }}
     {{ xtask }} image-inputs
+    cargo fetch --locked --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
     cargo test --locked --package app --features e2e --test e2e -- {{ tests }}
 
 # Prints the platform and the images that `just e2e` fills the mirror with on this machine, as

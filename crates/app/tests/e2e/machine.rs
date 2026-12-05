@@ -16,9 +16,9 @@ use crate::{
     images::Pushed,
 };
 
-/// The label of each container that `Container::start` starts or `Container::created` creates
-/// (docker.rs), as of each that the load test starts (crates/xtask/src/load/replica.rs), by which
-/// a later run of either finds what an earlier one left.
+/// The label of each container that `Container::start` starts (docker.rs), as of each that the
+/// load test starts (crates/xtask/src/load/replica.rs), by which a later run of either finds what
+/// an earlier one left.
 pub const LABEL: &str = "image-test-container";
 
 /// Holds the machine for this run, from the first call on: a run that finds another holding it

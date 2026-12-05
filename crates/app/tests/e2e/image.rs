@@ -3,6 +3,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    path::Path,
     process::{Command, Output},
 };
 
@@ -324,7 +325,7 @@ fn blocks(text: &str) -> Vec<Block> {
 /// The crates from a registry that the image's binary is built from, each as its name, a space
 /// and its version: those that `cargo tree` lists as normal and build dependencies of `app` for
 /// the image's two targets, but the workspace's own, the packages of `Cargo.lock` that name no
-/// source.
+/// source. Cargo reads the packages that `just e2e` fetched, and reaches no registry (TEST-06).
 fn built_from() -> BTreeSet<String> {
     let own: BTreeSet<String> = include_str!("../../../../Cargo.lock")
         .split("[[package]]")
@@ -343,14 +344,18 @@ fn built_from() -> BTreeSet<String> {
         })
         .collect();
     let listed = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
-        .args(["tree", "--locked", "--package", "app"])
+        .args(["tree", "--locked", "--offline", "--package", "app"])
         .args(["--edges", "normal,build", "--prefix", "none"])
         .args(["--target", "x86_64-unknown-linux-musl"])
         .args(["--target", "aarch64-unknown-linux-musl"])
         .args(["--format", "{p}"])
         .output()
         .expect("run cargo tree");
-    assert!(listed.status.success(), "{}", lossy(&listed));
+    assert!(
+        listed.status.success(),
+        "run `just e2e`, which fetches the crates of the image's targets: {}",
+        lossy(&listed)
+    );
     String::from_utf8_lossy(&listed.stdout)
         .lines()
         .filter_map(|line| {
@@ -362,6 +367,30 @@ fn built_from() -> BTreeSet<String> {
             ))
         })
         .filter(|listed| !own.contains(listed))
+        .collect()
+}
+
+/// The license files of `crates/app/data/`, those whose names end in `.LICENSE`, each with its
+/// name and its bytes.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "tests may block, each on a runtime of its own (CODE-05)"
+)]
+fn data_licenses() -> Vec<(String, Vec<u8>)> {
+    std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("data"))
+        .expect("crates/app/data")
+        .map(|entry| entry.expect("an entry of crates/app/data").path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "LICENSE")
+        })
+        .map(|path| {
+            let name = path.file_name().expect("a file's name").to_string_lossy();
+            (
+                name.into_owned(),
+                std::fs::read(&path).expect("a license file"),
+            )
+        })
         .collect()
 }
 
@@ -384,12 +413,13 @@ fn library_licenses(library: &str) -> BTreeSet<&str> {
 }
 
 #[test]
-fn ops_23_the_image_holds_the_license_texts_of_the_crates_its_binary_is_built_from_and_of_what_zig_links_in()
- {
+fn ops_23_the_image_holds_the_license_texts_of_what_its_binary_is_built_from() {
     let image = Pushed::api();
     let built_from = built_from();
 
-    let container = Container::created(&["--platform", image.platform(), &image.on_host()]);
+    // The image holds no shell to read a file with: `docker cp` reads the files of a container
+    // that printed the binary's help and ended.
+    let container = Container::start(&["--platform", image.platform(), &image.on_host(), "--help"]);
     let files: BTreeMap<String, Vec<u8>> = container.files("/licenses").into_iter().collect();
 
     let crates = files
@@ -427,6 +457,15 @@ fn ops_23_the_image_holds_the_license_texts_of_the_crates_its_binary_is_built_fr
         let path = format!("licenses/rust/licenses/{license}.txt");
         assert!(held(&path), "{path}: {:?}", files.keys());
     }
+    for (name, license) in data_licenses() {
+        let path = format!("licenses/data/{name}");
+        assert_eq!(
+            files.get(&path),
+            Some(&license),
+            "{path}: {:?}",
+            files.keys()
+        );
+    }
     for path in [
         "licenses/zig/LICENSE",
         "licenses/zig/lib/libc/musl/COPYRIGHT",
@@ -434,4 +473,33 @@ fn ops_23_the_image_holds_the_license_texts_of_the_crates_its_binary_is_built_fr
     ] {
         assert!(held(path), "{path}: {:?}", files.keys());
     }
+}
+
+#[test]
+fn ops_23_a_block_says_whether_its_text_is_the_license_s_standard_text_and_names_its_crates() {
+    let blocks = blocks(
+        "The license texts.\n\n\
+         ==== MIT ====\nMIT License\nText: the license's standard text\nCrates:\n  one 1.0.0\n  \
+         two 2.0.0-rc.1\n\nCopyright (c) <year> <copyright holders>\n\n\
+         ==== Apache-2.0 ====\nApache License 2.0\nText: a file of the package\nCrates:\n  \
+         three 0.3.0\n\nCrates:\n  not a crate\n",
+    );
+
+    let read: Vec<(&str, bool, Vec<&str>)> = blocks
+        .iter()
+        .map(|block| {
+            (
+                block.license.as_str(),
+                block.standard,
+                block.crates.iter().map(String::as_str).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("MIT", true, vec!["one 1.0.0", "two 2.0.0-rc.1"]),
+            ("Apache-2.0", false, vec!["three 0.3.0"]),
+        ]
+    );
 }
