@@ -248,7 +248,7 @@ pub(super) async fn publish_updated(
 /// Publishes `user.updated` to `user_id`'s own streams, once a sign-in through a provider proved
 /// their address, since their record shows the proof, and their other clients may hold a stream
 /// while email is off (AUTH-075). No workspace is told, since no member reads whether another's
-/// address is proved (ACCOUNTS-005).
+/// address is proved (WORKSPACES-004).
 pub(crate) async fn publish_verified(
     uow: &mut UnitOfWork,
     user_id: UserId,

@@ -1198,6 +1198,30 @@ async fn invitations_017_declining_deletes_the_invitation_records_and_publishes(
 }
 
 #[tokio::test]
+async fn invitations_017_declining_an_invitation_that_lasts_reaches_the_invitee_s_streams_too() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    let carol = users::register(&api, "carol@example.com").await;
+    let workspace = acme(&api, &ada, &[]).await;
+    let invitation = invite(&api, &ada, &workspace, "carol@example.com", "member")
+        .await
+        .json();
+    let id = invitation["id"].as_str().unwrap();
+    // Another client of Carol's, opened once the invitation had reached her.
+    let mut stream = streams::opened(&api, &carol).await;
+
+    let response = decline(&api, &carol, id).await;
+    let told = stream.event().await;
+
+    assert_eq!(response.status, 204);
+    assert_eq!(told.event.as_deref(), Some("invitation.turned_down"));
+    assert_eq!(
+        told.payload(),
+        &json!({ "invitation_id": id, "workspace_id": workspace })
+    );
+}
+
+#[tokio::test]
 async fn invitations_017_an_invitation_that_another_decline_deleted_while_this_one_waited_answers_404()
  {
     let api = Api::new().await;

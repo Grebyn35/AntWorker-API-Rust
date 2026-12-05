@@ -118,7 +118,7 @@ The patch's name is parsed into a `DisplayName` before the unit of work opens. T
 
 A user's name shows wherever they appear to others: in each workspace's member list (WORKSPACES-004), and on the user's own other devices. So a rename publishes `user.updated` to the user's own streams, and `member.updated` in every workspace they belong to, whose members with `members.read` read the member again, since the payloads carry IDs alone (API-19, ADR-0007). The workspaces come from `access::workspace_ids`, read in the rename's own unit of work once it holds the lock on the user's row, which a membership's insert waits for, since its foreign key reads the row `FOR KEY SHARE` (DATA-20). So a membership that commits before the rename's read is among the workspaces it publishes in, and one that commits after the rename does, since it waited, is read by its members with the new name.
 A change of the user's email address publishes the same two events, since a member list shows the address too, through `change_email`, which reads the workspaces once its update holds the user's row `FOR UPDATE` (AUTH-051).
-A sign-in through a provider that proves the user's address publishes `user.updated`, and no `member.updated`, through `publish_verified`, since the user's own record shows `email_verified`, and no member list does (AUTH-075, ACCOUNTS-005).
+A sign-in through a provider that proves the user's address publishes `user.updated`, and no `member.updated`, through `publish_verified`, since the user's own record shows `email_verified`, and no member list does (AUTH-075, WORKSPACES-004).
 A change to the user's avatar publishes the same two events, since the avatar shows wherever the name does (ACCOUNTS-008, ACCOUNTS-010). <!-- part: files -->
 
 <!-- part: files -->

@@ -5264,7 +5264,7 @@
         "x-audit-action": "second_factor.setup_started"
       },
       "SecondFactorsChanged": {
-        "description": "The payload of `second_factor.enabled`, `second_factor.removed` and `recovery_codes.issued`:\nthe user, whose clients read their second factors again through\n`GET /v1/users/me/second-factors`, since an app has no ID that a route answers (API-19).",
+        "description": "The payload of `second_factor.enabled`, `second_factor.removed` and `recovery_codes.issued`:\nthe user, whose clients read their second factors again through\n`GET /v1/users/me/second-factors`, which answers no ID of an app (API-19).",
         "properties": {
           "user_id": {
             "$ref": "#/components/schemas/UserId",

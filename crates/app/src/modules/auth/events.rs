@@ -48,7 +48,7 @@ pub(super) struct IdentityChanged {
 
 /// The payload of `second_factor.enabled`, `second_factor.removed` and `recovery_codes.issued`:
 /// the user, whose clients read their second factors again through
-/// `GET /v1/users/me/second-factors`, since an app has no ID that a route answers (API-19).
+/// `GET /v1/users/me/second-factors`, which answers no ID of an app (API-19).
 #[derive(Debug, Serialize, ToSchema)]
 pub(super) struct SecondFactorsChanged {
     /// The user.
