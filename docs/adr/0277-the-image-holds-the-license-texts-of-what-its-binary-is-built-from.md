@@ -48,4 +48,4 @@ The owner decided on 2026-12-05 that the template guarantees the texts in its pu
 
 ## Status
 
-Proposed.
+Accepted.
