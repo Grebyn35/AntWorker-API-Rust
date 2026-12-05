@@ -171,7 +171,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/image-cache
-          key: image-${{ hashFiles('Dockerfile', 'Cargo.toml', 'crates/*/Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'about.toml', 'about.hbs', 'compose.yaml') }}
+          key: image-${{ hashFiles('Dockerfile', 'Cargo.toml', 'crates/*/Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'about.toml', 'about.hbs', 'crates/app/data/*.LICENSE', 'compose.yaml') }}
           restore-keys: image-
       - run: just image
         env:

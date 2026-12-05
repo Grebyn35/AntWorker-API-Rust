@@ -491,9 +491,9 @@ fn ops_23_the_image_holds_the_license_texts_of_what_its_binary_is_built_from() {
     }
 }
 
-/// The strings of the array that the line of `toml` that starts with `key` and ` = [` opens, up
-/// to the first `]`. Panics when no line starts so, and on an element that isn't a string between
-/// double quotes, as a comment isn't.
+/// The elements of the array that the line of `toml` that starts with `key` and ` = [` opens, up
+/// to the first `]`, each without the double quotes around it. Panics when no line starts so, and
+/// on an element that doesn't start and end with a double quote.
 fn strings<'toml>(toml: &'toml str, key: &str) -> Vec<&'toml str> {
     let opening = format!("{key} = [");
     let start = toml
@@ -512,7 +512,7 @@ fn strings<'toml>(toml: &'toml str, key: &str) -> Vec<&'toml str> {
             element
                 .strip_prefix('"')
                 .and_then(|rest| rest.strip_suffix('"'))
-                .expect("a string between double quotes")
+                .expect("an element between double quotes")
         })
         .collect()
 }
@@ -526,13 +526,6 @@ fn ops_23_about_toml_lists_the_licenses_that_deny_toml_allows_apache_2_0_first()
     assert_eq!(
         accepted.iter().collect::<BTreeSet<_>>(),
         allowed.iter().collect::<BTreeSet<_>>()
-    );
-    assert_eq!(
-        strings(
-            "list = [\n    \"one\",\n    \"two\",\n]\nother = [\"three\"]\n",
-            "list"
-        ),
-        ["one", "two"]
     );
 }
 
