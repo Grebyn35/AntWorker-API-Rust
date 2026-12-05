@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::support::{
     Api, CHECK_INTERVAL, Options,
     announcements::{self, Note, published::NOTED},
-    streams, users, workspaces,
+    second_factors, streams, users, workspaces,
 };
 
 /// How often a stream sends its heartbeat, by default (REALTIME-003).
@@ -990,6 +990,35 @@ async fn api_21_a_request_passes_with_an_event_or_with_an_action_that_the_list_h
     assert_eq!(
         recorded_and_published(&api, refreshed.trace_id()).await,
         (vec!["session.refreshed".to_owned()], Vec::new())
+    );
+}
+
+#[tokio::test]
+async fn api_21_a_request_that_failed_that_is_safe_or_that_recorded_no_entry_passes() {
+    let api = Api::new().await;
+    let ada = users::register(&api, "ada@example.com").await;
+    let export = crate::accounts::exports::built(&api, &ada).await;
+
+    // A sign-in that fails and a download, which is safe, each record an action that the list
+    // lacks, and publish nothing. A removal of an app that the account lacks records nothing.
+    let failed = users::sign_in(&api, "ada@example.com", "not-her-password-1").await;
+    let safe = crate::accounts::exports::download(&api, &ada, &export, &[]).await;
+    let unrecorded = second_factors::remove(&api, &ada).await;
+
+    assert_eq!(failed.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(safe.status, StatusCode::OK);
+    assert_eq!(unrecorded.status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        recorded_and_published(&api, failed.trace_id()).await,
+        (vec!["sign_in.failed".to_owned()], Vec::new())
+    );
+    assert_eq!(
+        recorded_and_published(&api, safe.trace_id()).await,
+        (vec!["export.downloaded".to_owned()], Vec::new())
+    );
+    assert_eq!(
+        recorded_and_published(&api, unrecorded.trace_id()).await,
+        (Vec::new(), Vec::new())
     );
 }
 

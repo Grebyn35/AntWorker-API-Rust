@@ -190,7 +190,7 @@ Then run `just checks`. `just e2e ops_19` runs it on a deployment, against the i
 
 ## What the checks keep about the product
 
-A few checks hold facts about the product in lists of their own, which a module edits when it adds what they list. `check-tenancy`, `check-layout` and `check-deps` fail until their lists hold what the module added, and the tests' client fails the test of a request whose change publishes no event, as API-21's `Check` says, until its list holds the change's action; `check-layers` can't tell a library that reaches another system from any other, so it checks only those its lists name:
+A few checks hold facts about the product in lists of their own, which a module edits when it adds what they list. `check-tenancy`, `check-layout` and `check-deps` fail until their lists hold what the module added, and the tests' client fails the test of a request as API-21's `Check` says, until the request's change publishes an event, or the client's list holds its action; `check-layers` can't tell a library that reaches another system from any other, so it checks only those its lists name:
 
 | A module that adds | Edits | Rule |
 |---|---|---|
@@ -202,4 +202,4 @@ A few checks hold facts about the product in lists of their own, which a module 
 | A library that reaches another system | `INFRASTRUCTURE` in `crates/xtask/src/layers/mod.rs`, and `HTTP_CLIENTS` if it makes HTTP requests | ERR-04, SEC-10 |
 | A file outside the set of names a module's files take | a change to ARCH-03, through [Changing a rule](../standards/README.md#changing-a-rule), then `MODULE_FILES`, or `MODULE_EXTRAS` for one module's own entry, in `crates/xtask/src/layout/mod.rs` | ARCH-03 |
 | A dependency on another module | the module's edge in the graph in [architecture §5](../architecture.md#dependencies) | ARCH-05 |
-| An audit action whose change needs no event, since it changes nothing that a route answers, or is of a kind that API-21 lists, such as a use of a credential | `UNPUBLISHED` in `crates/app/tests/integration/support/api.rs`, with why its change needs none | API-21 |
+| An audit action that a request records while it publishes no event, since its change changes nothing that a route answers, or is of a kind that API-21 lists, such as a use of a credential | `UNPUBLISHED` in `crates/app/tests/integration/support/api.rs`, with why such a request needs none | API-21 |

@@ -1152,7 +1152,7 @@ async fn invitations_017_declining_deletes_the_invitation_records_and_publishes(
     let again = decline(&api, &carol, id).await;
 
     assert_eq!(response.status, 204);
-    assert_eq!(told.event.as_deref(), Some("invitation.refused"));
+    assert_eq!(told.event.as_deref(), Some("received_invitation.declined"));
     assert_eq!(
         told.payload(),
         &json!({ "invitation_id": id, "workspace_id": workspace })
@@ -1190,7 +1190,10 @@ async fn invitations_017_declining_deletes_the_invitation_records_and_publishes(
         events,
         [
             format!("invitation.declined {workspace} - invitations.read {payload}"),
-            format!("invitation.refused - {} - {payload}", carol.user_id),
+            format!(
+                "received_invitation.declined - {} - {payload}",
+                carol.user_id
+            ),
         ]
     );
     assert_eq!(again.status, 404);

@@ -236,9 +236,9 @@ impl Auth {
 
     /// Removes the caller's app, with their recovery codes and their sign-in challenges, once
     /// their session proved who they are within the last 5 minutes, and tells their streams;
-    /// without an app, it changes nothing (AUTH-064, AUTH-069, AUTH-110). While the deployment requires a second factor, it refuses
-    /// once its bucket has counted it, before it reads the proof, since the app may only be
-    /// replaced, whatever the proof (AUTH-071).
+    /// without an app, it changes nothing (AUTH-064, AUTH-069, AUTH-110). While the deployment
+    /// requires a second factor, it refuses once its bucket has counted it, before it reads the
+    /// proof, since the app may only be replaced, whatever the proof (AUTH-071).
     pub(crate) async fn remove_app(
         &self,
         limits: &RateLimits,

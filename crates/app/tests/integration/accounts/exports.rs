@@ -171,6 +171,26 @@ async fn accounts_020_a_request_answers_202_with_the_pending_export_records_it_a
     let id = export["id"].as_str().unwrap();
     assert_eq!(told.event.as_deref(), Some("export.requested"));
     assert_eq!(told.payload(), &json!({ "export_id": id }));
+    // Another user's request, whose event names her and her export, as Ada's names Ada's.
+    let grace = users::register(&api, "grace@example.com").await;
+    let hers = request(&api, &grace).await.json()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let events = api
+        .database()
+        .owner_reads(
+            "SELECT user_id || ' ' || (payload->>'export_id') FROM events \
+             WHERE name = 'export.requested' ORDER BY position",
+        )
+        .await;
+    assert_eq!(
+        events,
+        [
+            format!("{} {id}", ada.user_id),
+            format!("{} {hers}", grace.user_id)
+        ]
+    );
     assert_eq!(
         response.header("location"),
         format!("/v1/users/me/exports/{id}")

@@ -317,6 +317,8 @@ async fn auth_075_a_sign_in_whose_provider_proves_the_account_s_address_proves_i
     let (upstream, api) = providers::standing().await;
     gives(&upstream, identity("subject-1", "ada@example.com", false));
     signed_in(&api).await;
+    // Another user, whom no event of the proof names.
+    users::register(&api, "grace@example.com").await;
     gives(&upstream, identity("subject-1", "ADA@example.com", true));
 
     let response = sign_in(&api, &grant()).await;
@@ -337,6 +339,8 @@ async fn auth_075_the_proof_reaches_the_streams_that_the_account_holds_while_ema
     let api = Api::with(providers::stand_in(&upstream).set("EMAIL", "off")).await;
     gives(&upstream, identity("subject-1", "ada@example.com", false));
     let ada = signed_in(&api).await;
+    // Another user, whom no event of the proof names.
+    users::register(&api, "grace@example.com").await;
     // With email off, the API serves the account before it proves its address.
     let mut stream = streams::opened(&api, &ada).await;
     gives(&upstream, identity("subject-1", "ada@example.com", true));
@@ -354,6 +358,45 @@ async fn auth_075_the_proof_reaches_the_streams_that_the_account_holds_while_ema
     assert_eq!(told.payload(), &json!({ "user_id": ada.user_id }));
     let ada_id = &ada.user_id;
     assert_eq!(records_updated(&api).await, [format!("{ada_id} {ada_id}")]);
+}
+
+#[tokio::test]
+async fn auth_075_a_sign_in_that_answers_a_challenge_proves_the_address_and_publishes_too() {
+    let upstream = Upstream::start().await;
+    let api = Api::with(providers::stand_in(&upstream).set("EMAIL", "off")).await;
+    gives(&upstream, identity("subject-1", "ada@example.com", false));
+    let ada = signed_in(&api).await;
+    second_factors::add_app(&api, &ada).await;
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    let before = records_updated(&api).await;
+
+    let challenged = sign_in(&api, &grant()).await;
+
+    // The sign-in started no session, whose event would stand beside the proof's.
+    assert_eq!(challenged.status, 200, "{}", challenged.json());
+    assert!(challenged.json()["challenge"].is_string());
+    assert_eq!(before, [] as [String; 0]);
+    let ada_id = &ada.user_id;
+    assert_eq!(
+        entries(&api, "email.verified").await,
+        [format!("user {ada_id} - user {ada_id} {{}}")]
+    );
+    assert_eq!(records_updated(&api).await, [format!("{ada_id} {ada_id}")]);
+}
+
+#[tokio::test]
+async fn auth_075_a_sign_in_whose_provider_gives_the_address_without_proving_it_proves_nothing() {
+    let (upstream, api) = providers::standing().await;
+    gives(&upstream, identity("subject-1", "ada@example.com", false));
+    signed_in(&api).await;
+
+    // The account's address again, which the provider still doesn't prove.
+    let response = sign_in(&api, &grant()).await;
+
+    assert_eq!(response.status, 201, "{}", response.json());
+    assert_eq!(response.json()["email_verification_required"], true);
+    assert_eq!(entries(&api, "email.verified").await, [] as [String; 0]);
+    assert_eq!(records_updated(&api).await, [] as [String; 0]);
 }
 
 #[tokio::test]

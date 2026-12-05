@@ -380,8 +380,8 @@ pub(crate) async fn accept(
 }
 
 /// Declines the invitation `id` addressed to the caller, expired or not: its deletion, its audit
-/// entry, the members' event and the caller's own commit together (INVITATIONS-017). `None` is an ID that isn't a
-/// UUID, which names no invitation.
+/// entry, the members' event and the caller's own commit together (INVITATIONS-017). `None` is
+/// an ID that isn't a UUID, which names no invitation.
 pub(crate) async fn decline(
     database: &Database,
     client: &Client,
@@ -409,7 +409,10 @@ pub(crate) async fn decline(
     let entry = Entry::new(audit::INVITATION_DECLINED, audit::INVITATION, id);
     log::record(&mut uow, scope, entry).await?;
     announce(&mut uow, &published::INVITATION_DECLINED, workspace, id).await?;
-    let (refused, invitee) = (&published::INVITATION_REFUSED, principal.user_id());
-    tell(&mut uow, refused, invitee, workspace, id).await?;
+    let (declined, invitee) = (
+        &published::RECEIVED_INVITATION_DECLINED,
+        principal.user_id(),
+    );
+    tell(&mut uow, declined, invitee, workspace, id).await?;
     Ok(uow.commit().await?)
 }

@@ -51,14 +51,17 @@ pub const ENCRYPTION_KEYS: &str = "1:BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc
 /// The address the tests' requests come from, unless a test names another.
 pub const PEER: &str = "198.51.100.20:50000";
 
-/// The audit actions whose change API-21 gives no event: a request that recorded an entry of
-/// another action, and published no event, fails its test ([`Api::check_changes_told`]).
+/// The audit actions that a request may record while it publishes no event (API-21): a request
+/// that isn't safe, succeeded, recorded an entry of another action and published no event fails
+/// its test ([`Api::check_changes_told`]). Each group's comment says why the API's requests that
+/// record one of its actions, and publish nothing, need no event.
 pub const UNPUBLISHED: &[&str] = &[
     // A change whose commit closes each stream that its event would reach, or whose account can
     // open none until it is made: a reset ends every session of its user, a deletion of a
     // workspace ends every membership of it, and an account that confirms a code that proves its
     // address is served no stream before. A sign-in through a provider that proves an address
-    // records the last too, and publishes `user.updated` (AUTH-075).
+    // records the last too, and owes `user.updated` (AUTH-075), which this list keeps the check
+    // from asking of one that answers a challenge: a test of AUTH-075 asserts it there.
     "password.reset",
     "workspace.deleted",
     "email.verified",
@@ -755,8 +758,8 @@ impl Api {
         assert!(
             published != ["0"],
             "{method} {path} recorded `{untold}` and published no event: a change of what a route \
-             answers publishes one, and an action whose change needs none stands in the tests' \
-             client's list (API-21)"
+             answers publishes one, and an action that a request may record without one stands \
+             in `UNPUBLISHED` (API-21)"
         );
     }
 
