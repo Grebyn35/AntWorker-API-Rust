@@ -94,6 +94,7 @@ Every area maps to an architecture decision record (ADR), a rule in [docs/standa
 | Template versioning and changelog | ADR-0015, ADR-0029 |
 | License | `Q1` |
 | The license texts of what the image's binary is built from | ADR-0277 |
+| The license texts of the programs that the Postgres image's base holds outside its packages | ADR-0278 |
 
 ## Product domains
 

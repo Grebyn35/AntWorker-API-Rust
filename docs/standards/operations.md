@@ -124,6 +124,18 @@ The API's image holds, in `/licenses`, where every user may read them, the licen
   - zig's three license files are there
   - `data/` holds each file of `crates/app/data/` whose name ends in `.LICENSE`
 
+### OPS-24 The Postgres image holds the license texts of the programs that its base holds outside its packages
+The reference deployment's Postgres image holds, in `/licenses`, where every user may read them, the license texts of each program of other makers' that the official image it starts from holds outside its Debian packages, whose copyright files Debian keeps under `/usr/share/doc/`. A program is a regular file that has an execute bit, a script among them, and it stands outside the packages when no list of a package's files that dpkg keeps in `/var/lib/dpkg/info/` names its path, but for dpkg's own records under `/var/lib/dpkg/`, such as each package's maintainer scripts. Each license below is the `LICENSE` file at the root of its source's repository, at the commit of the version that the image holds, with each file there whose name starts with `NOTICE`, and the Dockerfile downloads each, pinned by its checksum (OPS-11). The programs of `deploy/postgres/bin/`, which the Dockerfile adds, are the repository's own. The programs of other makers', and the directories of `/licenses` that hold their texts, are:
+- `/usr/local/bin/gosu`, compiled from Go: under `gosu/`, for each module that the program records, its license under the module's path and version, such as `gosu/golang.org/x/sys@v0.1.0/`, and for the version of Go that it records, whose standard library and runtime are compiled in, the Go distribution's license, under that version, such as `gosu/go1.24.6/`.
+- `docker-entrypoint.sh` and `docker-ensure-initdb.sh` in `/usr/local/bin`, the official image's entry point: under `docker-library-postgres/`, the license of the repository that the official image is built from.
+- `/usr/sbin/policy-rc.d`, which debuerreotype, the tool that builds Debian's image, writes with its configuration files: under `debuerreotype/`, debuerreotype's license.
+- Why: the image passes on these programs as the API's image passes on its binary, and their licenses ask what OPS-23's ask, as Go's BSD-3-Clause asks that a binary's redistribution "reproduce the above copyright notice" (ADR-0278).
+- Check: `ci: e2e` (each item below), plus `review` (the rest of the rule).
+  - every user may list and enter each directory of `/licenses`, and read each file
+  - the programs that stand outside the packages, but those of `deploy/postgres/bin/`, are the four that the list above names
+  - `gosu/` holds a `LICENSE` for each module and the version of Go that `/usr/local/bin/gosu` records, and `docker-library-postgres/` and `debuerreotype/` each hold one
+  - each file of `/licenses` stands directly in the directory of a module or of the version of Go that gosu records, in `docker-library-postgres/` or in `debuerreotype/`
+
 ## Deploy and recovery
 
 ### OPS-14 Deploys roll without downtime and roll back on failure

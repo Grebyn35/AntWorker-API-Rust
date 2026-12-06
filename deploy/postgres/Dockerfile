@@ -1,10 +1,23 @@
 # syntax=docker/dockerfile:1.27.1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
 
 # The reference deployment's Postgres (ADR-0044): the official image, with pgBackRest, which archives
-# the write-ahead log and takes the base backups to a bucket off the server (OPS-15).
+# the write-ahead log and takes the base backups to a bucket off the server (OPS-15), and the
+# license texts of the programs that the official image holds outside its packages (OPS-24).
 # `just image` builds it for linux/amd64 and linux/arm64, beside the API's image (OPS-12), and
 # docs/operations/backups.md describes how the deployment runs it.
 FROM postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+
+# The license texts (OPS-24), each at the commit of the version that the official image holds:
+# gosu 1.19, which records Go 1.24.6 and the modules github.com/moby/sys/user v0.1.0 and
+# golang.org/x/sys v0.1.0; the entry point's scripts, as docker-library/postgres holds them at
+# 4f9ced00; and debuerreotype 0.17's. `a+rX` lets every user read each file, and list and enter
+# each directory that an ADD creates, which takes the mode that --chmod gives.
+ADD --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 --chmod=a+rX https://raw.githubusercontent.com/tianon/gosu/6456aaa0f3c854d199d0f037f068eb97515b7513/LICENSE /licenses/gosu/github.com/tianon/gosu@v1.19.0/LICENSE
+ADD --checksum=sha256:911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad --chmod=a+rX https://raw.githubusercontent.com/golang/go/7f36edc26d4e3becb6d9c9008ff00f260bb19055/LICENSE /licenses/gosu/go1.24.6/LICENSE
+ADD --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 --chmod=a+rX https://raw.githubusercontent.com/moby/sys/c0711cde08c8fa33857a2c28721659267f49b5e2/LICENSE /licenses/gosu/github.com/moby/sys/user@v0.1.0/LICENSE
+ADD --checksum=sha256:2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067 --chmod=a+rX https://raw.githubusercontent.com/golang/sys/95e765b1cc43ac521bd4fd501e00774e34401449/LICENSE /licenses/gosu/golang.org/x/sys@v0.1.0/LICENSE
+ADD --checksum=sha256:87ffd2c45e3f90cfa3407b5c40ef8333e87c3e875e4895f8b64df758198deafc --chmod=a+rX https://raw.githubusercontent.com/docker-library/postgres/4f9ced003ba58a854656ba150d146243d27ae3ac/LICENSE /licenses/docker-library-postgres/LICENSE
+ADD --checksum=sha256:372996c5080b9f7f74c6c4b888af414fd3eb392264b4e8a96bd519d953657598 --chmod=a+rX https://raw.githubusercontent.com/debuerreotype/debuerreotype/308cd89b8f84045d51f7e7f78d9e7ee98c1ab92a/LICENSE /licenses/debuerreotype/LICENSE
 
 # pgBackRest comes from the PostgreSQL Global Development Group's repository, which the official
 # image already trusts, at an exact version. ca-certificates holds the certificate authorities

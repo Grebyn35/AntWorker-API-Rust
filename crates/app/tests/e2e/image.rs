@@ -1,5 +1,5 @@
-//! The images (OPS-12, OPS-13, OPS-17, OPS-23), and the turns of CPU-heavy work in a container
-//! (PLATFORM-060).
+//! The images (OPS-12, OPS-13, OPS-17, OPS-23, OPS-24), and the turns of CPU-heavy work in a
+//! container (PLATFORM-060).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -10,7 +10,7 @@ use std::{
 use serde_json::Value;
 
 use crate::{
-    docker::{Container, compose, docker, lossy, postgres_network},
+    docker::{Container, Entry, compose, docker, lossy, postgres_network},
     images::Pushed,
     support::{TestDatabase, http_request},
 };
@@ -277,6 +277,28 @@ fn ops_17_the_postgres_image_holds_the_authorities_that_a_bucket_s_certificate_i
     assert!(certificates > 100, "{authorities}: {}", lossy(&output));
 }
 
+/// The files of `entries`, each by its path, with its bytes.
+fn files(entries: &[Entry]) -> BTreeMap<&str, &Vec<u8>> {
+    entries
+        .iter()
+        .filter(|entry| !entry.directory)
+        .map(|entry| (entry.path.as_str(), &entry.bytes))
+        .collect()
+}
+
+/// The paths of `entries` that not every user may read: a directory whose mode lacks a bit of
+/// 0o555, which lets every user list and enter it, and a file whose mode lacks one of 0o444.
+fn closed(entries: &[Entry]) -> Vec<&str> {
+    entries
+        .iter()
+        .filter(|entry| {
+            let open = if entry.directory { 0o555 } else { 0o444 };
+            entry.mode & open != open
+        })
+        .map(|entry| entry.path.as_str())
+        .collect()
+}
+
 /// A block of the image's `/licenses/crates.txt`, as `about.hbs` writes one: the identifier of
 /// its license, whether its text is the license's standard text, and its crates, each as its
 /// name, a space and its version.
@@ -421,21 +443,8 @@ fn ops_23_the_image_holds_the_license_texts_of_what_its_binary_is_built_from() {
     // that printed the binary's help and ended.
     let container = Container::start(&["--platform", image.platform(), &image.on_host(), "--help"]);
     let entries = container.entries("/licenses");
-    let files: BTreeMap<&str, &Vec<u8>> = entries
-        .iter()
-        .filter(|entry| !entry.directory)
-        .map(|entry| (entry.path.as_str(), &entry.bytes))
-        .collect();
-
-    // A directory that every user may list and enter, and a file that every user may read.
-    let closed: Vec<&str> = entries
-        .iter()
-        .filter(|entry| {
-            let open = if entry.directory { 0o555 } else { 0o444 };
-            entry.mode & open != open
-        })
-        .map(|entry| entry.path.as_str())
-        .collect();
+    let files = files(&entries);
+    let closed = closed(&entries);
     assert!(closed.is_empty(), "not every user may read {closed:?}");
 
     let crates = files
@@ -556,4 +565,220 @@ fn ops_23_a_block_says_whether_its_text_is_the_license_s_standard_text_and_names
             ("Apache-2.0", false, vec!["three 0.3.0"]),
         ]
     );
+}
+
+/// The programs of other makers' that the official Postgres image holds outside its Debian
+/// packages, each with the directory of the image's `/licenses` that holds the license texts for
+/// it (OPS-24).
+const OUTSIDE_PACKAGES: [(&str, &str); 4] = [
+    (
+        "/usr/local/bin/docker-ensure-initdb.sh",
+        "docker-library-postgres",
+    ),
+    (
+        "/usr/local/bin/docker-entrypoint.sh",
+        "docker-library-postgres",
+    ),
+    ("/usr/local/bin/gosu", "gosu"),
+    ("/usr/sbin/policy-rc.d", "debuerreotype"),
+];
+
+/// The paths of the programs of a container of `image` that stand outside its packages: the
+/// regular files of the container's root filesystem that have an execute bit, but those under
+/// `/var/lib/dpkg/`, which holds dpkg's own records, whose paths no list of a package's files in
+/// `/var/lib/dpkg/info/` names; but `/.dockerenv`, which Docker writes in each container, and the
+/// programs of `deploy/postgres/bin/`, which the Dockerfile copies into `/usr/local/bin/`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "tests may block, each on a runtime of its own (CODE-05)"
+)]
+fn outside_packages(image: &Pushed) -> BTreeSet<String> {
+    let own: BTreeSet<String> =
+        std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../deploy/postgres/bin"))
+            .expect("deploy/postgres/bin")
+            .map(|entry| {
+                let name = entry.expect("an entry of deploy/postgres/bin").file_name();
+                format!("/usr/local/bin/{}", name.to_string_lossy())
+            })
+            .collect();
+    let output = Command::new("docker")
+        .args(["run", "--rm", "--platform", image.platform()])
+        .args(["--entrypoint", "sh", &image.on_host(), "-c"])
+        .arg(
+            "cat /var/lib/dpkg/info/*.list | sort -u > /tmp/listed \
+             && find / -xdev -type f -perm /0111 ! -path '/var/lib/dpkg/*' | sort \
+             | comm -23 - /tmp/listed",
+        )
+        .output()
+        .expect("run docker");
+    assert!(output.status.success(), "{}", lossy(&output));
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|path| *path != "/.dockerenv" && !own.contains(*path))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The version of Go that compiled `binary`, such as `go1.24.6`, and the modules that it records,
+/// each as its path, `@` and its version, such as `golang.org/x/sys@v0.1.0`. They stand in the
+/// build information that Go 1.18 and later write: after the 14 bytes `\xff Go buildinf:`, a byte
+/// of flags at offset 15, whose bit of value 2 says that two strings follow from offset 32, each
+/// after its length as an unsigned varint. The second, but its first and last 16 bytes, holds a
+/// line for each module, of fields between tabs: `mod` for the main module or `dep` for another,
+/// its path and its version. Panics on build information of another form, and on a line that
+/// starts with `=>`, of a module that replaces the one before it, which the test doesn't read.
+fn go_build(binary: &[u8]) -> (String, Vec<String>) {
+    let start = binary
+        .windows(14)
+        .position(|window| window == b"\xff Go buildinf:")
+        .expect("the build information of a program of Go");
+    let information = &binary[start..];
+    assert!(
+        information.get(15).is_some_and(|flags| flags & 2 != 0),
+        "the build information of a program of Go 1.18 or later"
+    );
+    let mut rest = information.get(32..).unwrap_or_default();
+    let version = String::from_utf8_lossy(varint_string(&mut rest)).into_owned();
+    let lines = varint_string(&mut rest);
+    let lines = String::from_utf8_lossy(
+        lines
+            .get(16..lines.len().saturating_sub(16))
+            .expect("the lines of the modules"),
+    );
+    let mut modules = Vec::new();
+    for line in lines.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        assert_ne!(
+            fields.first(),
+            Some(&"=>"),
+            "the test reads no module that another replaces: {line}"
+        );
+        if let ["mod" | "dep", path, version, ..] = fields.as_slice() {
+            modules.push(format!("{path}@{version}"));
+        }
+    }
+    (version, modules)
+}
+
+/// The bytes that follow their length, an unsigned varint, at the start of `rest`, which then
+/// starts after them.
+fn varint_string<'bytes>(rest: &mut &'bytes [u8]) -> &'bytes [u8] {
+    let mut length = 0;
+    let mut shift = 0;
+    loop {
+        let (byte, after) = rest.split_first().expect("a varint");
+        *rest = after;
+        length |= usize::from(byte & 0x7f) << shift;
+        shift += 7;
+        if byte & 0x80 == 0 {
+            break;
+        }
+    }
+    let (bytes, after) = rest
+        .split_at_checked(length)
+        .expect("the bytes of a string");
+    *rest = after;
+    bytes
+}
+
+#[test]
+fn ops_24_the_postgres_image_holds_the_license_texts_of_the_programs_outside_its_packages() {
+    let image = Pushed::postgres();
+    let programs: BTreeSet<String> = OUTSIDE_PACKAGES
+        .iter()
+        .map(|(path, _)| (*path).to_owned())
+        .collect();
+    assert_eq!(outside_packages(&image), programs);
+
+    let container = Container::start(&[
+        "--platform",
+        image.platform(),
+        "--entrypoint",
+        "true",
+        &image.on_host(),
+    ]);
+    let entries = container.entries("/licenses");
+    let closed = closed(&entries);
+    assert!(closed.is_empty(), "not every user may read {closed:?}");
+
+    let gosu = container.entries("/usr/local/bin/gosu");
+    let (go, modules) = go_build(&gosu.first().expect("/usr/local/bin/gosu").bytes);
+    let directories: BTreeSet<String> = modules
+        .into_iter()
+        .chain([go])
+        .map(|name| format!("licenses/gosu/{name}"))
+        .chain(
+            OUTSIDE_PACKAGES
+                .iter()
+                .filter(|(_, directory)| *directory != "gosu")
+                .map(|(_, directory)| format!("licenses/{directory}")),
+        )
+        .collect();
+    let files = files(&entries);
+    for directory in &directories {
+        let license = format!("{directory}/LICENSE");
+        assert!(
+            files
+                .get(license.as_str())
+                .is_some_and(|bytes| !bytes.is_empty()),
+            "{license}: {:?}",
+            files.keys()
+        );
+    }
+    let elsewhere: Vec<&&str> = files
+        .keys()
+        .filter(|path| {
+            !path
+                .rsplit_once('/')
+                .is_some_and(|(directory, _)| directories.contains(directory))
+        })
+        .collect();
+    assert!(elsewhere.is_empty(), "no program has {elsewhere:?}");
+}
+
+/// Build information as `go_build` reads it: the header of 32 bytes after `prefix`, then
+/// `version` and `lines` between the sentinels of 16 bytes, each after its length as a varint.
+fn build_information(prefix: &[u8], version: &str, lines: &str) -> Vec<u8> {
+    let mut information = prefix.to_vec();
+    information.extend(b"\xff Go buildinf:\x08\x02");
+    information.extend([0; 16]);
+    let sentinel = [0xf9; 16];
+    let modules = [&sentinel[..], lines.as_bytes(), &sentinel[..]].concat();
+    for string in [version.as_bytes(), modules.as_slice()] {
+        let mut length = string.len();
+        while length >= 0x80 {
+            information.push(u8::try_from(length & 0x7f).expect("seven bits") | 0x80);
+            length >>= 7;
+        }
+        information.push(u8::try_from(length).expect("seven bits"));
+        information.extend(string);
+    }
+    information
+}
+
+#[test]
+fn ops_24_the_build_information_of_go_gives_the_version_of_go_and_each_module_s_path_and_version() {
+    let lines = format!(
+        "path\tgithub.com/tianon/gosu\nmod\tgithub.com/tianon/gosu\tv1.19.0\t\n\
+         dep\tgolang.org/x/sys\tv0.1.0\th1:kunALQeHf1/185U1i0GOB/fy1IPRDDpuoOOqRReG57U=\n\
+         build\tDefaultGODEBUG={}\n",
+        "x".repeat(200)
+    );
+
+    let (version, modules) = go_build(&build_information(b"\x7fELF", "go1.24.6", &lines));
+
+    assert_eq!(version, "go1.24.6");
+    assert_eq!(
+        modules,
+        ["github.com/tianon/gosu@v1.19.0", "golang.org/x/sys@v0.1.0"]
+    );
+}
+
+#[test]
+#[should_panic(expected = "the test reads no module that another replaces")]
+fn ops_24_the_build_information_of_a_module_that_another_replaces_is_refused() {
+    let lines = "mod\texample.org/main\tv1.0.0\t\ndep\texample.org/one\tv1.0.0\t\n\
+                 =>\texample.org/two\tv2.0.0\th1:x=\n";
+
+    go_build(&build_information(b"", "go1.24.6", lines));
 }
