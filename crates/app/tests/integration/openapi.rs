@@ -320,27 +320,36 @@ fn address_of(length: usize) -> String {
 }
 
 /// The values that API-10's generated test sends a field of a JSON request body whose schema is
-/// `field`, which is an email address if `address`, each with what the JSON Pointer of the value
-/// that a refusal names adds to the field's own. For a string, each at the field itself: `a`
-/// repeated once more than its `maxLength`, a value of its `maxLength` followed by a space, which
-/// a type that trims would take, `a` repeated, or, for an email address, [`address_of`] that
-/// length, and `a` repeated once fewer than its `minLength`, when that is above 0, and, for a
-/// `pattern` or an `enum`, U+0001 repeated as often as its `minLength`, or once. For a list, whose
-/// schema gives `items`: a list of each value that its items' schema gives here, alone, which
-/// names the item, `/0`, and, when it gives a `maxItems`, a list of one more than that of the
-/// value at the items' bound, as [`at_its_bound`] gives it, which names the field itself. The
-/// test checks that the field's schema refuses each.
-fn outside_its_bounds(field: &Value, address: bool) -> Vec<(Value, &'static str)> {
+/// `field`, which is an email address if `address`, each with what the JSON Pointers that its
+/// refusal names, of the field and its items, add to the field's own. For a string, each names
+/// the field itself: `a` repeated once more than its `maxLength`, a value of its `maxLength`
+/// followed by a space, which a type that trims would take, `a` repeated, or, for an email
+/// address, [`address_of`] that length, and `a` repeated once fewer than its `minLength`, when
+/// that is above 0, and, for a `pattern` or an `enum`, U+0001 repeated as often as its
+/// `minLength`, or once. For a list, whose schema gives `items`: a list of two of each value that
+/// its items' schema gives here, or of one where its `maxItems` is 1, which names each item, `/0`
+/// and `/1`; and, when it gives a `maxItems`, a list of one more than that of the first of those
+/// values, which names the field itself alone, with `too_many`, the code of a list that holds
+/// more values than it takes (PLATFORM-088). The test checks that the field's schema refuses
+/// each, and that the refusal names those alone of the field and its items.
+fn outside_its_bounds(field: &Value, address: bool) -> Vec<(Value, &'static [&'static str])> {
     if field["items"].is_object() {
-        let items = &field["items"];
-        let mut values: Vec<(Value, &'static str)> = outside_its_bounds(items, false)
-            .into_iter()
-            .map(|(item, _)| (Value::Array(vec![item]), "/0"))
+        let items = outside_its_bounds(&field["items"], false);
+        let max = field["maxItems"].as_u64();
+        let mut values: Vec<(Value, &'static [&'static str])> = items
+            .iter()
+            .map(|(item, _)| match max {
+                Some(1) => (Value::Array(vec![item.clone()]), &["/0"][..]),
+                _ => (Value::Array(vec![item.clone(); 2]), &["/0", "/1"][..]),
+            })
             .collect();
-        if let Some(max) = field["maxItems"].as_u64() {
-            let item = at_its_bound(items, false).expect("a value at the items' bound");
+        if let Some(max) = max {
+            let item = items
+                .first()
+                .map(|(item, _)| item.clone())
+                .expect("a value outside the items' bounds");
             let count = usize::try_from(max).unwrap() + 1;
-            values.push((Value::Array(vec![item; count]), ""));
+            values.push((Value::Array(vec![item; count]), &[""][..]));
         }
         return values;
     }
@@ -363,7 +372,7 @@ fn outside_its_bounds(field: &Value, address: bool) -> Vec<(Value, &'static str)
     }
     values
         .into_iter()
-        .map(|value| (Value::from(value), ""))
+        .map(|value| (Value::from(value), &[""][..]))
         .collect()
 }
 
@@ -384,9 +393,11 @@ struct BodyField {
 }
 
 /// Each property of the schema of each request body of `document` whose media type, without its
-/// parameters, ends in `json`, the body's schema and the property's as [`resolved`] reads them.
-/// It fails on a body's schema that holds a keyword of [`UNREAD_FORMS`], and on a property's that
-/// holds one of those or of [`UNREAD_BOUNDS`].
+/// parameters, ends in `json`, the body's schema and the property's as [`resolved`] reads them,
+/// the schema of a list's `items` read so too. It fails on a body's schema that holds a keyword
+/// of [`UNREAD_FORMS`]; on a property's that holds one of those or of [`UNREAD_BOUNDS`], or a
+/// `maxItems` without `items`; and on a list's items' schema that holds one of those or of
+/// [`LISTS`].
 fn json_body_fields(document: &Value) -> Vec<BodyField> {
     let mut fields = Vec::new();
     for (template, item) in document["paths"].as_object().unwrap() {
@@ -417,6 +428,10 @@ fn json_body_fields(document: &Value) -> Vec<BodyField> {
                     for unread in UNREAD_FORMS.iter().chain(&UNREAD_BOUNDS) {
                         assert!(field[unread].is_null(), "{template} {name}: {unread}");
                     }
+                    assert!(
+                        field["maxItems"].is_null() || field["items"].is_object(),
+                        "{template} {name}: maxItems without items"
+                    );
                     fields.push(BodyField {
                         method: Method::from_bytes(method.to_ascii_uppercase().as_bytes()).unwrap(),
                         template: template.clone(),
@@ -571,13 +586,22 @@ async fn api_10_every_bound_of_a_json_body_s_field_refuses_a_value_outside_it_an
                 at(&value),
                 String::from_utf8_lossy(&response.body)
             );
-            let refused: Vec<String> = response
+            // What the refusal names of the field and its items, with their codes, and what the
+            // value should name.
+            let inside = format!("{pointer}/");
+            let (refused, codes): (Vec<String>, Vec<String>) = response
                 .refused_fields()
                 .into_iter()
-                .map(|(refused, _)| refused)
+                .filter(|(refused, _)| *refused == pointer || refused.starts_with(&inside))
+                .unzip();
+            let named: Vec<String> = inner
+                .iter()
+                .map(|inner| format!("{pointer}{inner}"))
                 .collect();
-            let named = format!("{pointer}{inner}");
-            assert!(refused.contains(&named), "{}: {refused:?}", at(&value));
+            assert_eq!(refused, named, "{}", at(&value));
+            if field.field["items"].is_object() && inner == [""] {
+                assert_eq!(codes, ["too_many"], "{}", at(&value));
+            }
             outside += 1;
         }
         let Some(value) = at_its_bound(&field.field, field.address)

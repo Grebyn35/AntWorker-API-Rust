@@ -1855,8 +1855,8 @@ async fn auth_058_a_sign_in_through_a_provider_to_an_account_with_an_app_answers
     let mut body = grant();
     body["device_id"] = json!("laptop");
     body["device_name"] = json!("Ada's laptop");
-    // An unknown token first, of the 64 characters that the field takes at most: the challenge
-    // holds the one that is valid (AUTH-019).
+    // An unknown token first, of the 64 characters that a token of the list takes at most: the
+    // challenge holds the one that is valid (AUTH-019).
     body["device_tokens"] = json!(["x".repeat(64), device_token]);
 
     let response = sign_in(&api, &body).await;
@@ -1916,7 +1916,7 @@ async fn auth_058_a_challenge_through_a_provider_holds_no_device_token_that_isn_
         .send()
         .await;
     let bobs = bob.json()["device_token"].as_str().unwrap().to_owned();
-    // An unknown token of 64 characters, the most that the field takes.
+    // An unknown token of 64 characters, the most that a token of the list takes.
     let unknown = "x".repeat(64);
 
     for token in [&bobs, &unknown] {

@@ -334,7 +334,7 @@ async fn auth_111_a_token_of_the_list_that_is_empty_or_longer_than_64_characters
  {
     let (upstream, api) = providers::standing().await;
     gives(&upstream, identity("subject-1", "grace@example.com", true));
-    // A token that the list takes, before the one that it refuses, which a refusal names alone.
+    // A token that the list takes, between two that it refuses, which a refusal names each.
     let taken = "x".repeat(64);
     let too_long = "x".repeat(65);
 
@@ -342,19 +342,22 @@ async fn auth_111_a_token_of_the_list_that_is_empty_or_longer_than_64_characters
         let response = api
             .post_raw(
                 "/v1/sessions/provider",
-                &with_fields(grant(), json!({ "device_tokens": [taken, token] })),
+                &with_fields(grant(), json!({ "device_tokens": [token, taken, token] })),
             )
             .send()
             .await;
 
         assert_eq!(response.status, 400, "{token}: {}", response.json());
-        assert_eq!(
-            response.json()["errors"],
-            json!([{
-                "field": "/device_tokens/1",
+        let refused = |field: &str| {
+            json!({
+                "field": field,
                 "code": "invalid_device_token",
                 "message": "The token must be 1 to 64 characters.",
-            }])
+            })
+        };
+        assert_eq!(
+            response.json()["errors"],
+            json!([refused("/device_tokens/0"), refused("/device_tokens/2")])
         );
     }
 }
@@ -369,8 +372,10 @@ async fn auth_111_a_sign_in_through_a_provider_brings_up_to_20_device_tokens() {
     // Unknown tokens before the valid one, so that the 20th is the one that the sign-in uses.
     let mut twenty: Vec<String> = (0..19).map(|n| format!("{n:064}")).collect();
     twenty.push(valid.clone());
+    // One more, an empty token, which a list of 20 would answer at its place: a list of 21 names
+    // none of its tokens.
     let mut twenty_one = twenty.clone();
-    twenty_one.insert(0, "x".repeat(64));
+    twenty_one.insert(0, String::new());
 
     let refused = api
         .post_raw(
@@ -390,7 +395,7 @@ async fn auth_111_a_sign_in_through_a_provider_brings_up_to_20_device_tokens() {
         refused.json()["errors"],
         json!([{
             "field": "/device_tokens",
-            "code": "too_long",
+            "code": "too_many",
             "message": "A sign-in brings at most 20 device tokens.",
         }])
     );

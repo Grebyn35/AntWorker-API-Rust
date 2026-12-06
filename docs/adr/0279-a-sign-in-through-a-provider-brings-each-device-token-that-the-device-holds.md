@@ -6,6 +6,8 @@ A device token is valid for one address of one account (ADR-0079), and a browser
 
 A sign-in through a provider that brings no valid token still succeeds, as one from a device that the account hasn't used. For an account with an authenticator app, its challenge then holds no device token, so the challenge's completion counts in its user's bucket rather than in a token's (AUTH-061), and someone who holds the account's password can fill that bucket. And the device's last token stays valid, unused, until it expires, beside the next.
 
+ADR-0231 made each length, pattern and closed set that the document gives a field of a JSON request body a bound that the body's conversion refuses, at the field. No request body held a list then. This decision changes that one point for a list, where its refusals are named, and the rest of ADR-0231 stands.
+
 The alternatives were:
 
 - **The client chooses**, such as the token of the account that last signed in through the provider. It chooses wrong whenever two accounts on the device use one provider.
@@ -16,6 +18,8 @@ The alternatives were:
 ## Decision
 
 A sign-in through a provider takes `device_tokens`, each device token that the device holds, up to 20, in place of `device_token`. Once the exchange has named the account, the sign-in uses the first of them, in their order, that is valid for the account's email, and the others count as none (AUTH-111). A body whose list holds no token, or that gives none, reads a browser's cookie of the account's email, as a body without a token did (AUTH-015). A sign-in with a password keeps its one `device_token`.
+
+The conversion refuses each token of the list that is outside its bounds at its place in the list, such as `/device_tokens/0`, and a list of more than 20 with `too_many` at the field alone, checking none of its tokens, as a filter refuses more values than it takes (PLATFORM-088). So one answer names no more of a list's items than the list takes (API-10).
 
 The lookup is one query, which matches the list's hashes against the tokens of the account's email alone, so no row of another account's token that the list holds comes back. Twenty bounds that query and the list: a person's own accounts, and those of the people who share their device, each hold one token there, and a device that holds more is the case of the third consequence below.
 

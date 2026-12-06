@@ -267,8 +267,9 @@ fn grant(
 
 /// `tokens`, the device tokens that a sign-in through a provider gives, none when the body gives
 /// none; or `None`, which `errors` then holds, when the list holds more than
-/// [`DEVICE_TOKENS_MAX`], with `too_long` at `/device_tokens`, or a token that [`body_token`]
-/// refuses, with `invalid_device_token` at its place in the list (AUTH-111).
+/// [`DEVICE_TOKENS_MAX`], with `too_many` at `/device_tokens` alone, checking none of its tokens,
+/// and otherwise when [`body_token`] refuses a token, with `invalid_device_token` at its place in
+/// the list, for each that it refuses (AUTH-111, API-10).
 fn body_tokens(
     errors: &mut FieldErrors,
     tokens: Option<Vec<String>>,
@@ -276,7 +277,7 @@ fn body_tokens(
     let tokens = tokens.unwrap_or_default();
     if tokens.len() > DEVICE_TOKENS_MAX {
         let refused: Result<(), _> = Err(Invalid::new(
-            "too_long",
+            "too_many",
             "A sign-in brings at most 20 device tokens.",
         ));
         errors.check("/device_tokens", refused);
