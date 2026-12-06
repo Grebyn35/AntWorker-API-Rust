@@ -43,4 +43,4 @@ The owner decided on 2026-12-06 that the Postgres image holds the license texts 
 
 ## Status
 
-Proposed.
+Accepted.
