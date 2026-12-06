@@ -5,7 +5,7 @@
 # license texts of the programs that the official image holds outside its packages (OPS-24).
 # `just image` builds it for linux/amd64 and linux/arm64, beside the API's image (OPS-12), and
 # docs/operations/backups.md describes how the deployment runs it.
-FROM postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+FROM postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
 # The license texts (OPS-24), each at the commit of the version that the official image holds:
 # gosu 1.19, which records Go 1.24.6 and the modules github.com/moby/sys/user v0.1.0 and
