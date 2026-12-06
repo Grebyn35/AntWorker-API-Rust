@@ -33,4 +33,4 @@ The lookup is one query, which matches the list's hashes against the tokens of t
 
 ## Status
 
-Proposed.
+Accepted.
