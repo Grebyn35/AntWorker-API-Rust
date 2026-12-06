@@ -1632,13 +1632,13 @@ async fn auth_073_a_device_token_of_the_account_s_email_ends_and_one_of_another_
     };
 
     let mut body = grant();
-    body["device_token"] = json!(adas_token);
+    body["device_tokens"] = json!([adas_token]);
     let again = sign_in(&api, &body).await;
     assert_eq!(again.status, 201);
     assert_ne!(again.json()["device_token"], json!(adas_token));
     assert_eq!(tokens(user.clone()).await, "1", "the one it brought ended");
 
-    body["device_token"] = json!(bobs_token);
+    body["device_tokens"] = json!([bobs_token]);
     assert_eq!(sign_in(&api, &body).await.status, 201);
     assert_eq!(
         tokens(user).await,
@@ -1855,7 +1855,9 @@ async fn auth_058_a_sign_in_through_a_provider_to_an_account_with_an_app_answers
     let mut body = grant();
     body["device_id"] = json!("laptop");
     body["device_name"] = json!("Ada's laptop");
-    body["device_token"] = json!(device_token);
+    // An unknown token first, of the 64 characters that the field takes at most: the challenge
+    // holds the one that is valid (AUTH-019).
+    body["device_tokens"] = json!(["x".repeat(64), device_token]);
 
     let response = sign_in(&api, &body).await;
 
@@ -1920,7 +1922,7 @@ async fn auth_058_a_challenge_through_a_provider_holds_no_device_token_that_isn_
     for token in [&bobs, &unknown] {
         let response = sign_in(
             &api,
-            &with_fields(grant(), json!({ "device_token": token })),
+            &with_fields(grant(), json!({ "device_tokens": [token] })),
         )
         .await;
         assert_eq!(response.status, 200, "{}", response.json());

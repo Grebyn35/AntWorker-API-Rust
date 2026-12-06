@@ -41,6 +41,9 @@ const KEY_MAX_CHARS: usize = 64;
 /// The shortest and longest verifier of a PKCE challenge, as RFC 7636 allows them (AUTH-100).
 const VERIFIER_CHARS: std::ops::RangeInclusive<usize> = 43..=128;
 
+/// The most device tokens that a sign-in through a provider brings (AUTH-111).
+const DEVICE_TOKENS_MAX: usize = 20;
+
 /// The state of the routes that sign in, re-authenticate and link through a provider: the
 /// service, and the providers that the deployment configures, whose clients' redirect URIs a
 /// request's conversion reads (AUTH-078, API-10).
@@ -119,12 +122,13 @@ pub(crate) struct ProviderSignInRequest {
     #[serde(default)]
     #[schema(value_type = Option<DeviceName>)]
     device_name: Option<String>,
-    /// The device token that the account's last sign-in on this device returned (AUTH-019). A
-    /// browser leaves it out, and its cookie carries it. One of this length that isn't valid for
-    /// the account's email counts as none.
+    /// Each device token that the device holds, up to 20, since the client learns which account
+    /// signs in only from the answer: the sign-in uses the first, in their order, that is valid
+    /// for the account's email, and counts the others as none (AUTH-111). A browser leaves it
+    /// out, and its cookies carry them.
     #[serde(default)]
-    #[schema(min_length = 1, max_length = 64)]
-    device_token: Option<String>,
+    #[schema(min_length = 1, max_length = 64, max_items = 20)]
+    device_tokens: Option<Vec<String>>,
     /// The version of the deployment's terms of service that the user was shown and accepts if
     /// the sign-in registers them, which is the one that the capabilities give: left out while
     /// they give none. A sign-in to an account that exists accepts nothing (AUTH-107).
@@ -261,6 +265,35 @@ fn grant(
         })
 }
 
+/// `tokens`, the device tokens that a sign-in through a provider gives, none when the body gives
+/// none; or `None`, which `errors` then holds, when the list holds more than
+/// [`DEVICE_TOKENS_MAX`], with `too_long` at `/device_tokens`, or a token that [`body_token`]
+/// refuses, with `invalid_device_token` at its place in the list (AUTH-111).
+fn body_tokens(
+    errors: &mut FieldErrors,
+    tokens: Option<Vec<String>>,
+) -> Option<Vec<Secret<String>>> {
+    let tokens = tokens.unwrap_or_default();
+    if tokens.len() > DEVICE_TOKENS_MAX {
+        let refused: Result<(), _> = Err(Invalid::new(
+            "too_long",
+            "A sign-in brings at most 20 device tokens.",
+        ));
+        errors.check("/device_tokens", refused);
+        return None;
+    }
+    let mut taken = Some(Vec::with_capacity(tokens.len()));
+    for (index, token) in tokens.into_iter().enumerate() {
+        let pointer = format!("/device_tokens/{index}");
+        let token = body_token(errors, (&pointer, "invalid_device_token"), Some(token)).flatten();
+        taken = taken.zip(token).map(|(mut taken, token)| {
+            taken.push(token);
+            taken
+        });
+    }
+    taken
+}
+
 /// Signs in through a provider, or registers through it when no account is linked to the user's
 /// account there and none holds its address. A sign-in that registers names the version of the
 /// terms of service, while the deployment names its terms.
@@ -295,14 +328,10 @@ async fn sign_in_through(
         request.device_id.as_deref(),
         request.device_name.as_deref(),
     );
-    let device_token = body_token(
-        &mut errors,
-        ("/device_token", "invalid_device_token"),
-        request.device_token,
-    );
+    let device_tokens = body_tokens(&mut errors, request.device_tokens);
     let terms = terms(&mut errors, request.terms_version.as_deref());
-    let (((grant, mut device), device_token), terms) = errors
-        .finish(grant.zip(device).zip(device_token).zip(terms))
+    let (((grant, mut device), device_tokens), terms) = errors
+        .finish(grant.zip(device).zip(device_tokens).zip(terms))
         .map_err(AuthError::from)?;
     let provider = request.provider;
     device.provider = Some(provider.clone());
@@ -311,7 +340,7 @@ async fn sign_in_through(
         provider,
         grant,
         device,
-        device_token,
+        device_tokens,
         terms,
         device_cookies: cookies
             .all_but_access()

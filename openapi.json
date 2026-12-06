@@ -4593,12 +4593,16 @@
               }
             ]
           },
-          "device_token": {
-            "description": "The device token that the account's last sign-in on this device returned (AUTH-019). A\nbrowser leaves it out, and its cookie carries it. One of this length that isn't valid for\nthe account's email counts as none.",
-            "maxLength": 64,
-            "minLength": 1,
+          "device_tokens": {
+            "description": "Each device token that the device holds, up to 20, since the client learns which account\nsigns in only from the answer: the sign-in uses the first, in their order, that is valid\nfor the account's email, and counts the others as none (AUTH-111). A browser leaves it\nout, and its cookies carry them.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
             "type": [
-              "string",
+              "array",
               "null"
             ]
           },

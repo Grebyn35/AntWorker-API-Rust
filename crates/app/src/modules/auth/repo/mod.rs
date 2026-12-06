@@ -20,7 +20,7 @@ use platform::{
 use super::model::{DeviceId, DeviceName, Lifetimes, StoredSession};
 
 pub(super) use device_tokens::{
-    delete_device_tokens, device_token_valid, end_device_tokens, insert_device_token,
+    delete_device_tokens, device_tokens_valid, end_device_tokens, insert_device_token,
 };
 pub(super) use identities::{
     StoredPassword, add_password, delete_identities, delete_password_identity,

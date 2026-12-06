@@ -8,22 +8,21 @@ use platform::{
     types::{Timestamp, UserId},
 };
 
-/// Whether the device token that hashes to `token` is one of the email whose HMAC is `email`, and
-/// hasn't expired (AUTH-019).
-pub(in crate::modules::auth) async fn device_token_valid(
+/// The hashes, of those in `tokens`, of the device tokens of the email whose HMAC is `email` that
+/// haven't expired (AUTH-019).
+pub(in crate::modules::auth) async fn device_tokens_valid(
     uow: &mut UnitOfWork,
-    token: &[u8],
+    tokens: &[[u8; 32]],
     email: &[u8],
-) -> Result<bool, Internal> {
+) -> Result<Vec<Vec<u8>>, Internal> {
+    let tokens: Vec<Vec<u8>> = tokens.iter().map(|token| token.to_vec()).collect();
     Ok(sqlx::query_scalar!(
-        r#"SELECT EXISTS (
-            SELECT 1 FROM device_tokens
-            WHERE token_hash = $1 AND email_hash = $2 AND expires_at > now()
-        ) AS "valid!""#,
-        token,
+        "SELECT token_hash FROM device_tokens
+        WHERE token_hash = ANY($1) AND email_hash = $2 AND expires_at > now()",
+        &tokens,
         email,
     )
-    .fetch_one(uow.executor())
+    .fetch_all(uow.executor())
     .await?)
 }
 

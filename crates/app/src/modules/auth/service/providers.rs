@@ -32,13 +32,16 @@ pub(crate) struct Grant {
 }
 
 /// A sign-in through a provider: the provider that its `provider` names, its grant, the device,
-/// and the device token the client holds, if any (AUTH-073, AUTH-019).
+/// and the device tokens that the client holds (AUTH-073, AUTH-111).
 pub(crate) struct ProviderSignIn {
     pub(crate) provider: String,
     pub(crate) grant: Grant,
     pub(crate) device: Device,
-    pub(crate) device_token: Option<Secret<String>>,
-    /// A browser's device tokens, by the names of their cookies after `__Host-` (AUTH-015).
+    /// The device tokens that the body gives, of which the sign-in uses the first, in their
+    /// order, that is valid for the account's email (AUTH-111).
+    pub(crate) device_tokens: Vec<Secret<String>>,
+    /// A browser's device tokens, by the names of their cookies after `__Host-`, of which the
+    /// sign-in reads the account's email's when `device_tokens` is empty (AUTH-015).
     pub(crate) device_cookies: Vec<(String, Secret<String>)>,
     /// The version of the terms of service that the user was shown, if any, which a sign-in that
     /// registers names (AUTH-107).
@@ -140,7 +143,7 @@ impl Auth {
             .trusted_in(
                 &mut uow,
                 &address.email,
-                &input.device_token,
+                &input.device_tokens,
                 &input.device_cookies,
             )
             .await?;

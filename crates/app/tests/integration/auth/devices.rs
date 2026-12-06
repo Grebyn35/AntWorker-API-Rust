@@ -1,5 +1,5 @@
 //! Device tokens, the cookies that hold browsers', and the sign-in limit a valid one counts in
-//! (AUTH-006, AUTH-015, AUTH-019).
+//! (AUTH-006, AUTH-015, AUTH-019, AUTH-111).
 
 use serde_json::json;
 
@@ -11,6 +11,7 @@ use crate::support::{
     queries_wait_on_locks, second_factors,
     upstream::Upstream,
     users::{self, PASSWORD, SignedIn, WEB, sign_in_from},
+    with_fields,
 };
 
 /// The device token in `response`'s body.
@@ -303,34 +304,132 @@ async fn auth_019_a_token_of_another_email_an_expired_or_an_unknown_one_counts_a
 #[tokio::test]
 async fn auth_019_a_device_token_that_is_empty_or_longer_than_64_characters_answers_400_at_its_field()
  {
-    let (upstream, api) = providers::standing().await;
+    let api = Api::new().await;
     users::register(&api, "ada@example.com").await;
-    gives(&upstream, identity("subject-1", "grace@example.com", true));
     let too_long = "x".repeat(65);
 
     for token in ["", too_long.as_str()] {
-        let mut through = grant();
-        through["device_token"] = json!(token);
-        let with_password =
-            json!({ "email": "ada@example.com", "password": PASSWORD, "device_token": token });
+        let response = api
+            .post_raw(
+                "/v1/sessions",
+                &json!({ "email": "ada@example.com", "password": PASSWORD, "device_token": token }),
+            )
+            .send()
+            .await;
 
-        let answers = [
-            api.post_raw("/v1/sessions", &with_password).send().await,
-            api.post_raw("/v1/sessions/provider", &through).send().await,
-        ];
-
-        for response in answers {
-            assert_eq!(response.status, 400, "{token}: {}", response.json());
-            assert_eq!(
-                response.json()["errors"],
-                json!([{
-                    "field": "/device_token",
-                    "code": "invalid_device_token",
-                    "message": "The token must be 1 to 64 characters.",
-                }])
-            );
-        }
+        assert_eq!(response.status, 400, "{token}: {}", response.json());
+        assert_eq!(
+            response.json()["errors"],
+            json!([{
+                "field": "/device_token",
+                "code": "invalid_device_token",
+                "message": "The token must be 1 to 64 characters.",
+            }])
+        );
     }
+}
+
+#[tokio::test]
+async fn auth_111_a_token_of_the_list_that_is_empty_or_longer_than_64_characters_answers_400_at_its_place()
+ {
+    let (upstream, api) = providers::standing().await;
+    gives(&upstream, identity("subject-1", "grace@example.com", true));
+    // A token that the list takes, before the one that it refuses, which a refusal names alone.
+    let taken = "x".repeat(64);
+    let too_long = "x".repeat(65);
+
+    for token in ["", too_long.as_str()] {
+        let response = api
+            .post_raw(
+                "/v1/sessions/provider",
+                &with_fields(grant(), json!({ "device_tokens": [taken, token] })),
+            )
+            .send()
+            .await;
+
+        assert_eq!(response.status, 400, "{token}: {}", response.json());
+        assert_eq!(
+            response.json()["errors"],
+            json!([{
+                "field": "/device_tokens/1",
+                "code": "invalid_device_token",
+                "message": "The token must be 1 to 64 characters.",
+            }])
+        );
+    }
+}
+
+#[tokio::test]
+async fn auth_111_a_sign_in_through_a_provider_brings_up_to_20_device_tokens() {
+    let (upstream, api) = providers::standing().await;
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    let registered = providers::sign_in(&api, &grant()).await;
+    assert_eq!(registered.status, 201, "{}", registered.json());
+    let valid = device_token(&registered);
+    // Unknown tokens before the valid one, so that the 20th is the one that the sign-in uses.
+    let mut twenty: Vec<String> = (0..19).map(|n| format!("{n:064}")).collect();
+    twenty.push(valid.clone());
+    let mut twenty_one = twenty.clone();
+    twenty_one.insert(0, "x".repeat(64));
+
+    let refused = api
+        .post_raw(
+            "/v1/sessions/provider",
+            &with_fields(grant(), json!({ "device_tokens": twenty_one })),
+        )
+        .send()
+        .await;
+    let taken = providers::sign_in(
+        &api,
+        &with_fields(grant(), json!({ "device_tokens": twenty })),
+    )
+    .await;
+
+    assert_eq!(refused.status, 400, "{}", refused.json());
+    assert_eq!(
+        refused.json()["errors"],
+        json!([{
+            "field": "/device_tokens",
+            "code": "too_long",
+            "message": "A sign-in brings at most 20 device tokens.",
+        }])
+    );
+    assert_eq!(taken.status, 201, "{}", taken.json());
+    assert_eq!(
+        stored(&api, &[&valid]).await,
+        ["none"],
+        "the 20th, the valid one, ends"
+    );
+}
+
+#[tokio::test]
+async fn auth_111_a_sign_in_through_a_provider_uses_the_first_of_its_tokens_that_is_valid_for_the_account_s_email()
+ {
+    let (upstream, api) = providers::standing().await;
+    let bob = api
+        .post("/v1/users", &users::registration("bob@example.com"))
+        .send()
+        .await;
+    let bobs = device_token(&bob);
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    let ended = device_token(&providers::sign_in(&api, &grant()).await);
+    let with_ended = with_fields(grant(), json!({ "device_tokens": [ended] }));
+    let first = device_token(&providers::sign_in(&api, &with_ended).await);
+    let second = device_token(&providers::sign_in(&api, &grant()).await);
+    let expired = device_token(&providers::sign_in(&api, &grant()).await);
+    expire(&api, &expired).await;
+    let unknown = "x".repeat(64);
+    // Ada's ended and expired tokens, an unknown one and Bob's come before her two valid ones.
+    let list = json!({ "device_tokens": [bobs, ended, unknown, expired, second, first] });
+
+    let next = providers::sign_in(&api, &with_fields(grant(), list)).await;
+
+    assert_eq!(next.status, 201, "{}", next.json());
+    assert_eq!(
+        stored(&api, &[&second, &first, &bobs]).await,
+        ["none", "31536000", "31536000"],
+        "the first valid one ends, and the others stay as they were"
+    );
 }
 
 #[tokio::test]
@@ -473,7 +572,7 @@ async fn auth_019_a_sign_in_through_a_provider_issues_a_token_and_ends_the_one_i
     let expired = device_token(&providers::sign_in(&api, &grant()).await);
     expire(&api, &expired).await;
     let mut body = grant();
-    body["device_token"] = json!(used);
+    body["device_tokens"] = json!([used]);
 
     let next = providers::sign_in(&api, &body).await;
 
@@ -551,6 +650,64 @@ async fn auth_015_a_browser_keeps_a_device_token_for_each_account_it_signs_in_to
         "Ada's token, after Bob's"
     );
     assert_eq!(users::device_cookie(&signed_in), names[0]);
+}
+
+#[tokio::test]
+async fn auth_015_a_browser_s_sign_in_through_a_provider_reads_its_account_s_cookie_when_its_body_holds_no_token()
+ {
+    let upstream = Upstream::start().await;
+    let api = Api::with(providers::stand_in(&upstream).set("CORS_ALLOWED_ORIGINS", WEB)).await;
+    let through = |body: serde_json::Value, jar: String| {
+        let api = api.clone();
+        async move {
+            api.post("/v1/sessions/provider", &body)
+                .header("origin", WEB)
+                .header("cookie", &jar)
+                .send()
+                .await
+        }
+    };
+    // The cookie of the device token in `response`, and the token.
+    let cookie_of = |response: &Response| {
+        let name = users::device_cookie(response);
+        let token = users::cookie(response, &name);
+        (format!("__Host-{name}={token}"), token)
+    };
+    let bob = api
+        .post("/v1/users", &users::registration("bob@example.com"))
+        .header("origin", WEB)
+        .send()
+        .await;
+    gives(&upstream, identity("subject-1", "ada@example.com", true));
+    let ada = through(grant(), String::new()).await;
+    assert_eq!(ada.status, 201, "{}", ada.json());
+    let ((bobs_cookie, bobs), (adas_cookie, adas)) = (cookie_of(&bob), cookie_of(&ada));
+
+    // Bob's cookie and Ada's, in one browser, with a body that holds no token.
+    let without = through(grant(), format!("{bobs_cookie}; {adas_cookie}")).await;
+    let held = stored(&api, &[&adas, &bobs]).await;
+    let (adas_cookie, adas) = cookie_of(&without);
+    let jar = format!("{bobs_cookie}; {adas_cookie}");
+    // A list that holds a token, which is read rather than the cookie.
+    let listed = through(
+        with_fields(grant(), json!({ "device_tokens": ["x".repeat(64)] })),
+        jar.clone(),
+    )
+    .await;
+    let kept = stored(&api, &[&adas]).await;
+    // An empty list, which holds none.
+    let empty = through(with_fields(grant(), json!({ "device_tokens": [] })), jar).await;
+
+    assert_eq!(without.status, 201, "{}", without.json());
+    assert_eq!(
+        held,
+        ["none", "31536000"],
+        "Ada's cookie is read, not Bob's"
+    );
+    assert_eq!(listed.status, 201, "{}", listed.json());
+    assert_eq!(kept, ["31536000"], "the list is read, not the cookie");
+    assert_eq!(empty.status, 201, "{}", empty.json());
+    assert_eq!(stored(&api, &[&adas]).await, ["none"], "the cookie is read");
 }
 
 #[tokio::test]

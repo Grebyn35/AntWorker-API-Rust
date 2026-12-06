@@ -49,20 +49,23 @@ impl Auth {
         Ok(valid)
     }
 
-    /// The hash of the device token that a sign-in through a provider brought, from its body, or
-    /// else from the cookie of the account's `email`, when it is valid for the email, read in the
-    /// sign-in's unit of work, once the account is known (AUTH-019, AUTH-073).
+    /// The hash of the first of the device tokens that a sign-in through a provider brought, in
+    /// their order, from its body, or else from the cookie of the account's `email`, that is
+    /// valid for the email, read in the sign-in's unit of work, once the account is known
+    /// (AUTH-111, AUTH-073).
     pub(super) async fn trusted_in(
         &self,
         uow: &mut UnitOfWork,
         email: &EmailAddress,
-        device_token: &Option<Secret<String>>,
+        device_tokens: &[Secret<String>],
         cookies: &[(String, Secret<String>)],
     ) -> Result<Option<[u8; 32]>, Internal> {
-        match self.brought(email, device_token, cookies) {
-            Some(token) => self.valid(uow, email, token).await,
-            None => Ok(None),
-        }
+        let brought: Vec<&Secret<String>> = if device_tokens.is_empty() {
+            self.cookie_of(email, cookies).into_iter().collect()
+        } else {
+            device_tokens.iter().collect()
+        };
+        self.first_valid(uow, email, &brought).await
     }
 
     /// The device token that a sign-in of `email` brought: `device_token`, or else the one of
@@ -73,13 +76,22 @@ impl Auth {
         device_token: &'a Option<Secret<String>>,
         cookies: &'a [(String, Secret<String>)],
     ) -> Option<&'a Secret<String>> {
+        device_token
+            .as_ref()
+            .or_else(|| self.cookie_of(email, cookies))
+    }
+
+    /// The device token of `cookies` in the cookie named for `email`, if any (AUTH-015).
+    fn cookie_of<'a>(
+        &self,
+        email: &EmailAddress,
+        cookies: &'a [(String, Secret<String>)],
+    ) -> Option<&'a Secret<String>> {
         let cookie = self.device_cookie(email);
-        device_token.as_ref().or_else(|| {
-            cookies
-                .iter()
-                .find(|(name, _)| *name == cookie)
-                .map(|(_, token)| token)
-        })
+        cookies
+            .iter()
+            .find(|(name, _)| *name == cookie)
+            .map(|(_, token)| token)
     }
 
     /// The hash of `token`, when it is a device token of `email` that hasn't expired.
@@ -89,11 +101,31 @@ impl Auth {
         email: &EmailAddress,
         token: &Secret<String>,
     ) -> Result<Option<[u8; 32]>, Internal> {
-        let hash = sha256(token.expose().as_bytes());
+        self.first_valid(uow, email, &[token]).await
+    }
+
+    /// The hash of the first of `tokens`, in their order, that is a device token of `email` that
+    /// hasn't expired, read in one query, which matches the tokens of the email alone.
+    async fn first_valid(
+        &self,
+        uow: &mut UnitOfWork,
+        email: &EmailAddress,
+        tokens: &[&Secret<String>],
+    ) -> Result<Option<[u8; 32]>, Internal> {
+        if tokens.is_empty() {
+            return Ok(None);
+        }
+        let hashes: Vec<[u8; 32]> = tokens
+            .iter()
+            .map(|token| sha256(token.expose().as_bytes()))
+            .collect();
         let email = self.key.hash(DEVICE_TOKEN_EMAIL, email.as_str().as_bytes());
-        Ok(repo::device_token_valid(uow, &hash, &email)
-            .await?
-            .then_some(hash))
+        let valid = repo::device_tokens_valid(uow, &hashes, &email).await?;
+        Ok(hashes.into_iter().find(|hash| {
+            valid
+                .iter()
+                .any(|found| found.as_slice() == hash.as_slice())
+        }))
     }
 
     /// Issues `user_id`'s device a device token for the address that the account holds, ending
