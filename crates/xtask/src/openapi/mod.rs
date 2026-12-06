@@ -1,13 +1,14 @@
 //! `check-openapi`: the committed `openapi.json` follows the rules for the HTTP contract. Each
 //! operation's scope, method and statuses are in `operations`, the shape of lists and their
 //! `search` in `lists`, the fields that a response always holds in `presence`, the formats and the
-//! properties' names in `schemas`, request strings' lengths in `lengths`, headers' schemas in
-//! `headers`, the forms of the document that the check doesn't read in `forms`, the event catalog
-//! in `events`, the action catalog in `actions`, the codes that no route lists in `codes`, and the
-//! names the document keys its operations and schemas by in `names`, each with the rules it reads,
-//! the schema names it reads in the code in `schema_names`, and what the document breaks of the
-//! last final release's in `breaking`. This file reads the paths' shape, each operation's access
-//! level and responses' descriptions, the codes of the error responses, and the references.
+//! properties' names in `schemas`, the bounds of a request body's strings and of its lists in
+//! `lengths`, headers' schemas in `headers`, the forms of the document that the check doesn't
+//! read in `forms`, the event catalog in `events`, the action catalog in `actions`, the codes that
+//! no route lists in `codes`, and the names the document keys its operations and schemas by in
+//! `names`, each with the rules it reads, the schema names it reads in the code in
+//! `schema_names`, and what the document breaks of the last final release's in `breaking`. This
+//! file reads the paths' shape, each operation's access level and responses' descriptions, the
+//! codes of the error responses, and the references.
 
 pub mod actions;
 mod breaking;

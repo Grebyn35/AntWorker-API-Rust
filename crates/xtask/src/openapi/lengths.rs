@@ -11,7 +11,8 @@
 //! string holds, and `$defs`'s what a reference names, which the check follows where one does.
 //! It checks each schema that it reads by itself: a `maxLength`, an `enum` or a `maxItems` bounds
 //! the value of its own schema alone, not one that a `$ref` beside it names, nor one that another
-//! member of the `allOf` that holds it describes.
+//! member of the `allOf` that holds it describes. A `maxLength` or a `maxItems` bounds a value
+//! when it is a whole number, and an `enum` when it is a list of values.
 
 use serde_json::Value;
 
@@ -83,9 +84,9 @@ impl Lengths<'_> {
             Value::Array(kinds) => kinds.iter().any(|kind| kind == wanted),
             _ => false,
         };
-        let has = |key: &str| schema.get(key).is_some();
+        let whole = |key: &str| schema[key].as_u64().is_some();
         let field = if at.is_empty() { "the body" } else { at };
-        if is("string") && !has("maxLength") && !has("enum") {
+        if is("string") && !whole("maxLength") && !schema["enum"].is_array() {
             self.problems.push((
                 self.needle.to_owned(),
                 format!(
@@ -94,7 +95,7 @@ impl Lengths<'_> {
                 ),
             ));
         }
-        if is("array") && !has("maxItems") {
+        if is("array") && !whole("maxItems") {
             self.problems.push((
                 self.needle.to_owned(),
                 format!(
@@ -136,6 +137,8 @@ mod tests {
                 "delivery": { "$ref": "#/components/schemas/Delivery" },
                 "tags": { "type": "array", "items": { "type": ["string", "null"] }, "maxItems": 5 },
                 "token": { "type": ["string", "null"], "maxLength": 64 },
+                "quoted": { "type": "string", "maxLength": "64" },
+                "single": { "type": "string", "enum": "body" },
                 "label": { "$ref": "#/components/schemas/Any", "type": "string" },
             } },
             "Any": {},
@@ -150,6 +153,8 @@ mod tests {
                 "POST /v1/things application/json request: the string at /kind has no maxLength (API-17)",
                 "POST /v1/things application/json request: the string at /label has no maxLength (API-17)",
                 "POST /v1/things application/json request: the string at /note has no maxLength (API-17)",
+                "POST /v1/things application/json request: the string at /quoted has no maxLength (API-17)",
+                "POST /v1/things application/json request: the string at /single has no maxLength (API-17)",
                 "POST /v1/things application/json request: the string at /tags/* has no maxLength (API-17)",
             ]
         );
@@ -162,6 +167,9 @@ mod tests {
             "Request": { "type": "object", "properties": {
                 "bounded": { "type": "array", "items": { "type": "string", "maxLength": 9 }, "maxItems": 20 },
                 "nullable": { "type": ["array", "null"], "items": { "type": "string", "maxLength": 9 } },
+                "nullable_bounded": { "type": ["array", "null"], "items": { "type": "string", "maxLength": 9 }, "maxItems": 3 },
+                "nulled": { "type": "array", "items": { "type": "string", "maxLength": 9 }, "maxItems": null },
+                "member": { "allOf": [{ "$ref": "#/components/schemas/Tags" }, { "maxItems": 5 }] },
                 "referred": { "$ref": "#/components/schemas/Tags" },
                 "beside": { "$ref": "#/components/schemas/Tags", "maxItems": 5 },
                 "nested": { "type": "array", "maxItems": 2, "items": { "type": "array", "items": { "type": "string", "maxLength": 9 } } },
@@ -176,8 +184,10 @@ mod tests {
             messages(&document(operation, schemas)),
             [
                 "POST /v1/things application/json request: the list at /beside has no maxItems (API-17)",
+                "POST /v1/things application/json request: the list at /member has no maxItems (API-17)",
                 "POST /v1/things application/json request: the list at /nested/* has no maxItems (API-17)",
                 "POST /v1/things application/json request: the list at /nullable has no maxItems (API-17)",
+                "POST /v1/things application/json request: the list at /nulled has no maxItems (API-17)",
                 "POST /v1/things application/json request: the list at /referred has no maxItems (API-17)",
             ]
         );

@@ -328,10 +328,11 @@ fn address_of(length: usize) -> String {
 /// that is above 0, and, for a `pattern` or an `enum`, U+0001 repeated as often as its
 /// `minLength`, or once. For a list, whose schema gives `items`: a list of two of each value that
 /// its items' schema gives here, which names each item, `/0` and `/1`, or, where its `maxItems` is
-/// 1, a list of one, which names `/0`; and, when it gives a `maxItems`, a list of one more than that of the first of those
-/// values, which names the field itself alone, with `too_many`, the code of a list that holds
-/// more values than it takes (PLATFORM-088). The test checks that the field's schema refuses
-/// each, and that the refusal names those alone of the field and its items.
+/// 1, a list of one, which names `/0`; and, when it gives a `maxItems`, a list of one more than
+/// that of the first of those values, or, where the items give none, of [`of_its_type`], which
+/// names the field itself alone, with `too_many`, the code of a list that holds more values than
+/// it takes (PLATFORM-088). The test checks that the field's schema refuses each, and that the
+/// refusal names those alone of the field and its items.
 fn outside_its_bounds(field: &Value, address: bool) -> Vec<(Value, &'static [&'static str])> {
     if field["items"].is_object() {
         let items = outside_its_bounds(&field["items"], false);
@@ -347,7 +348,8 @@ fn outside_its_bounds(field: &Value, address: bool) -> Vec<(Value, &'static [&'s
             let item = items
                 .first()
                 .map(|(item, _)| item.clone())
-                .expect("a value outside the items' bounds");
+                .or_else(|| of_its_type(&field["items"]))
+                .expect("a value of the items' type");
             let count = usize::try_from(max).unwrap() + 1;
             values.push((Value::Array(vec![item; count]), &[""][..]));
         }
@@ -376,6 +378,46 @@ fn outside_its_bounds(field: &Value, address: bool) -> Vec<(Value, &'static [&'s
         .collect()
 }
 
+/// A value of the type of `items`, a list's items' schema that gives no bound that
+/// [`outside_its_bounds`] reads, for the list of one more than its `maxItems`, whose items the
+/// conversion checks none of (API-10): `false` for a boolean, `0` for a number, and `a` for a
+/// string; none for another type.
+fn of_its_type(items: &Value) -> Option<Value> {
+    let is = |wanted: &str| match &items["type"] {
+        Value::String(kind) => kind == wanted,
+        Value::Array(kinds) => kinds.iter().any(|kind| kind == wanted),
+        _ => false,
+    };
+    if is("boolean") {
+        Some(Value::Bool(false))
+    } else if is("integer") || is("number") {
+        Some(Value::from(0))
+    } else if is("string") {
+        Some(Value::from("a"))
+    } else {
+        None
+    }
+}
+
+#[test]
+fn api_10_a_list_whose_items_give_no_bound_is_sent_one_more_than_its_most_of_their_type() {
+    let booleans =
+        serde_json::json!({ "type": "array", "items": { "type": "boolean" }, "maxItems": 2 });
+    let numbers = serde_json::json!({ "type": ["array", "null"], "items": { "type": "integer" }, "maxItems": 1 });
+    let objects =
+        serde_json::json!({ "type": "array", "items": { "type": "object" }, "maxItems": 1 });
+
+    assert_eq!(
+        outside_its_bounds(&booleans, false),
+        [(serde_json::json!([false, false, false]), &[""][..])]
+    );
+    assert_eq!(
+        outside_its_bounds(&numbers, false),
+        [(serde_json::json!([0, 0]), &[""][..])]
+    );
+    assert_eq!(of_its_type(&objects["items"]), None);
+}
+
 /// A field of a JSON request body of the document, with what a request to it needs.
 struct BodyField {
     method: Method,
@@ -396,8 +438,8 @@ struct BodyField {
 /// parameters, ends in `json`, the body's schema and the property's as [`resolved`] reads them,
 /// the schema of a list's `items` read so too. It fails on a body's schema that holds a keyword
 /// of [`UNREAD_FORMS`]; on a property's that holds one of those or of [`UNREAD_BOUNDS`], or a
-/// `maxItems` without `items`, or of items that give no bound that [`outside_its_bounds`] reads;
-/// and on a list's items' schema that holds one of those or of [`LISTS`], or that is an email
+/// `maxItems` without `items`, or of items that give no bound that [`outside_its_bounds`] reads
+/// and of a type that [`of_its_type`] makes no value of; and on a list's items' schema that holds one of those or of [`LISTS`], or that is an email
 /// address, whose form [`outside_its_bounds`] reads only of a field.
 fn json_body_fields(document: &Value) -> Vec<BodyField> {
     let mut fields = Vec::new();
@@ -439,8 +481,9 @@ fn json_body_fields(document: &Value) -> Vec<BodyField> {
                     );
                     assert!(
                         field["maxItems"].is_null()
-                            || !outside_its_bounds(&field["items"], false).is_empty(),
-                        "{template} {name}: maxItems of items that give no bound that it reads"
+                            || !outside_its_bounds(&field["items"], false).is_empty()
+                            || of_its_type(&field["items"]).is_some(),
+                        "{template} {name}: maxItems of items of a type that it makes no value of"
                     );
                     fields.push(BodyField {
                         method: Method::from_bytes(method.to_ascii_uppercase().as_bytes()).unwrap(),
