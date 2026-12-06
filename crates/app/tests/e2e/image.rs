@@ -584,7 +584,8 @@ const OUTSIDE_PACKAGES: [(&str, &str); 4] = [
 ];
 
 /// The paths of the programs of a container of `image` that stand outside its packages: the
-/// regular files of the container's root filesystem that have an execute bit, but those under
+/// regular files of the container that have an execute bit, the image's volume among them, but
+/// those under `/proc`, `/sys` and `/dev`, which the kernel and Docker mount, and under
 /// `/var/lib/dpkg/`, which holds dpkg's own records, whose paths no list of a package's files in
 /// `/var/lib/dpkg/info/` names; but `/.dockerenv`, which Docker writes in each container, and the
 /// programs of `deploy/postgres/bin/`, which the Dockerfile copies into `/usr/local/bin/`.
@@ -606,7 +607,8 @@ fn outside_packages(image: &Pushed) -> BTreeSet<String> {
         .args(["--entrypoint", "sh", &image.on_host(), "-c"])
         .arg(
             "cat /var/lib/dpkg/info/*.list | sort -u > /tmp/listed \
-             && find / -xdev -type f -perm /0111 ! -path '/var/lib/dpkg/*' | sort \
+             && find / \\( -path /proc -o -path /sys -o -path /dev \\) -prune \
+             -o -type f -perm /0111 ! -path '/var/lib/dpkg/*' -print | sort \
              | comm -23 - /tmp/listed",
         )
         .output()
