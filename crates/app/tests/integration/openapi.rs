@@ -397,7 +397,8 @@ struct BodyField {
 /// the schema of a list's `items` read so too. It fails on a body's schema that holds a keyword
 /// of [`UNREAD_FORMS`]; on a property's that holds one of those or of [`UNREAD_BOUNDS`], or a
 /// `maxItems` without `items`; and on a list's items' schema that holds one of those or of
-/// [`LISTS`].
+/// [`LISTS`], or that is an email address, whose form [`outside_its_bounds`] reads only of a
+/// field.
 fn json_body_fields(document: &Value) -> Vec<BodyField> {
     let mut fields = Vec::new();
     for (template, item) in document["paths"].as_object().unwrap() {
@@ -418,6 +419,10 @@ fn json_body_fields(document: &Value) -> Vec<BodyField> {
                 }
                 for (name, property) in body["properties"].as_object().into_iter().flatten() {
                     let mut field = resolved(document, property).clone();
+                    assert!(
+                        field["items"]["$ref"] != "#/components/schemas/EmailAddress",
+                        "{template} {name}: a list of addresses"
+                    );
                     if field["items"].is_object() {
                         let items = resolved(document, &field["items"]).clone();
                         for unread in UNREAD_FORMS.iter().chain(&UNREAD_BOUNDS).chain(&LISTS) {

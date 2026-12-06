@@ -32,7 +32,7 @@ pub(crate) struct Grant {
 }
 
 /// A sign-in through a provider: the provider that its `provider` names, its grant, the device,
-/// and the device tokens that the client holds (AUTH-073, AUTH-111).
+/// and the device tokens that its body gives (AUTH-073, AUTH-111).
 pub(crate) struct ProviderSignIn {
     pub(crate) provider: String,
     pub(crate) grant: Grant,

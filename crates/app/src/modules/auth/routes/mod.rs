@@ -195,7 +195,7 @@ const TOKEN_MAX_CHARS: usize = 64;
 
 /// `token`, a token that a body gives at the JSON Pointer `pointer`, or none when the body gives
 /// none; or `None`, which `errors` then holds with `code`, when it is empty or longer than
-/// [`TOKEN_MAX_CHARS`] (AUTH-010, AUTH-019, AUTH-060).
+/// [`TOKEN_MAX_CHARS`] (AUTH-010, AUTH-019, AUTH-060, AUTH-111).
 fn body_token(
     errors: &mut FieldErrors,
     (pointer, code): (&str, &'static str),

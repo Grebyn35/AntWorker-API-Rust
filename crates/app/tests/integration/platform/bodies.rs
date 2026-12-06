@@ -3,7 +3,7 @@
 use http::Method;
 use serde_json::{Value, json};
 
-use crate::support::{Api, Options, api, http_exchange, users};
+use crate::support::{Api, Options, api, http_exchange, providers, users, with_fields};
 
 #[tokio::test]
 async fn platform_049_a_body_that_isn_t_the_route_s_json_answers_400() {
@@ -49,6 +49,22 @@ async fn platform_049_a_body_that_isn_t_the_route_s_json_answers_400() {
         assert_eq!(problem["detail"], detail);
         assert_eq!(problem["errors"][0]["field"].as_str(), field);
     }
+}
+
+#[tokio::test]
+async fn platform_049_an_item_of_a_list_that_doesn_t_match_its_type_is_named_by_its_place() {
+    let (_upstream, api) = providers::standing().await;
+    let body = with_fields(
+        providers::grant(),
+        json!({ "device_tokens": ["x".repeat(43), 7] }),
+    );
+
+    let response = api.post_raw("/v1/sessions/provider", &body).send().await;
+
+    assert_eq!(response.status, 400, "{}", response.json());
+    let problem = response.json();
+    assert_eq!(problem["code"], "request.invalid_body");
+    assert_eq!(problem["errors"][0]["field"], "/device_tokens/1");
 }
 
 #[tokio::test]
