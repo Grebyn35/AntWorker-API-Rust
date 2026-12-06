@@ -658,20 +658,27 @@ async fn auth_015_a_browser_keeps_a_device_token_for_each_account_it_signs_in_to
 }
 
 #[tokio::test]
-async fn auth_015_a_browser_s_sign_in_through_a_provider_reads_its_account_s_cookie_when_its_body_holds_no_token()
+async fn auth_015_a_sign_in_through_a_provider_reads_its_account_s_cookie_when_its_body_holds_no_token_with_or_without_origin()
  {
     let upstream = Upstream::start().await;
     let api = Api::with(providers::stand_in(&upstream).set("CORS_ALLOWED_ORIGINS", WEB)).await;
-    let through = |body: serde_json::Value, jar: String| {
+    // A sign-in through the provider with `body` and the cookies of `jar`, from a browser, which
+    // sends `Origin`, unless `origin` is false.
+    let sent = |body: serde_json::Value, jar: String, origin: bool| {
         let api = api.clone();
         async move {
-            api.post("/v1/sessions/provider", &body)
-                .header("origin", WEB)
-                .header("cookie", &jar)
-                .send()
-                .await
+            let call = api
+                .post("/v1/sessions/provider", &body)
+                .header("cookie", &jar);
+            let call = if origin {
+                call.header("origin", WEB)
+            } else {
+                call
+            };
+            call.send().await
         }
     };
+    let through = |body: serde_json::Value, jar: String| sent(body, jar, true);
     // The cookie of the device token in `response`, and the token.
     let cookie_of = |response: &Response| {
         let name = users::device_cookie(response);
@@ -702,6 +709,10 @@ async fn auth_015_a_browser_s_sign_in_through_a_provider_reads_its_account_s_coo
     let kept = stored(&api, &[&adas]).await;
     // An empty list, which holds none.
     let empty = through(with_fields(grant(), json!({ "device_tokens": [] })), jar).await;
+    let read = stored(&api, &[&adas]).await;
+    let (adas_cookie, adas) = cookie_of(&empty);
+    // No list, and no `Origin`, with the cookie that the last answer set.
+    let without_origin = sent(grant(), format!("{bobs_cookie}; {adas_cookie}"), false).await;
 
     assert_eq!(without.status, 201, "{}", without.json());
     assert_eq!(
@@ -712,7 +723,13 @@ async fn auth_015_a_browser_s_sign_in_through_a_provider_reads_its_account_s_coo
     assert_eq!(listed.status, 201, "{}", listed.json());
     assert_eq!(kept, ["31536000"], "the list is read, not the cookie");
     assert_eq!(empty.status, 201, "{}", empty.json());
-    assert_eq!(stored(&api, &[&adas]).await, ["none"], "the cookie is read");
+    assert_eq!(read, ["none"], "the cookie is read");
+    assert_eq!(without_origin.status, 201, "{}", without_origin.json());
+    assert_eq!(
+        stored(&api, &[&adas, &bobs]).await,
+        ["none", "31536000"],
+        "the cookie is read without `Origin` too"
+    );
 }
 
 #[tokio::test]

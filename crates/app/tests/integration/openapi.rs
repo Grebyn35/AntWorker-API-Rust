@@ -327,8 +327,8 @@ fn address_of(length: usize) -> String {
 /// address, [`address_of`] that length, and `a` repeated once fewer than its `minLength`, when
 /// that is above 0, and, for a `pattern` or an `enum`, U+0001 repeated as often as its
 /// `minLength`, or once. For a list, whose schema gives `items`: a list of two of each value that
-/// its items' schema gives here, or of one where its `maxItems` is 1, which names each item, `/0`
-/// and `/1`; and, when it gives a `maxItems`, a list of one more than that of the first of those
+/// its items' schema gives here, which names each item, `/0` and `/1`, or, where its `maxItems` is
+/// 1, a list of one, which names `/0`; and, when it gives a `maxItems`, a list of one more than that of the first of those
 /// values, which names the field itself alone, with `too_many`, the code of a list that holds
 /// more values than it takes (PLATFORM-088). The test checks that the field's schema refuses
 /// each, and that the refusal names those alone of the field and its items.
@@ -396,9 +396,9 @@ struct BodyField {
 /// parameters, ends in `json`, the body's schema and the property's as [`resolved`] reads them,
 /// the schema of a list's `items` read so too. It fails on a body's schema that holds a keyword
 /// of [`UNREAD_FORMS`]; on a property's that holds one of those or of [`UNREAD_BOUNDS`], or a
-/// `maxItems` without `items`; and on a list's items' schema that holds one of those or of
-/// [`LISTS`], or that is an email address, whose form [`outside_its_bounds`] reads only of a
-/// field.
+/// `maxItems` without `items`, or of items that give no bound that [`outside_its_bounds`] reads;
+/// and on a list's items' schema that holds one of those or of [`LISTS`], or that is an email
+/// address, whose form [`outside_its_bounds`] reads only of a field.
 fn json_body_fields(document: &Value) -> Vec<BodyField> {
     let mut fields = Vec::new();
     for (template, item) in document["paths"].as_object().unwrap() {
@@ -437,6 +437,11 @@ fn json_body_fields(document: &Value) -> Vec<BodyField> {
                         field["maxItems"].is_null() || field["items"].is_object(),
                         "{template} {name}: maxItems without items"
                     );
+                    assert!(
+                        field["maxItems"].is_null()
+                            || !outside_its_bounds(&field["items"], false).is_empty(),
+                        "{template} {name}: maxItems of items that give no bound that it reads"
+                    );
                     fields.push(BodyField {
                         method: Method::from_bytes(method.to_ascii_uppercase().as_bytes()).unwrap(),
                         template: template.clone(),
@@ -458,14 +463,20 @@ fn json_body_fields(document: &Value) -> Vec<BodyField> {
 const UNREAD_FORMS: [&str; 5] = ["$ref", "allOf", "anyOf", "oneOf", "not"];
 
 /// The keywords of a field's schema that [`outside_its_bounds`] doesn't read: a number's bounds,
-/// `const`, a list's `minItems`, and an object's properties.
-const UNREAD_BOUNDS: [&str; 7] = [
+/// `const`, a list's keywords but `items` and `maxItems`, and an object's properties.
+const UNREAD_BOUNDS: [&str; 13] = [
     "minimum",
     "maximum",
     "exclusiveMinimum",
     "exclusiveMaximum",
     "const",
     "minItems",
+    "uniqueItems",
+    "prefixItems",
+    "contains",
+    "minContains",
+    "maxContains",
+    "unevaluatedItems",
     "properties",
 ];
 
