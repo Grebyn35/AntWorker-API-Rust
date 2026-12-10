@@ -18,7 +18,7 @@ The alternatives were:
 A field that a part adds to an answer that a fork without the part still gives is one that a response may leave out (API-05): its schema doesn't require it, and it is never `null`. An answer leaves it out where it has no value, and a fork without the part leaves it out always. So `features` requires only `email`, which no part holds.
 `avatar_url` and `picture_url` are absent where there is no picture (ACCOUNTS-011, WORKSPACES-010, WORKSPACES-022). <!-- part: files -->
 
-`check-removable` holds it: on each run's copy, it fails on a property that the repository's document requires of a component that the copy's document holds without that property (ARCH-07). <!-- part: removal -->
+`check-removable` holds it: on each run's copy, it fails on a property that the repository's document requires of a schema that the copy's document holds without that property, as ARCH-07 says which schemas it reads. <!-- part: removal -->
 
 ## Consequences
 

@@ -274,10 +274,11 @@ check-parts:
 
 # On a copy of the repository for each run that crates/xtask/parts.yaml lists, or for the runs
 # named, such as `personal`, keeps every part that the run doesn't remove with `just keep`, or,
-# for the run whose task is `remove`, removes the run's parts with `just remove`, fails while the
-# copy's openapi.json lacks a property that the repository's requires (ADR-0281), then runs `just
-# checks` on the copy. Each copy and its build are in target/removable/<run>/.
-[doc("Fails unless keeping every part that a run doesn't remove, as for a workspace shape, or removing a run's parts, leaves a copy whose document holds what the repository's requires, and that passes the checks")]
+# for the run whose task is `remove`, removes the run's parts with `just remove`, compares the
+# copy's openapi.json with the repository's, as the comment of crates/xtask/src/parts/required.rs
+# says (ADR-0281), then runs `just checks` on the copy. Each copy and its build are in
+# target/removable/<run>/.
+[doc("Fails unless keeping every part that a run doesn't remove, as for a workspace shape, or removing a run's parts, leaves a copy whose document the comparison with the repository's passes, and that passes the checks")]
 [group('check')]
 check-removable *runs:
     {{ xtask }} check-removable {{ runs }}

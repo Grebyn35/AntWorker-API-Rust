@@ -1,20 +1,30 @@
 //! What `check-removable` reads of the OpenAPI document of a run's copy before its checks
 //! (ADR-0281): a field that a part adds to the answer of a module that a fork keeps without the
 //! part is absent from that fork's answers, so the repository's document requires no such field.
-//! Of each schema that both documents hold among their components, under one name, it finds each
-//! property that the repository's schema requires and that the copy's schema doesn't hold. A
-//! schema requires what its `required` lists, and holds what its `properties` lists, itself and in
-//! each member of its `allOf` that isn't a `$ref`. It reads nothing else, and refuses, of the
-//! repository's components, a member of a `oneOf` or an `anyOf` that isn't a `$ref`, and a
-//! property whose own schema lists a `required`, whose fields it can't read.
+//!
+//! Of each schema that both documents hold among their components, under one name, it reads the
+//! places: the schema itself, and, of each place, the schema of each of its `properties`, its
+//! `items`, its `additionalProperties` and its `contentSchema` that isn't a `$ref`, each named by
+//! its path from the component, such as `List_Member.items/items`. A place requires what its
+//! `required` lists, and holds what its `properties` lists, itself and in each member of its `allOf`
+//! that isn't a `$ref`, whose own places are the place's. At each place that both schemas have, it
+//! finds each property that the repository's requires and the copy's doesn't hold.
+//!
+//! It reads nothing else, and refuses, of the repository's components, a member of a `oneOf` or an
+//! `anyOf` that isn't a `$ref` and lists `properties` or `required`, whose places it can't name: a
+//! removal can take another member out from before it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
-/// Each property, as `<component>.<property>`, that `repository` requires of a component that
-/// `copy` holds without it, and each form of `repository`'s components that the module's comment
-/// says the check refuses.
+/// The places of a component, by their paths, each with the schemas that the check reads as it:
+/// the place's own, and the members of its `allOf` that aren't a `$ref`.
+type Places<'a> = BTreeMap<String, Vec<&'a Value>>;
+
+/// Each property, as `<path>.<property>`, that `repository` requires at a place of a component
+/// that `copy` holds without it, and each form of `repository`'s components that the module's
+/// comment says the check refuses.
 pub(super) fn dropped(repository: &Value, copy: &Value) -> Vec<String> {
     let mut found = Vec::new();
     for (name, schema) in repository["components"]["schemas"]
@@ -22,31 +32,66 @@ pub(super) fn dropped(repository: &Value, copy: &Value) -> Vec<String> {
         .into_iter()
         .flatten()
     {
-        found.extend(unread(name, schema));
+        let mut places = Places::new();
+        read(schema, name.clone(), &mut places, &mut found);
         let Some(kept) = copy["components"]["schemas"].get(name) else {
             continue;
         };
-        let held = names(kept, "properties");
-        for property in names(schema, "required") {
-            if !held.contains(&property) {
-                found.push(format!("{name}.{property}"));
+        let mut held = Places::new();
+        read(kept, name.clone(), &mut held, &mut Vec::new());
+        for (path, parts) in &places {
+            let Some(copy_parts) = held.get(path) else {
+                continue;
+            };
+            let holds = names(copy_parts, "properties");
+            for property in names(parts, "required") {
+                if !holds.contains(&property) {
+                    found.push(format!("{path}.{property}"));
+                }
             }
         }
     }
     found
 }
 
-/// The schemas whose `required` and `properties` the check reads of `schema`: itself, and each
-/// member of its `allOf` that isn't a `$ref`.
-fn read(schema: &Value) -> impl Iterator<Item = &Value> {
+/// Adds `schema`, at `path`, and the places within it to `places`, and what the check refuses of
+/// it to `refused`. A `$ref` is no place.
+fn read<'a>(schema: &'a Value, path: String, places: &mut Places<'a>, refused: &mut Vec<String>) {
+    if schema.get("$ref").is_some() {
+        return;
+    }
     let members = schema["allOf"].as_array().into_iter().flatten();
-    std::iter::once(schema).chain(members.filter(|member| member.get("$ref").is_none()))
+    let parts: Vec<&Value> = std::iter::once(schema)
+        .chain(members.filter(|member| member.get("$ref").is_none()))
+        .collect();
+    for part in &parts {
+        for key in ["oneOf", "anyOf"] {
+            if part[key].as_array().into_iter().flatten().any(|member| {
+                member.get("$ref").is_none()
+                    && (member.get("properties").is_some() || member.get("required").is_some())
+            }) {
+                refused.push(format!(
+                    "{path}: a member of its {key} that the check doesn't read"
+                ));
+            }
+        }
+        for (property, field) in part["properties"].as_object().into_iter().flatten() {
+            read(field, format!("{path}.{property}"), places, refused);
+        }
+        for key in ["items", "additionalProperties", "contentSchema"] {
+            if part[key].is_object() {
+                read(&part[key], format!("{path}/{key}"), places, refused);
+            }
+        }
+    }
+    places.entry(path).or_default().extend(parts);
 }
 
-/// The names that `key` gives in what the check reads of `schema`: the members of `required`, or
-/// the keys of `properties`.
-fn names(schema: &Value, key: &str) -> BTreeSet<String> {
-    read(schema)
+/// The names that `key` gives in `parts`: the members of their `required`, or the keys of their
+/// `properties`.
+fn names(parts: &[&Value], key: &str) -> BTreeSet<String> {
+    parts
+        .iter()
         .flat_map(|part| match &part[key] {
             Value::Array(items) => items
                 .iter()
@@ -59,61 +104,52 @@ fn names(schema: &Value, key: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// What the check refuses of the component `name`, whose schema is `schema`.
-fn unread(name: &str, schema: &Value) -> Vec<String> {
-    let mut refused = Vec::new();
-    for key in ["oneOf", "anyOf"] {
-        if schema[key]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|member| member.get("$ref").is_none())
-        {
-            refused.push(format!(
-                "{name}: a member of its {key} that the check doesn't read"
-            ));
-        }
-    }
-    for part in read(schema) {
-        for (property, field) in part["properties"].as_object().into_iter().flatten() {
-            if field.get("required").is_some() {
-                refused.push(format!(
-                    "{name}.{property}: an object whose required fields the check doesn't read"
-                ));
-            }
-        }
-    }
-    refused
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
 
-    /// A document whose one component, `Member`, holds `properties` and requires `required`.
-    fn document(properties: &[&str], required: &[&str]) -> Value {
+    /// An object schema that holds `properties`, each a string, and requires `required`.
+    fn object(properties: &[&str], required: &[&str]) -> Value {
         let properties: serde_json::Map<String, Value> = properties
             .iter()
             .map(|name| ((*name).to_owned(), json!({ "type": "string" })))
             .collect();
-        json!({ "components": { "schemas": { "Member": {
-            "type": "object",
-            "properties": properties,
-            "required": required,
-        } } } })
+        json!({ "type": "object", "properties": properties, "required": required })
+    }
+
+    /// A document whose components are `schemas`.
+    fn components(schemas: Value) -> Value {
+        json!({ "components": { "schemas": schemas } })
+    }
+
+    /// A document whose one component, `Member`, holds `properties` and requires `required`.
+    fn document(properties: &[&str], required: &[&str]) -> Value {
+        components(json!({ "Member": object(properties, required) }))
     }
 
     /// A document whose one component, `Entry`, is an `allOf` of a reference and of an object
     /// that holds `properties` and requires `required`.
     fn composed(properties: &[&str], required: &[&str]) -> Value {
-        let mut document = document(properties, required);
-        let member = document["components"]["schemas"]["Member"].take();
-        document["components"]["schemas"] = json!({ "Entry": {
-            "allOf": [{ "$ref": "#/components/schemas/Base" }, member],
-        } });
-        document
+        components(json!({ "Entry": {
+            "allOf": [{ "$ref": "#/components/schemas/Base" }, object(properties, required)],
+        } }))
+    }
+
+    /// A document whose components hold an object of `properties` that requires `required` in a
+    /// property, in a list's items, and in a frame's `contentSchema`.
+    fn nested(properties: &[&str], required: &[&str]) -> Value {
+        let inner = object(properties, required);
+        components(json!({
+            "Outer": { "type": "object", "properties": { "inner": inner } },
+            "List_Member": { "type": "object", "properties": {
+                "items": { "type": "array", "items": inner },
+            } },
+            "Frame": { "type": "object", "properties": {
+                "data": { "type": "string", "contentSchema": inner },
+            } },
+        }))
     }
 
     #[test]
@@ -137,7 +173,7 @@ mod tests {
     #[test]
     fn arch_07_a_component_that_the_copy_lacks_is_not_read() {
         let repository = document(&["user_id", "nickname"], &["user_id", "nickname"]);
-        let copy = json!({ "components": { "schemas": {} } });
+        let copy = components(json!({}));
 
         assert!(dropped(&repository, &copy).is_empty());
     }
@@ -152,32 +188,55 @@ mod tests {
     }
 
     #[test]
-    fn arch_07_the_repository_s_document_holds_nothing_that_the_comparison_refuses() {
-        let bytes = crate::repo::read(&crate::copy::root().join("openapi.json")).unwrap();
-        let document: Value = serde_json::from_slice(&bytes).unwrap();
+    fn arch_07_a_property_s_object_a_list_s_items_and_a_frame_s_content_are_read() {
+        let repository = nested(&["user_id", "nickname"], &["user_id", "nickname"]);
+        let copy = nested(&["user_id"], &["user_id"]);
+        let without = components(json!({
+            "Outer": { "type": "object", "properties": {} },
+            "List_Member": { "type": "object", "properties": {} },
+            "Frame": { "type": "object", "properties": {} },
+        }));
 
-        assert_eq!(dropped(&document, &document), Vec::<String>::new());
+        assert_eq!(
+            dropped(&repository, &copy),
+            [
+                "Frame.data/contentSchema.nickname",
+                "List_Member.items/items.nickname",
+                "Outer.inner.nickname",
+            ]
+        );
+        assert!(dropped(&repository, &repository).is_empty());
+        // A place that the copy lacks, as a component that it lacks, is not read.
+        assert!(dropped(&repository, &without).is_empty());
     }
 
     #[test]
-    fn arch_07_a_one_of_or_an_any_of_member_or_a_nested_requirement_is_refused() {
-        let inline = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+    fn arch_07_a_one_of_or_an_any_of_member_that_lists_fields_is_refused() {
+        let inline = object(&["a"], &[]);
         let reference = json!({ "$ref": "#/components/schemas/Member" });
-        let nested = json!({ "type": "object", "required": ["a"] });
-        let repository = json!({ "components": { "schemas": {
+        let repository = components(json!({
             "Either": { "oneOf": [reference.clone(), inline.clone()] },
             "Any": { "anyOf": [inline] },
-            "Catalog": { "oneOf": [reference] },
-            "Outer": { "type": "object", "properties": { "inner": nested } },
-        } } });
+            "Catalog": { "oneOf": [reference.clone()] },
+            "Nullable": { "type": "object", "properties": {
+                "terms": { "oneOf": [reference, { "type": "null" }] },
+            } },
+        }));
 
         assert_eq!(
             dropped(&repository, &repository),
             [
                 "Any: a member of its anyOf that the check doesn't read",
                 "Either: a member of its oneOf that the check doesn't read",
-                "Outer.inner: an object whose required fields the check doesn't read",
             ]
         );
+    }
+
+    #[test]
+    fn arch_07_the_repository_s_document_holds_nothing_that_the_comparison_refuses() {
+        let bytes = crate::repo::read(&crate::copy::root().join("openapi.json")).unwrap();
+        let document: Value = serde_json::from_slice(&bytes).unwrap();
+
+        assert_eq!(dropped(&document, &document), Vec::<String>::new());
     }
 }

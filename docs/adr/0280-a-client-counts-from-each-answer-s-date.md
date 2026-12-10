@@ -13,7 +13,7 @@ The alternatives were:
 
 ## Decision
 
-Every response carries `Date`, and the document lists it on each response of each operation, and of the router's own problems, and the layer of cross-origin resource sharing (CORS) lets a web client of a listed origin read it, which a browser allows only for the headers that a response exposes (PLATFORM-058). A client counts the time left until a timestamp of an answer from the answer's `Date`, rather than from its own clock: until `access_token_expires_at`, so it refreshes ahead of time, and until an export's `expires_at` alike (PLATFORM-115).
+Every response of the API's HTTP server carries `Date`, as does the proxy's 503 while no replica can answer, and the document lists it on each response of each operation, and of the router's own problems. `Date` isn't one of the headers that a browser always lets a script read, so the layer of cross-origin resource sharing (CORS) exposes it wherever it gives a web client of a listed origin its headers (PLATFORM-058). A client counts the time left until a timestamp of a response from the response's `Date`, rather than from its own clock: until `access_token_expires_at`, so it refreshes ahead of time, and until an export's `expires_at` alike (PLATFORM-115).
 
 ## Consequences
 
