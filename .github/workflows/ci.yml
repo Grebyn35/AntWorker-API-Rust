@@ -47,7 +47,8 @@ jobs:
 
   # part: removal
   # On main, each run of check-removable: a copy of the repository without the optional parts
-  # that the run removes passes the checks (ARCH-07). Each copy builds into a target of its own.
+  # that the run removes passes the comparison of its openapi.json with the repository's, and the
+  # checks (ARCH-07). Each copy builds into a target of its own.
   # Each run of crates/xtask/parts.yaml is a job of its own, since the runs one after another
   # outlast a job's time limit.
   removable:

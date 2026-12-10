@@ -10,9 +10,9 @@
 //! that isn't a `$ref`, whose own places are the place's. At each place that both schemas have, it
 //! finds each property that the repository's requires and the copy's doesn't hold.
 //!
-//! It reads nothing else, and refuses, of the repository's components, a member of a `oneOf` or an
-//! `anyOf` that isn't a `$ref` and lists `properties` or `required`, whose places it can't name: a
-//! removal can take another member out from before it.
+//! It reads nothing else, and refuses, at any place of the repository's components, a member of a
+//! `oneOf` or an `anyOf` that lists `properties` or `required` at a place within it, whose places
+//! it can't name: a removal can take another member out from before it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -66,10 +66,7 @@ fn read<'a>(schema: &'a Value, path: String, places: &mut Places<'a>, refused: &
         .collect();
     for part in &parts {
         for key in ["oneOf", "anyOf"] {
-            if part[key].as_array().into_iter().flatten().any(|member| {
-                member.get("$ref").is_none()
-                    && (member.get("properties").is_some() || member.get("required").is_some())
-            }) {
+            if part[key].as_array().into_iter().flatten().any(lists_fields) {
                 refused.push(format!(
                     "{path}: a member of its {key} that the check doesn't read"
                 ));
@@ -85,6 +82,17 @@ fn read<'a>(schema: &'a Value, path: String, places: &mut Places<'a>, refused: &
         }
     }
     places.entry(path).or_default().extend(parts);
+}
+
+/// Whether `member`, a member of a `oneOf` or an `anyOf`, lists `properties` or `required` at a
+/// place within it. A `$ref` has no place.
+fn lists_fields(member: &Value) -> bool {
+    let mut places = Places::new();
+    read(member, String::new(), &mut places, &mut Vec::new());
+    places
+        .values()
+        .flatten()
+        .any(|part| part.get("properties").is_some() || part.get("required").is_some())
 }
 
 /// The names that `key` gives in `parts`: the members of their `required`, or the keys of their
@@ -211,23 +219,49 @@ mod tests {
     }
 
     #[test]
+    fn arch_07_an_object_of_additional_properties_is_read() {
+        let map = |properties: &[&str]| {
+            components(json!({ "Map": {
+                "type": "object",
+                "additionalProperties": object(properties, properties),
+            } }))
+        };
+
+        assert_eq!(
+            dropped(&map(&["user_id", "nickname"]), &map(&["user_id"])),
+            ["Map/additionalProperties.nickname"]
+        );
+    }
+
+    #[test]
     fn arch_07_a_one_of_or_an_any_of_member_that_lists_fields_is_refused() {
-        let inline = object(&["a"], &[]);
         let reference = json!({ "$ref": "#/components/schemas/Member" });
         let repository = components(json!({
-            "Either": { "oneOf": [reference.clone(), inline.clone()] },
-            "Any": { "anyOf": [inline] },
-            "Catalog": { "oneOf": [reference.clone()] },
-            "Nullable": { "type": "object", "properties": {
-                "terms": { "oneOf": [reference, { "type": "null" }] },
+            // A member that lists `properties` alone, and one that lists `required` alone.
+            "Properties": { "oneOf": [{ "type": "object", "properties": { "a": {} } }] },
+            "Required": { "anyOf": [{ "required": ["a"] }] },
+            // Fields at a place within the member, the member at a place within the schema, and
+            // the member in an `allOf`'s.
+            "Deep": { "oneOf": [{ "type": "array", "items": { "required": ["a"] } }] },
+            "Nested": { "type": "object", "properties": {
+                "inner": { "oneOf": [{ "required": ["a"] }] },
+            } },
+            "Composed": { "allOf": [{ "oneOf": [{ "required": ["a"] }] }] },
+            // A reference, and a member without fields, as an optional reference's `null`.
+            "Kept": { "type": "object", "properties": {
+                "terms": { "oneOf": [reference.clone(), { "type": "null" }] },
+                "catalog": { "anyOf": [reference] },
             } },
         }));
 
         assert_eq!(
             dropped(&repository, &repository),
             [
-                "Any: a member of its anyOf that the check doesn't read",
-                "Either: a member of its oneOf that the check doesn't read",
+                "Composed: a member of its oneOf that the check doesn't read",
+                "Deep: a member of its oneOf that the check doesn't read",
+                "Nested.inner: a member of its oneOf that the check doesn't read",
+                "Properties: a member of its oneOf that the check doesn't read",
+                "Required: a member of its anyOf that the check doesn't read",
             ]
         );
     }

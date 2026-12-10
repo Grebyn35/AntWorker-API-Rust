@@ -156,7 +156,7 @@ cargo test -p xtask --locked                    # the setup's questions
 ```
 
 Then run `just checks`.
-Then `just check-removable <key> minimal` proves that the template passes its checks without the provider. <!-- part: removal -->
+Then `just check-removable <key> minimal` proves that the template passes its checks without the provider, and the comparison of its `openapi.json` with the repository's (ARCH-07). <!-- part: removal -->
 
 ## Adding an operator's subcommand
 

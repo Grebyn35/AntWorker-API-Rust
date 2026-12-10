@@ -5,7 +5,7 @@
 One client serves every fork, whatever parts it keeps: a fork without a part answers without the part's member of the capabilities' `features`, and a client learns from its absence that the API lacks the part (ADR-0118). A part may also add a field to the answer of a module that a fork keeps without it, which that fork's answers lack.
 `files` adds `avatar_url` to a profile and to a member, and `picture_url` to a workspace. <!-- part: files -->
 
-The document required each such field, as it requires every field that a response always holds, a field that may be `null` among them (API-05), so `features` required each of its members. A client built against the template's document would read the answers of a fork without a part as answers that the document doesn't allow, its capabilities first. The client's issue that found it (#98, its fourth point) asked for the schema and the description of `features` to say the same.
+The document required such a field where every response of the template holds it, as it requires every field that a response always holds, a field that may be `null` among them (API-05), so `features` required each of its members. A client built against the template's document would read the answers of a fork without a part as answers that the document doesn't allow, its capabilities first. The client's issue that found it (#98, its fourth point) asked for the schema and the description of `features` to say the same.
 `avatar_url` and `picture_url` were `null` where there was no picture. <!-- part: files -->
 
 The alternatives were:

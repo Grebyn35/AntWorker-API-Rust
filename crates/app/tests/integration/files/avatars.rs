@@ -356,11 +356,18 @@ async fn workspaces_010_each_member_carries_the_link_of_their_avatar() {
         .bearer(&ada.access)
         .send()
         .await;
+    let without = api
+        .get(&format!("/v1/workspaces/{acme}/members/{}", ada.user_id))
+        .bearer(&ada.access)
+        .send()
+        .await;
 
     assert_eq!(members.json()["items"][0]["user_id"], grace.user_id);
     assert_eq!(members.json()["items"][0]["avatar_url"], url);
     assert_eq!(members.json()["items"][1].get("avatar_url"), None);
     assert_eq!(alone.json()["avatar_url"], url);
+    assert_eq!(without.status, 200);
+    assert_eq!(without.json().get("avatar_url"), None);
 }
 
 #[tokio::test]

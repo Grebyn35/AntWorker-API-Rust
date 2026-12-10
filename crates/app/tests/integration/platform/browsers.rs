@@ -88,18 +88,21 @@ async fn platform_058_a_listed_origin_may_read_a_written_resource_s_and_a_downlo
 async fn platform_115_a_listed_origin_may_read_the_date() {
     let api = browsers_api().await;
 
-    let response = api
-        .get("/v1/capabilities")
-        .header("origin", WEB)
-        .send()
-        .await;
+    // A route's 200, and the 401 of a request that holds no credential.
+    for path in ["/v1/capabilities", "/v1/users/me"] {
+        let response = api.get(path).header("origin", WEB).send().await;
 
-    assert_eq!(response.header("access-control-allow-origin"), WEB);
-    assert!(
-        listed(&response, "access-control-expose-headers").contains(&"date".to_owned()),
-        "{}",
-        response.header("access-control-expose-headers")
-    );
+        assert_eq!(
+            response.header("access-control-allow-origin"),
+            WEB,
+            "{path}"
+        );
+        assert!(
+            listed(&response, "access-control-expose-headers").contains(&"date".to_owned()),
+            "{path}: {}",
+            response.header("access-control-expose-headers")
+        );
+    }
 }
 
 #[tokio::test]
