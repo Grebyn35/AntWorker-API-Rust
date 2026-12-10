@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use crate::support::{
-    Api, Options, WAITING_ON_A_LOCK, announcements,
+    Api, Options, TestDatabase, WAITING_ON_A_LOCK, announcements,
     api::{self, Response},
     execute_on,
     fixtures::{self, Gate},
@@ -93,6 +93,42 @@ async fn platform_041_every_response_carries_its_trace_context() {
         assert_ne!(trace, "0".repeat(32), "{path}");
         assert_eq!(span.len(), 16, "{path}");
         assert_eq!(flags, "01", "every request is sampled (OBS-08)");
+    }
+}
+
+#[tokio::test]
+async fn platform_115_every_answer_of_the_server_carries_the_time_at_which_it_answered() {
+    let db = TestDatabase::migrated().await;
+    let server = db.serve(&[]).await;
+    // The database's clock, which ends a session's tokens, and runs on the tests' host as the
+    // server does (CODE-06).
+    let clock = "date_trunc('second', clock_timestamp())";
+
+    // A route's answer, the router's own, a probe's, and one that the server refuses itself.
+    for path in [
+        "/v1/capabilities",
+        "/v1/no-such-route",
+        "/health/live",
+        "/v1/capabilities and more",
+    ] {
+        let before = db.owner_reads(&format!("SELECT {clock}::text")).await;
+        let answer = server.request("GET", path, &[]).await;
+        let after = db.owner_reads(&format!("SELECT {clock}::text")).await;
+
+        let date = answer.lines().find_map(|line| line.strip_prefix("date: "));
+        assert!(date.is_some(), "{path}: no date in {answer}");
+        let date = date.unwrap();
+        // Written as RFC 9110 writes it, `Thu, 10 Dec 2026 15:31:03 GMT`, in the second that the
+        // request took.
+        let read = db
+            .owner_reads(&format!(
+                "SELECT (to_char('{date}'::timestamptz AT TIME ZONE 'UTC', \
+                 'Dy, DD Mon YYYY HH24:MI:SS \"GMT\"') = '{date}' \
+                 AND '{date}'::timestamptz BETWEEN '{}' AND '{}')::text",
+                before[0], after[0]
+            ))
+            .await;
+        assert_eq!(read, ["true"], "{path}: {date}, {before:?} to {after:?}");
     }
 }
 

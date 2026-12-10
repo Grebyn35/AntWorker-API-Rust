@@ -226,6 +226,8 @@ ID 106 is retired.
 
 The presented token is hashed with SHA-256, and the session is read by `refresh_token_hash`. If no session matches, it is read by `previous_refresh_token_hash`, and a match there is reuse (AUTH-012). Rotation updates the session's hashes with `WHERE refresh_token_hash = $presented`, so two concurrent refreshes can't both succeed. A refresh that reads its token from the cookie is a request the cookie authenticates, so the cross-site protection of PLATFORM-059 applies to it.
 
+A client refreshes before its access token expires by counting the time left until `access_token_expires_at` from the `Date` of the answer that gave it, the API's clock, rather than from its own (PLATFORM-115, ADR-0280). One that refreshes too late gets `request.access_token_expired`, and refreshes then (AUTH-009).
+
 ### Verifying access tokens
 
 Every request that an access token authenticates reads its session by the token's hash, with no cache, so a session that ends, such as by signing out or by a refresh token's reuse, refuses its token at once (ADR-0005, AUTH-013). A cache in each replica would need the access-change signals to drop what it holds, which only the hub receives. `just load-test me` measures what verifying costs (OPS-16).

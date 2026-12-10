@@ -190,7 +190,7 @@ fn answers(error: &RequestError, method: &Method, access: Access, operation: &Op
 /// permission as `x-permission`, which TEST-08's generated test reads, the problems the
 /// pipeline can answer on it, the rate-limit headers of every response the limiter passes back
 /// through (PLATFORM-056), the credentials that authenticate it, the `traceparent` that it takes
-/// and the `server-timing` of each of its responses (`contract`), and takes `null` out of each
+/// and the `server-timing` and `Date` of each of its responses (`contract`), and takes `null` out of each
 /// header parameter's schema (API-17).
 // part: superadmins
 /// It says on a superadmin's that the route asks for a second factor of its own (SUPERADMINS-005).
@@ -280,7 +280,7 @@ pub(super) fn fallbacks(document: &mut OpenApi) {
             continue;
         }
         let mut response = problem_response(&[&error]);
-        contract::trace_context(&mut response);
+        contract::every_response(&mut response);
         let name = match error {
             RequestError::MethodNotAllowed => {
                 response.headers.insert(

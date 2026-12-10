@@ -220,7 +220,9 @@ impl Contract {
             .flatten()
             .map(|h| h.0)
         {
-            if !headers.contains_key(name.as_str()) {
+            // The HTTP server writes `Date`, past the router that the tests call in process, so a
+            // test over a connection reads it (PLATFORM-115).
+            if !headers.contains_key(name.as_str()) && name != "date" {
                 breaches.push(format!("the documented header {name} is missing"));
             }
         }

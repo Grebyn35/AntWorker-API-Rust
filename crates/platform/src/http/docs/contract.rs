@@ -35,6 +35,9 @@ const TRACEPARENT: &str = "traceparent";
 /// The header of a response's trace context (API-16).
 const SERVER_TIMING: &str = "server-timing";
 
+/// The header of the time at which the API answered (PLATFORM-115).
+const DATE: &str = "date";
+
 /// The description of the document, in its `info`: what a later release of `/v1` may add, and
 /// what a client does with each kind of addition (API-18), and what a fork that leaves out a part
 /// of the template leaves out (SYSTEM-001).
@@ -139,14 +142,24 @@ pub(super) fn operation(operation: &mut Operation, access: Access) {
     );
     for response in operation.responses.responses.values_mut() {
         if let RefOr::T(response) = response {
-            trace_context(response);
+            every_response(response);
         }
     }
 }
 
 /// Documents on `response` its `server-timing`, which the outermost layer of the stack writes on
-/// every response that the router answers (API-16).
-pub(super) fn trace_context(response: &mut Response) {
+/// every response that the router answers (API-16), and its `Date`, which the HTTP server writes
+/// on every response (PLATFORM-115).
+pub(super) fn every_response(response: &mut Response) {
+    response.headers.insert(
+        DATE.to_owned(),
+        header(
+            "When the API answered, to the second, by its clock (RFC 9110). A client counts the \
+             time left until a timestamp of the answer from it, such as a session's \
+             `access_token_expires_at`, rather than from its own clock (PLATFORM-115).",
+        )
+        .into(),
+    );
     response.headers.insert(
         SERVER_TIMING.to_owned(),
         header(
