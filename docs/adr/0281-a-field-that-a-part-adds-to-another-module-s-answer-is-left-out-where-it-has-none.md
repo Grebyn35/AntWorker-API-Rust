@@ -29,4 +29,4 @@ A field that a part adds to an answer that a fork without the part still gives i
 
 ## Status
 
-Proposed.
+Accepted.

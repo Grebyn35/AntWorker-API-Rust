@@ -24,4 +24,4 @@ Every response of the API's HTTP server carries `Date`, as does the proxy's 503 
 
 ## Status
 
-Proposed.
+Accepted.
