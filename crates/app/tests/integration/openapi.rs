@@ -157,6 +157,31 @@ fn api_17_each_operation_documents_the_trace_context_of_api_16() {
 }
 
 #[test]
+fn platform_115_the_document_lists_the_date_of_each_response() {
+    let document: Value = serde_json::from_str(COMMITTED).unwrap();
+    let mut responses = 0;
+
+    for (method, path, operation) in each_operation(&document) {
+        for (status, response) in operation["responses"].as_object().unwrap() {
+            assert!(
+                response["headers"].get("date").is_some(),
+                "{method} {path} {status} documents no date"
+            );
+            responses += 1;
+        }
+    }
+    for fallback in ["NotFound", "MethodNotAllowed"] {
+        assert!(
+            document["components"]["responses"][fallback]["headers"]
+                .get("date")
+                .is_some(),
+            "{fallback} documents no date"
+        );
+    }
+    assert!(responses > 100, "only {responses} responses");
+}
+
+#[test]
 fn api_17_the_document_s_description_says_what_a_later_release_of_v1_adds() {
     let document: Value = serde_json::from_str(COMMITTED).unwrap();
 

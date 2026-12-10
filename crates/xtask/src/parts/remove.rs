@@ -1,8 +1,8 @@
 //! `just remove`, which removes the optional parts named; `just keep`, with which a fork chooses
 //! its parts once, which removes every other, then what makes a part removable; and
 //! `check-removable`, which runs `just keep` on a copy of the repository for each run that
-//! `parts.yaml` lists, or `just remove` for a run that names that task, then `just checks` on
-//! each (ARCH-07).
+//! `parts.yaml` lists, or `just remove` for a run that names that task, then compares the copy's
+//! `openapi.json` with the repository's (`required`), then runs `just checks` on each (ARCH-07).
 
 use std::{path::Path, process::ExitCode};
 
@@ -186,7 +186,7 @@ fn unmark_kept() -> Result<usize, String> {
 /// Runs `check-removable` (ARCH-07): for each of the runs named `names`, or every run, on a copy
 /// of the repository of its own, `just keep` with every part that the run doesn't remove, other
 /// than `removal`, or, for a run whose task is `remove`, `just remove` with the run's parts, then
-/// `just checks`.
+/// what [`changed`] checks.
 pub fn check_removable(names: &[String]) -> ExitCode {
     let repo = match Repo::load() {
         Ok(repo) => repo,
@@ -257,9 +257,9 @@ fn task<'a>(parts: &'a [Part], run: &'a Run) -> Vec<&'a str> {
         .collect()
 }
 
-/// On a fresh copy of the repository for the run `name`, runs `just` with `task`, then fails on a
-/// field that the repository's document requires and the copy's answers lack (`required`), then
-/// runs `just checks`, as on a fork that has run the task (ARCH-07).
+/// On a fresh copy of the repository for the run `name`, runs `just` with `task`, then fails on what
+/// `required` finds, such as a field that the repository's document requires and the copy's
+/// answers lack, then runs `just checks`, as on a fork that has run the task (ARCH-07).
 fn changed(name: &str, task: &[&str]) -> Result<(), String> {
     let copy = Copy::fresh(Check::Removable, name)?;
     copy.just(task)?;
@@ -270,7 +270,8 @@ fn changed(name: &str, task: &[&str]) -> Result<(), String> {
     if !dropped.is_empty() {
         return Err(format!(
             "openapi.json requires what this copy's answers leave out, which a removed part adds \
-             to a kept module's answer, and which no schema may require (ADR-0281): {}",
+             to a kept module's answer, and which no schema may require, or holds a form that the \
+             comparison doesn't read (ADR-0281): {}",
             dropped.join(", ")
         ));
     }

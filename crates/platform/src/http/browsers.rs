@@ -39,7 +39,7 @@ const ALLOWED_HEADERS: &str = concat!(
 
 /// The response headers a browser lets a web client read, beyond the ones it always may.
 const EXPOSED_HEADERS: &str = "location, content-location, etag, content-disposition, \
-     content-range, ratelimit, ratelimit-policy, retry-after, server-timing";
+     content-range, ratelimit, ratelimit-policy, retry-after, server-timing, date";
 
 /// How long a browser may keep a preflight's answer, in seconds.
 const PREFLIGHT_MAX_AGE: &str = "600";

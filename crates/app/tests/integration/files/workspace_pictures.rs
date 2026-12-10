@@ -560,7 +560,7 @@ async fn workspaces_021_a_member_may_not_remove_the_picture_and_an_admin_may() {
 }
 
 #[tokio::test]
-async fn workspaces_022_a_workspace_carries_the_link_of_its_picture_or_null() {
+async fn workspaces_022_a_workspace_carries_the_link_of_its_picture_or_leaves_it_out() {
     let api = Api::new().await;
     let (ada, acme) = owned(&api).await;
     let bare = workspaces::arrange(api.database(), "Bare", &[(&ada.user_id, "member")]).await;

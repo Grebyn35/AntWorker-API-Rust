@@ -1,7 +1,7 @@
 //! What the OpenAPI document says of the API as a whole, beyond each route's own annotations: the
 //! credentials that authenticate a request (AUTH-009), the trace context that a request may name
-//! and that each response gives (PLATFORM-041, API-16), and, in its `info`, what a later release
-//! of `/v1` may add (API-17, API-18).
+//! and that each response gives (PLATFORM-041, API-16), the `Date` of each response
+//! (PLATFORM-115), and, in its `info`, what a later release of `/v1` may add (API-17, API-18).
 
 use utoipa::openapi::{
     Components, ObjectBuilder, OpenApi, RefOr, Required, Response, Type,
@@ -110,7 +110,7 @@ pub(super) fn describe(document: &mut OpenApi) {
 }
 
 /// Documents on `operation`, served at `access`, the credentials that authenticate it, the
-/// `traceparent` that it takes, and the `server-timing` of each of its responses.
+/// `traceparent` that it takes, and the `server-timing` and the `Date` of each of its responses.
 pub(super) fn operation(operation: &mut Operation, access: Access) {
     if !matches!(access, Access::Public) {
         let security = [requirement(BEARER), requirement(COOKIE)]
@@ -154,7 +154,8 @@ pub(super) fn every_response(response: &mut Response) {
     response.headers.insert(
         DATE.to_owned(),
         header(
-            "When the API answered, to the second, by its clock (RFC 9110). A client counts the \
+            "When the API answered, to the second, by its host's time of day (RFC 9110). A \
+             client counts the \
              time left until a timestamp of the answer from it, such as a session's \
              `access_token_expires_at`, rather than from its own clock (PLATFORM-115).",
         )
