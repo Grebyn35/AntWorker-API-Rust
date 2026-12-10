@@ -20,22 +20,22 @@ ADD --checksum=sha256:87ffd2c45e3f90cfa3407b5c40ef8333e87c3e875e4895f8b64df75819
 ADD --checksum=sha256:372996c5080b9f7f74c6c4b888af414fd3eb392264b4e8a96bd519d953657598 --chmod=a+rX https://raw.githubusercontent.com/debuerreotype/debuerreotype/308cd89b8f84045d51f7e7f78d9e7ee98c1ab92a/LICENSE /licenses/debuerreotype/LICENSE
 
 # pgBackRest comes from the PostgreSQL Global Development Group's repository, which the official
-# image already trusts, at an exact version. ca-certificates holds the certificate authorities
-# that a bucket's certificate is checked against, unless the deployment names an authority of its
-# own (OPS-17); the official image has none. jq reads pgBackRest's info for the retention that
-# keeps the backups restores started from (retention.jq). zlib1g comes from Debian's security
-# updates at 1.3.1-1+deb13u1, which fixes CVE-2026-76844 and CVE-2026-85091, rated high, in the
-# 1.3.1-1+b1 that the official image's build holds (OPS-13). The C library's four packages come
-# from Debian's security updates at 2.41-12+deb13u6, which fixes CVE-2026-5435, CVE-2026-19499,
-# CVE-2026-84243 and CVE-2026-136270, rated high, in the 2.41-12+deb13u4 that the build holds. The four packages of the Kerberos libraries,
-# which the server and psql load, come from Debian's security updates at 1.21.3-5+deb13u2, which
-# fixes CVE-2026-112314, CVE-2026-112320 to CVE-2026-112323 and CVE-2026-119079, rated high, in
-# the 1.21.3-5+deb13u1 that the build holds. OpenSSL's three packages, whose library the server
-# and psql load, come from Debian's security updates at 3.5.10-1~deb13u1, which fixes
-# CVE-2026-84786, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692, CVE-2026-107493,
-# CVE-2026-107494, CVE-2026-107496, CVE-2026-121482 and CVE-2026-124709, rated high, in the
-# 3.5.7-1~deb13u3 that the build holds. The build fails once the official image holds one of the
-# four fixes, so each leaves the install with the update of the digest that brings it.
+# image already trusts, at an exact version. ca-certificates holds the certificate authorities that
+# a bucket's certificate is checked against, unless the deployment names an authority of its own
+# (OPS-17); the official image has none. jq reads pgBackRest's info for the retention that keeps the
+# backups restores started from (retention.jq). zlib1g comes from Debian's security updates at
+# 1.3.1-1+deb13u1, which fixes CVE-2026-76844 and CVE-2026-85091, rated high, in the 1.3.1-1+b1 that
+# the official image's build holds (OPS-13). The C library's four packages come from Debian's
+# security updates at 2.41-12+deb13u6, which fixes CVE-2026-5435, CVE-2026-19499, CVE-2026-84243 and
+# CVE-2026-136270, rated high, in the 2.41-12+deb13u4 that the build holds. The four packages of the
+# Kerberos libraries, which the server and psql load, come from Debian's security updates at
+# 1.21.3-5+deb13u2, which fixes CVE-2026-112314, CVE-2026-112320 to CVE-2026-112323 and
+# CVE-2026-119079, rated high, in the 1.21.3-5+deb13u1 that the build holds. OpenSSL's three
+# packages, whose library the server and psql load, come from Debian's security updates at
+# 3.5.10-1~deb13u1, which fixes CVE-2026-84786, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692,
+# CVE-2026-107493, CVE-2026-107494, CVE-2026-107496, CVE-2026-121482 and CVE-2026-124709, rated
+# high, in the 3.5.7-1~deb13u3 that the build holds. The build fails once the official image holds
+# one of the four fixes, so each leaves the install with the update of the digest that brings it.
 RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zlib1g)" ge 1:1.3.dfsg+really1.3.1-1+deb13u1; then \
         echo "postgres:18.6 holds zlib1g 1.3.1-1+deb13u1 or later: remove it from this install" >&2; exit 1; \
     fi \
