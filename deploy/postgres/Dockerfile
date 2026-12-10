@@ -26,8 +26,8 @@ ADD --checksum=sha256:372996c5080b9f7f74c6c4b888af414fd3eb392264b4e8a96bd519d953
 # keeps the backups restores started from (retention.jq). zlib1g comes from Debian's security
 # updates at 1.3.1-1+deb13u1, which fixes CVE-2026-76844 and CVE-2026-85091, rated high, in the
 # 1.3.1-1+b1 that the official image's build holds (OPS-13). The C library's four packages come
-# from Debian's update at 2.41-12+deb13u5, which fixes CVE-2026-5435 and CVE-2026-19499, rated
-# high, in the 2.41-12+deb13u4 that the build holds. The four packages of the Kerberos libraries,
+# from Debian's security updates at 2.41-12+deb13u6, which fixes CVE-2026-5435, CVE-2026-19499,
+# CVE-2026-84243 and CVE-2026-136270, rated high, in the 2.41-12+deb13u4 that the build holds. The four packages of the Kerberos libraries,
 # which the server and psql load, come from Debian's security updates at 1.21.3-5+deb13u2, which
 # fixes CVE-2026-112314, CVE-2026-112320 to CVE-2026-112323 and CVE-2026-119079, rated high, in
 # the 1.21.3-5+deb13u1 that the build holds. OpenSSL's three packages, whose library the server
@@ -39,8 +39,8 @@ ADD --checksum=sha256:372996c5080b9f7f74c6c4b888af414fd3eb392264b4e8a96bd519d953
 RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zlib1g)" ge 1:1.3.dfsg+really1.3.1-1+deb13u1; then \
         echo "postgres:18.6 holds zlib1g 1.3.1-1+deb13u1 or later: remove it from this install" >&2; exit 1; \
     fi \
-    && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libc6)" ge 2.41-12+deb13u5; then \
-        echo "postgres:18.6 holds libc6 2.41-12+deb13u5 or later: remove the C library's packages from this install" >&2; exit 1; \
+    && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libc6)" ge 2.41-12+deb13u6; then \
+        echo "postgres:18.6 holds libc6 2.41-12+deb13u6 or later: remove the C library's packages from this install" >&2; exit 1; \
     fi \
     && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libkrb5-3)" ge 1.21.3-5+deb13u2; then \
         echo "postgres:18.6 holds libkrb5-3 1.21.3-5+deb13u2 or later: remove the Kerberos libraries' packages from this install" >&2; exit 1; \
@@ -50,7 +50,7 @@ RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zl
     fi \
     && apt-get update \
     && apt-get install --yes --no-install-recommends pgbackrest=2.59.3-1.pgdg13+1 ca-certificates=20250419+deb13u1 jq=1.7.1-6+deb13u4 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
-        libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5 libc-l10n=2.41-12+deb13u5 locales=2.41-12+deb13u5 \
+        libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 libc-l10n=2.41-12+deb13u6 locales=2.41-12+deb13u6 \
         libkrb5-3=1.21.3-5+deb13u2 libgssapi-krb5-2=1.21.3-5+deb13u2 libk5crypto3=1.21.3-5+deb13u2 libkrb5support0=1.21.3-5+deb13u2 \
         libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt /var/log/dpkg.log /var/cache/apt/*.bin
