@@ -132,6 +132,8 @@ mod tests {
             [
                 (&json!("If-Match"), &json!({ "type": "string" })),
                 (&json!("Idempotency-Key"), &key),
+                // The trace context that the builder documents on every operation (API-16).
+                (&json!("traceparent"), &json!({ "type": "string" })),
             ]
         );
     }

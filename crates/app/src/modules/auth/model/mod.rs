@@ -373,6 +373,10 @@ pub(crate) struct Session {
     /// Whether its account must set up an authenticator app before the API serves it anything
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).
+    // part: superadmins
+    /// An operation whose access is `superadmin` asks a superadmin whose account has none to set
+    /// one up, whatever this says (SUPERADMINS-005).
+    // end part: superadmins
     pub(crate) second_factor_setup_required: bool,
     /// Whether its account has yet to accept the terms of service in force: true while the
     /// deployment names its terms and the account hasn't accepted that version. The API refuses

@@ -77,7 +77,8 @@ impl Capabilities {
 }
 
 /// Each feature a deployment can turn off, and whether it is on, and each part of the template that
-/// the fork keeps and that changes what a client offers (ADR-0118).
+/// the fork keeps and that changes what a client offers (ADR-0118). A member of a part, or of a
+/// part's feature, is absent from a fork that leaves the part out, so no schema requires it.
 #[derive(Clone, Copy, Debug, Serialize, ToSchema)]
 pub(crate) struct Features {
     /// Whether the deployment sends email (PLATFORM-022). While it is off, a client hides what
@@ -85,23 +86,28 @@ pub(crate) struct Features {
     email: bool,
     // part: workspace_creation
     /// The fork keeps users creating workspaces, so a client offers a user to create one.
+    #[schema(required = false)]
     workspace_creation: bool,
     // end part: workspace_creation
     // part: invitations
     /// The fork keeps `invitations`, so a workspace's members invite others.
+    #[schema(required = false)]
     invitations: bool,
     // end part: invitations
     // part: files
     /// The fork keeps `files`, so users upload files, avatars and workspace pictures.
+    #[schema(required = false)]
     files: bool,
     // end part: files
     // part: superadmins
     /// The fork keeps `superadmins`, so a client offers a superadmin the deployment's workspaces.
+    #[schema(required = false)]
     superadmins: bool,
     // end part: superadmins
     // part: client_telemetry
     /// Whether the deployment forwards its clients' telemetry (CLIENT_TELEMETRY-010). While it
     /// is on, a client asks its user whether it may send their telemetry.
+    #[schema(required = false)]
     client_telemetry: bool,
     // end part: client_telemetry
 }

@@ -14,7 +14,21 @@ use crate::{
     types::{UserId, WorkspaceId},
 };
 
-/// Why the hub closed a stream, which `stream.closed` names (REALTIME-005).
+/// Why the hub closed a stream, which `stream.closed` names (REALTIME-005). After each, a client
+/// opens the stream again with the last `id` that it received as its `Last-Event-ID`
+/// (REALTIME-004):
+/// - `session_ended`: the caller's session ended, or stopped lasting, so the stream opens again
+///   only with another session (PLATFORM-031).
+/// - `access_changed`: a membership of the caller started, ended or changed its role, as a
+///   member's removal and a workspace's deletion end one (PLATFORM-031), so the client reads its
+///   workspaces again. Nothing on the stream says which change it was: `member.removed` doesn't
+///   reach the member that it removed, and a request for a workspace of which they aren't a
+///   member answers `request.not_found`, so a client can't tell a workspace that was deleted from
+///   one that removed them (WORKSPACES-005, WORKSPACES-017).
+/// - `lagging`: the client read too slowly to keep up (PLATFORM-032).
+/// - `shutdown`: the replica is shutting down (PLATFORM-062).
+/// - `interrupted`: the replica lost its connection to the database for a while, and the reconnect
+///   replays what committed meanwhile (PLATFORM-033).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[schema(as = CloseReason)]

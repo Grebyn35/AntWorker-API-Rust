@@ -26,7 +26,8 @@ pub(super) const REFRESH_COOKIE: &str = "refresh_token";
 /// Where a new session is: the session that the request's own tokens prove (AUTH-016).
 const CURRENT_SESSION: &str = "/v1/users/me/sessions/current";
 
-/// A session, and its tokens when they go in the body.
+/// A session, with its tokens where they go in the body: where the request carried no `Origin`
+/// (AUTH-015).
 #[derive(Serialize, ToSchema)]
 pub(crate) struct SessionResponse {
     /// The session's ID.
@@ -58,21 +59,27 @@ pub(crate) struct SessionResponse {
     /// Whether its account must set up an authenticator app before the API serves it anything
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).
+    // part: superadmins
+    /// An operation whose access is `superadmin` asks a superadmin whose account has none to set
+    /// one up, whatever this says (SUPERADMINS-005).
+    // end part: superadmins
     second_factor_setup_required: bool,
     /// Whether its account has yet to accept the terms of service in force: true while the
     /// deployment names its terms and the account hasn't accepted that version. The API refuses
     /// no request that a session authenticates for it (AUTH-108).
     terms_acceptance_due: bool,
-    /// The access token, unless the tokens went in cookies.
+    /// The access token, where the request carried no `Origin`. A request that carries one, as a
+    /// browser's does, gets the tokens as cookies, which no script reads, in place of these
+    /// three fields (AUTH-015).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     access_token: Option<String>,
-    /// The refresh token, unless the tokens went in cookies.
+    /// The refresh token, where the request carried no `Origin` (AUTH-015).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     refresh_token: Option<String>,
-    /// The device token of a registration or a sign-in, unless the tokens went in cookies, which
-    /// the client sends with its next sign-in (AUTH-019).
+    /// The device token of a registration or a sign-in, where the request carried no `Origin`
+    /// (AUTH-015), which the client sends with its next sign-in (AUTH-019).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     device_token: Option<String>,

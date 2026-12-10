@@ -40,6 +40,17 @@ async fn system_001_a_feature_turned_off_is_false() {
     );
 }
 
+#[tokio::test]
+async fn system_001_the_document_requires_no_member_of_a_part() {
+    let api = Api::new().await;
+
+    let features = &api.document()["components"]["schemas"]["Features"];
+
+    // `email` is the one member that no part holds, so a fork without a part reads as the
+    // template's document says.
+    assert_eq!(features["required"], json!(["email"]));
+}
+
 /// The features of the tests' API whose email is `email`: the member of each of the template's
 /// parts that changes what a client offers, while the fork keeps it, is `true`, but `false` for a
 /// part whose feature a deployment turns off, which the tests' API leaves off (ADR-0118).

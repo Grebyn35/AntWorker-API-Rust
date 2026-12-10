@@ -658,6 +658,28 @@ async fn superadmins_005_every_route_of_a_superadmin_s_asks_a_superadmin_for_an_
 }
 
 #[tokio::test]
+async fn superadmins_005_the_document_says_so_of_every_route_of_a_superadmin_s() {
+    let api = Api::new().await;
+    let mut described = 0;
+
+    for item in api.document()["paths"].as_object().unwrap().values() {
+        for (method, operation) in item.as_object().unwrap() {
+            if operation["x-access"] != "superadmin" {
+                continue;
+            }
+            let description = operation["description"].as_str().unwrap_or_default();
+            assert!(
+                description.contains("`request.second_factor_setup_required`")
+                    && description.contains("SUPERADMINS-005"),
+                "{method}: {description}"
+            );
+            described += 1;
+        }
+    }
+    assert!(described > 0, "no route of a superadmin's");
+}
+
+#[tokio::test]
 async fn superadmins_005_a_request_refused_before_the_caller_is_authorized_asks_for_no_app() {
     let (api, [ada, ..], workspace) = acme_and_a_superadmin().await;
     // A superadmin without an authenticator app.

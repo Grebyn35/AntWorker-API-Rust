@@ -57,6 +57,115 @@ fn err_13_every_code_the_pipeline_answers_is_in_the_committed_document() {
     }
 }
 
+/// Each operation of `document`, as its method, its path and the operation.
+fn each_operation(document: &Value) -> Vec<(&str, &str, &Value)> {
+    let mut operations = Vec::new();
+    for (path, item) in document["paths"].as_object().unwrap() {
+        for (method, operation) in item.as_object().unwrap() {
+            if operation.get("x-access").is_some() {
+                operations.push((method.as_str(), path.as_str(), operation));
+            }
+        }
+    }
+    operations
+}
+
+#[test]
+fn api_17_each_operation_that_isn_t_public_names_the_credentials_that_authenticate_it() {
+    let document: Value = serde_json::from_str(COMMITTED).unwrap();
+    let schemes = &document["components"]["securitySchemes"];
+    let mut secured = 0;
+
+    // The access token in a Bearer header, or a browser's access cookie (AUTH-009, AUTH-015).
+    assert_eq!(schemes["access_token"]["type"], "http");
+    assert_eq!(schemes["access_token"]["scheme"], "bearer");
+    assert_eq!(schemes["access_cookie"]["type"], "apiKey");
+    assert_eq!(schemes["access_cookie"]["in"], "cookie");
+    assert_eq!(schemes["access_cookie"]["name"], "__Host-access_token");
+    // part: files
+    // A signed URL's signature, which authenticates a download in place of a token (PLATFORM-080).
+    assert_eq!(schemes["signed_url"]["in"], "query");
+    assert_eq!(schemes["signed_url"]["name"], "signature");
+    // end part: files
+    for (method, path, operation) in each_operation(&document) {
+        if operation["x-access"] == "public" {
+            assert!(operation.get("security").is_none(), "{method} {path}");
+            continue;
+        }
+        assert!(
+            operation["security"].is_array(),
+            "{method} {path} names no security"
+        );
+        let named: Vec<&str> = operation["security"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|requirement| requirement.as_object().unwrap().keys())
+            .map(String::as_str)
+            .collect();
+        // part: files
+        let signed = operation["parameters"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|parameter| parameter["in"] == "query" && parameter["name"] == "signature");
+        // end part: files
+        let expected: Vec<&str> = ["access_token", "access_cookie"]
+            .into_iter()
+            // part: files
+            .chain(signed.then_some("signed_url"))
+            // end part: files
+            .collect();
+        assert_eq!(named, expected, "{method} {path}");
+        secured += 1;
+    }
+    assert!(secured >= 7, "only {secured} operations that aren't public");
+}
+
+#[test]
+fn api_17_each_operation_documents_the_trace_context_of_api_16() {
+    let document: Value = serde_json::from_str(COMMITTED).unwrap();
+    let mut responses = 0;
+
+    for (method, path, operation) in each_operation(&document) {
+        let traceparent = operation["parameters"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|parameter| parameter["in"] == "header" && parameter["name"] == "traceparent");
+        assert!(
+            traceparent.is_some_and(|parameter| parameter["required"] == false),
+            "{method} {path} documents no optional traceparent"
+        );
+        for (status, response) in operation["responses"].as_object().unwrap() {
+            assert!(
+                response["headers"].get("server-timing").is_some(),
+                "{method} {path} {status} documents no server-timing"
+            );
+            responses += 1;
+        }
+    }
+    for fallback in ["NotFound", "MethodNotAllowed"] {
+        assert!(
+            document["components"]["responses"][fallback]["headers"]
+                .get("server-timing")
+                .is_some(),
+            "{fallback} documents no server-timing"
+        );
+    }
+    assert!(responses > 100, "only {responses} responses");
+}
+
+#[test]
+fn api_17_the_document_s_description_says_what_a_later_release_of_v1_adds() {
+    let document: Value = serde_json::from_str(COMMITTED).unwrap();
+
+    let description = document["info"]["description"].as_str().unwrap();
+
+    assert!(description.contains("(API-18)"), "{description}");
+    assert!(description.contains("`/v2`"), "{description}");
+}
+
 #[tokio::test]
 async fn api_14_every_route_that_isn_t_public_refuses_a_caller_without_a_credential() {
     let api = Api::new().await;

@@ -102,6 +102,14 @@ async fn choose_consent(
 }
 
 /// Takes a batch of the spans of one of the caller's clients, and forwards it to the collector.
+///
+/// The deployment's collector keeps the spans of a resource whose first `service.name` is one that
+/// its configuration of clients' telemetry lists, and keeps of that resource only its
+/// `service.name`, its `service.version` and its `service.instance.id`. It keeps nothing of a
+/// resource with another name, or none, and the batch still answers 200 (CLIENT_TELEMETRY-011,
+/// CLIENT_TELEMETRY-012).
+/// `client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one
+/// that isn't the protocol's request (CLIENT_TELEMETRY-009).
 #[utoipa::path(
     post,
     path = "/v1/users/me/telemetry/traces",
@@ -142,6 +150,13 @@ async fn send_traces(
 
 /// Takes a batch of the log records of one of the caller's clients, and forwards it to the
 /// collector.
+///
+/// The deployment's collector keeps the log records of a resource whose first `service.name` is
+/// one that its configuration of clients' telemetry lists, and keeps of that resource only its
+/// `service.name` and its `service.version`. It keeps nothing of a resource with another name, or
+/// none, and the batch still answers 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012).
+/// `client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one
+/// that isn't the protocol's request (CLIENT_TELEMETRY-009).
 #[utoipa::path(
     post,
     path = "/v1/users/me/telemetry/logs",
@@ -181,6 +196,16 @@ async fn send_logs(
 }
 
 /// Takes a batch of the metrics of one of the caller's clients, and forwards it to the collector.
+///
+/// The deployment's collector keeps, of a resource whose first `service.name` is one that its
+/// configuration of clients' telemetry lists, only the metrics that the configuration lists, each
+/// in the unit and the buckets that it gives, and of each point only the attributes and the values
+/// that it lists. It keeps nothing of a point that holds what its client measured since it
+/// started, rather than since its last point, and adds up the points of every installation of a
+/// client into one series. A batch that holds what it drops still answers 200
+/// (CLIENT_TELEMETRY-014, CLIENT_TELEMETRY-015).
+/// `client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one
+/// that isn't the protocol's request (CLIENT_TELEMETRY-009).
 #[utoipa::path(
     post,
     path = "/v1/users/me/telemetry/metrics",

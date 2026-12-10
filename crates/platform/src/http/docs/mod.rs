@@ -16,6 +16,7 @@ use utoipa::{
     },
 };
 
+mod contract;
 mod download;
 // part: files
 mod files;
@@ -27,7 +28,7 @@ pub(super) use download::download;
 // part: files
 pub(super) use files::{public, signed};
 // end part: files
-pub(super) use presence::require_nullable;
+use presence::require_nullable;
 
 use super::Access;
 use crate::{
@@ -47,6 +48,15 @@ const EVENT_STREAM: &str = "text/event-stream";
 /// The extension of the stream's media type that names the schema of each of its frames, as
 /// OpenAPI 3.2's `itemSchema` does, which OpenAPI 3.1 lacks (REALTIME-008).
 const ITEM_SCHEMA: &str = "x-itemSchema";
+
+// part: superadmins
+/// The description of each operation whose access is `superadmin`, which asks for a second factor
+/// of its own (SUPERADMINS-005).
+const SUPERADMIN_SECOND_FACTOR: &str = "Once the route has read the request's input, a superadmin \
+     whose account has no authenticator app gets 403 `request.second_factor_setup_required` \
+     here, whatever their session's `second_factor_setup_required` says, until they set one up \
+     (SUPERADMINS-004, SUPERADMINS-005).";
+// end part: superadmins
 
 /// The query parameters each method of a path accepts (API-09).
 pub(super) type QueryNames = HashMap<Method, HashSet<String>>;
@@ -178,8 +188,13 @@ fn answers(error: &RequestError, method: &Method, access: Access, operation: &Op
 
 /// Documents each operation's access level as the extension `x-access`, a workspace route's
 /// permission as `x-permission`, which TEST-08's generated test reads, the problems the
-/// pipeline can answer on it, and the rate-limit headers of every response the limiter passes
-/// back through (PLATFORM-056), and takes `null` out of each header parameter's schema (API-17).
+/// pipeline can answer on it, the rate-limit headers of every response the limiter passes back
+/// through (PLATFORM-056), the credentials that authenticate it, the `traceparent` that it takes
+/// and the `server-timing` of each of its responses (`contract`), and takes `null` out of each
+/// header parameter's schema (API-17).
+// part: superadmins
+/// It says on a superadmin's that the route asks for a second factor of its own (SUPERADMINS-005).
+// end part: superadmins
 /// A route that documents its own response for one of those statuses keeps it, and lists the
 /// pipeline's codes in it itself (ERR-13). Returns the query parameters that each method
 /// accepts, `HEAD` taking those of the `GET` that serves it.
@@ -200,6 +215,15 @@ pub(super) fn document(paths: &mut Paths, access: Access, errors: &[&dyn ErrorCo
                     .or_insert(RefOr::T(response));
             }
             rate_limit_headers(operation);
+            contract::operation(operation, access);
+            // part: superadmins
+            if matches!(access, Access::Superadmin) {
+                operation.description = Some(match operation.description.take() {
+                    Some(own) => format!("{own}\n\n{SUPERADMIN_SECOND_FACTOR}"),
+                    None => SUPERADMIN_SECOND_FACTOR.to_owned(),
+                });
+            }
+            // end part: superadmins
             headers::without_null(operation);
             let names = query_names(operation);
             if method == Method::GET {
@@ -256,6 +280,7 @@ pub(super) fn fallbacks(document: &mut OpenApi) {
             continue;
         }
         let mut response = problem_response(&[&error]);
+        contract::trace_context(&mut response);
         let name = match error {
             RequestError::MethodNotAllowed => {
                 response.headers.insert(
@@ -272,10 +297,19 @@ pub(super) fn fallbacks(document: &mut OpenApi) {
     }
 }
 
+/// Completes the document of every module's routes, merged: its event catalog (REALTIME-008),
+/// its security schemes and its description (`contract`), and every field that a response
+/// always holds required (API-05).
+pub(super) fn finish(document: &mut OpenApi) {
+    catalog(document);
+    contract::describe(document);
+    require_nullable(document);
+}
+
 /// Builds the event catalog `Frame`, a `oneOf` of every frame type's schema that `document`'s
 /// components mark, in the order of their names, and names it in each `text/event-stream` media
 /// type of `document`'s responses (REALTIME-008).
-pub(super) fn catalog(document: &mut OpenApi) {
+fn catalog(document: &mut OpenApi) {
     let components = document.components.get_or_insert_default();
     let mut frames: Vec<(String, String)> = components
         .schemas
