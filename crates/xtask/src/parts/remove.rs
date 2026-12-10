@@ -4,17 +4,22 @@
 //! `parts.yaml` lists, or `just remove` for a run that names that task, then `just checks` on
 //! each (ARCH-07).
 
-use std::process::ExitCode;
+use std::{path::Path, process::ExitCode};
+
+use serde_json::Value;
 
 use super::{
     Part, REMOVAL, Run, delete, leftovers, list, markers, numbered, prune_cache, regenerate,
-    validate,
+    required, validate,
 };
 use crate::{
     Finding,
-    copy::{Check, Copy},
+    copy::{Check, Copy, root},
     repo::{self, Repo},
 };
+
+/// The OpenAPI document, at the root of the repository and of each copy (API-17).
+const DOCUMENT: &str = "openapi.json";
 
 /// Removes the parts named `names` from the repository (ARCH-07): it deletes the files they own
 /// whole and the lines their markers mark, outside Rust with a blank line where ARCH-07 says,
@@ -252,12 +257,32 @@ fn task<'a>(parts: &'a [Part], run: &'a Run) -> Vec<&'a str> {
         .collect()
 }
 
-/// On a fresh copy of the repository for the run `name`, runs `just` with `task`, then `just
-/// checks`, as on a fork that has run the task (ARCH-07).
+/// On a fresh copy of the repository for the run `name`, runs `just` with `task`, then fails on a
+/// field that the repository's document requires and the copy's answers lack (`required`), then
+/// runs `just checks`, as on a fork that has run the task (ARCH-07).
 fn changed(name: &str, task: &[&str]) -> Result<(), String> {
     let copy = Copy::fresh(Check::Removable, name)?;
     copy.just(task)?;
+    let dropped = required::dropped(
+        &document(&root().join(DOCUMENT))?,
+        &document(&copy.file(DOCUMENT))?,
+    );
+    if !dropped.is_empty() {
+        return Err(format!(
+            "openapi.json requires what this copy's answers leave out, which a removed part adds \
+             to a kept module's answer, and which no schema may require (ADR-0281): {}",
+            dropped.join(", ")
+        ));
+    }
     copy.just(&["checks"])
+}
+
+/// The OpenAPI document at `path`.
+fn document(path: &Path) -> Result<Value, String> {
+    let bytes =
+        repo::read(path).map_err(|error| format!("can't read {}: {error}", path.display()))?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| format!("{} isn't JSON: {error}", path.display()))
 }
 
 #[expect(clippy::print_stdout, reason = "the report is the task's output")]

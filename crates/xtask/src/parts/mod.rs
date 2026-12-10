@@ -11,6 +11,7 @@ mod imports;
 mod markers;
 mod matrix;
 mod remove;
+mod required;
 mod validate;
 
 pub use dry_run::check;

@@ -51,8 +51,10 @@ know as its status says (API-04). Anything else changes only with `/v2`, a new v
 closed set that an answer holds among them, such as a member's `role`.
 
 A fork that leaves out one of the template's parts leaves out what the part holds: its \
-operations, its frames, its actions, its permissions, and its member of the capabilities' \
-`features`, whose absence tells a client that the API lacks the part (SYSTEM-001).";
+operations, its frames, its actions, its permissions, its member of the capabilities' \
+`features`, whose absence tells a client that the API lacks the part (SYSTEM-001), and the \
+fields that it adds to the answers of the rest, which no schema requires, and which an answer \
+leaves out where it has none (ADR-0281).";
 
 /// Adds to `document`'s components the security schemes that its operations name, and gives its
 /// `info` the document's description.

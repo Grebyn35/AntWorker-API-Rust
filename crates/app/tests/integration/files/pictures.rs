@@ -59,7 +59,8 @@ async fn registered(upstream: &Upstream, api: &Api) -> SignedIn {
     signed_in(api).await
 }
 
-/// The link of `user`'s avatar, or null.
+/// The link of `user`'s avatar, or null where their record leaves it out, as it does while they
+/// have none (ACCOUNTS-011): the test support refuses a record whose `avatar_url` is `null`.
 async fn avatar_url(api: &Api, user: &SignedIn) -> Value {
     let record = api.get("/v1/users/me").bearer(&user.access).send().await;
     assert_eq!(record.status, 200, "{}", record.json());
@@ -159,7 +160,7 @@ async fn accounts_028_a_registration_through_a_provider_gets_its_picture_as_its_
     let ada = registered(&upstream, &api).await;
     workspaces::member_of_many(api.database(), &ada.user_id, 1, "owner").await;
     let before = api.get("/v1/users/me").bearer(&ada.access).send().await;
-    assert_eq!(before.json()["avatar_url"], Value::Null);
+    assert_eq!(before.json().get("avatar_url"), None);
     api.database().owner_executes("DELETE FROM events").await;
 
     api.run_jobs().await;

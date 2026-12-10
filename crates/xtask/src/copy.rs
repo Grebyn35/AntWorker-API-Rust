@@ -88,6 +88,13 @@ impl Copy {
         })
     }
 
+    // part: removal
+    /// The copy's file at `path`, from its root.
+    pub fn file(&self, path: &str) -> PathBuf {
+        self.root.join(path)
+    }
+    // end part: removal
+
     /// Runs `just` with `args` on the copy, and fails unless it succeeds. The copy builds
     /// without incremental compilation, whose caches would roughly double what its build
     /// directory holds: a copy's files are new each time, so every run compiles the workspace's

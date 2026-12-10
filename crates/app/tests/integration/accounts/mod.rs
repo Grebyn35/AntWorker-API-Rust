@@ -27,14 +27,6 @@ async fn accounts_001_the_caller_reads_their_own_record_and_no_other_user_s() {
     // Proving the address, which the builder records, changed the record once (AUTH-031).
     assert_eq!(response.header("etag"), "\"2\"");
     let record = response.json();
-    // part: files
-    let record = {
-        let mut record = record;
-        let avatar = record.as_object_mut().unwrap().remove("avatar_url");
-        assert_eq!(avatar, Some(json!(null)));
-        record
-    };
-    // end part: files
     assert_eq!(
         record,
         json!({

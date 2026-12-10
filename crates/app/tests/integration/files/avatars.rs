@@ -258,7 +258,7 @@ async fn accounts_010_removing_an_avatar_deletes_it_records_it_and_publishes_it(
     assert!(rows(&api).await.is_empty());
     assert_eq!(fetch(&api, &url).await.status, 404);
     let me = api.get("/v1/users/me").bearer(&ada.access).send().await;
-    assert_eq!(me.json()["avatar_url"], json!(null));
+    assert_eq!(me.json().get("avatar_url"), None);
     assert_eq!(me.header("etag"), "\"4\"");
     let ada_id = &ada.user_id;
     let entries = db
@@ -316,7 +316,7 @@ async fn accounts_011_the_record_and_each_profile_carry_the_avatar_s_link() {
         .unwrap()
         .to_owned();
 
-    assert_eq!(before.json()["avatar_url"], json!(null));
+    assert_eq!(before.json().get("avatar_url"), None);
     let me = api.get("/v1/users/me").bearer(&ada.access).send().await;
     assert_eq!(me.json()["avatar_url"], url);
     let members = api
@@ -328,13 +328,13 @@ async fn accounts_011_the_record_and_each_profile_carry_the_avatar_s_link() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|member| (member["user_id"].clone(), member["avatar_url"].clone()))
+        .map(|member| (member["user_id"].clone(), member.get("avatar_url").cloned()))
         .collect();
     assert_eq!(
         links,
         [
-            (json!(grace.user_id), json!(null)),
-            (json!(ada.user_id), json!(url))
+            (json!(grace.user_id), None),
+            (json!(ada.user_id), Some(json!(url)))
         ]
     );
 }
@@ -359,7 +359,7 @@ async fn workspaces_010_each_member_carries_the_link_of_their_avatar() {
 
     assert_eq!(members.json()["items"][0]["user_id"], grace.user_id);
     assert_eq!(members.json()["items"][0]["avatar_url"], url);
-    assert_eq!(members.json()["items"][1]["avatar_url"], json!(null));
+    assert_eq!(members.json()["items"][1].get("avatar_url"), None);
     assert_eq!(alone.json()["avatar_url"], url);
 }
 

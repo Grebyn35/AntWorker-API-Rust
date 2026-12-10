@@ -2900,11 +2900,8 @@
               "description": "A member of a workspace (WORKSPACES-004).",
               "properties": {
                 "avatar_url": {
-                  "description": "The path of the public download of their avatar, or null when they have none\n(WORKSPACES-010).",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "description": "The path of the public download of their avatar, absent while they have none\n(WORKSPACES-010, ADR-0281).",
+                  "type": "string"
                 },
                 "email": {
                   "$ref": "#/components/schemas/EmailAddress",
@@ -2932,8 +2929,7 @@
                 "name",
                 "email",
                 "role",
-                "joined_at",
-                "avatar_url"
+                "joined_at"
               ],
               "type": "object"
             },
@@ -3228,11 +3224,8 @@
                   "type": "array"
                 },
                 "picture_url": {
-                  "description": "The path of the public download of its picture, or null when it has none\n(WORKSPACES-022).",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "description": "The path of the public download of its picture, absent while it has none\n(WORKSPACES-022, ADR-0281).",
+                  "type": "string"
                 },
                 "role": {
                   "$ref": "#/components/schemas/Role",
@@ -3244,8 +3237,7 @@
                 "name",
                 "role",
                 "permissions",
-                "joined_at",
-                "picture_url"
+                "joined_at"
               ],
               "type": "object"
             },
@@ -3427,11 +3419,8 @@
         "description": "A member of a workspace (WORKSPACES-004).",
         "properties": {
           "avatar_url": {
-            "description": "The path of the public download of their avatar, or null when they have none\n(WORKSPACES-010).",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The path of the public download of their avatar, absent while they have none\n(WORKSPACES-010, ADR-0281).",
+            "type": "string"
           },
           "email": {
             "$ref": "#/components/schemas/EmailAddress",
@@ -3459,8 +3448,7 @@
           "name",
           "email",
           "role",
-          "joined_at",
-          "avatar_url"
+          "joined_at"
         ],
         "type": "object"
       },
@@ -4378,11 +4366,8 @@
         "description": "The caller's own user record (ACCOUNTS-001).",
         "properties": {
           "avatar_url": {
-            "description": "The path of the public download of the user's avatar, or null when they have none\n(ACCOUNTS-011).",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The path of the public download of the user's avatar, absent while they have none\n(ACCOUNTS-011, ADR-0281).",
+            "type": "string"
           },
           "email": {
             "$ref": "#/components/schemas/EmailAddress",
@@ -4405,8 +4390,7 @@
           "id",
           "email",
           "name",
-          "email_verified",
-          "avatar_url"
+          "email_verified"
         ],
         "type": "object"
       },
@@ -7220,11 +7204,8 @@
             "type": "array"
           },
           "picture_url": {
-            "description": "The path of the public download of its picture, or null when it has none\n(WORKSPACES-022).",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The path of the public download of its picture, absent while it has none\n(WORKSPACES-022, ADR-0281).",
+            "type": "string"
           },
           "role": {
             "$ref": "#/components/schemas/Role",
@@ -7236,8 +7217,7 @@
           "name",
           "role",
           "permissions",
-          "created_at",
-          "picture_url"
+          "created_at"
         ],
         "type": "object"
       },
@@ -7326,11 +7306,8 @@
             "type": "array"
           },
           "picture_url": {
-            "description": "The path of the public download of its picture, or null when it has none\n(WORKSPACES-022).",
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "The path of the public download of its picture, absent while it has none\n(WORKSPACES-022, ADR-0281).",
+            "type": "string"
           },
           "role": {
             "$ref": "#/components/schemas/Role",
@@ -7342,8 +7319,7 @@
           "name",
           "role",
           "permissions",
-          "joined_at",
-          "picture_url"
+          "joined_at"
         ],
         "type": "object"
       },
@@ -7619,7 +7595,7 @@
     }
   },
   "info": {
-    "description": "The HTTP contract of the API's `/v1`.\n\nA later release of `/v1` only adds to it (API-18): operations, optional fields of a request, fields of an answer, a request taken where it was refused, a permission's name, and an alternative of an answer that lists its alternatives: a frame type of the stream's catalog `Frame`, an action of the audit log's catalog `AuditEntry`, and an error code of an operation. A client passes over a field of an answer, a frame, an entry of a log and a permission's name that it doesn't know (API-05, ADR-0214, ADR-0230), and answers an error code that it doesn't know as its status says (API-04). Anything else changes only with `/v2`, a new value of a closed set that an answer holds among them, such as a member's `role`.\n\nA fork that leaves out one of the template's parts leaves out what the part holds: its operations, its frames, its actions, its permissions, and its member of the capabilities' `features`, whose absence tells a client that the API lacks the part (SYSTEM-001).",
+    "description": "The HTTP contract of the API's `/v1`.\n\nA later release of `/v1` only adds to it (API-18): operations, optional fields of a request, fields of an answer, a request taken where it was refused, a permission's name, and an alternative of an answer that lists its alternatives: a frame type of the stream's catalog `Frame`, an action of the audit log's catalog `AuditEntry`, and an error code of an operation. A client passes over a field of an answer, a frame, an entry of a log and a permission's name that it doesn't know (API-05, ADR-0214, ADR-0230), and answers an error code that it doesn't know as its status says (API-04). Anything else changes only with `/v2`, a new value of a closed set that an answer holds among them, such as a member's `role`.\n\nA fork that leaves out one of the template's parts leaves out what the part holds: its operations, its frames, its actions, its permissions, its member of the capabilities' `features`, whose absence tells a client that the API lacks the part (SYSTEM-001), and the fields that it adds to the answers of the rest, which no schema requires, and which an answer leaves out where it has none (ADR-0281).",
     "title": "antworker-api",
     "version": "0.1.0-rc.12"
   },

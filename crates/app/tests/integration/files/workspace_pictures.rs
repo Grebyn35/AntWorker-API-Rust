@@ -463,7 +463,7 @@ async fn workspaces_021_removing_a_picture_deletes_it_records_it_and_publishes_i
     assert!(rows(&api).await.is_empty());
     assert_eq!(fetch(&api, &url).await.status, 404);
     let read = read(&api, &ada, &workspace).await;
-    assert_eq!(read.json()["picture_url"], json!(null));
+    assert_eq!(read.json().get("picture_url"), None);
     assert_eq!(read.header("etag"), "\"3\"");
     let entries = db
         .owner_reads(
@@ -568,22 +568,27 @@ async fn workspaces_022_a_workspace_carries_the_link_of_its_picture_or_null() {
 
     let url = link(&api, &ada, &acme).await;
 
-    assert_eq!(before.json()["picture_url"], json!(null));
+    assert_eq!(before.json().get("picture_url"), None);
     assert_eq!(read(&api, &ada, &acme).await.json()["picture_url"], url);
     assert_eq!(
-        read(&api, &ada, &bare).await.json()["picture_url"],
-        json!(null)
+        read(&api, &ada, &bare).await.json().get("picture_url"),
+        None
     );
     let list = api.get("/v1/workspaces").bearer(&ada.access).send().await;
     let links: Vec<_> = list.json()["items"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|workspace| (workspace["id"].clone(), workspace["picture_url"].clone()))
+        .map(|workspace| {
+            (
+                workspace["id"].clone(),
+                workspace.get("picture_url").cloned(),
+            )
+        })
         .collect();
     assert_eq!(
         links,
-        [(json!(bare), json!(null)), (json!(acme), json!(url))]
+        [(json!(bare), None), (json!(acme), Some(json!(url)))]
     );
 }
 

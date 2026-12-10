@@ -82,8 +82,10 @@ pub(crate) struct Profile {
     /// Whether the user proved they receive email at the address.
     pub(crate) email_verified: bool,
     // part: files
-    /// The path of the public download of the user's avatar, or null when they have none
-    /// (ACCOUNTS-011).
+    /// The path of the public download of the user's avatar, absent while they have none
+    /// (ACCOUNTS-011, ADR-0281).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(crate) avatar_url: Option<String>,
     // end part: files
 }

@@ -93,8 +93,10 @@ pub(crate) struct Workspace {
     /// When it was created.
     pub(crate) created_at: Timestamp,
     // part: files
-    /// The path of the public download of its picture, or null when it has none
-    /// (WORKSPACES-022).
+    /// The path of the public download of its picture, absent while it has none
+    /// (WORKSPACES-022, ADR-0281).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(crate) picture_url: Option<String>,
     // end part: files
 }
@@ -170,8 +172,10 @@ pub(crate) struct WorkspaceItem {
     /// When the caller joined it.
     pub(crate) joined_at: Timestamp,
     // part: files
-    /// The path of the public download of its picture, or null when it has none
-    /// (WORKSPACES-022).
+    /// The path of the public download of its picture, absent while it has none
+    /// (WORKSPACES-022, ADR-0281).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(crate) picture_url: Option<String>,
     // end part: files
 }
@@ -219,8 +223,10 @@ pub(crate) struct Member {
     /// When they joined.
     pub(crate) joined_at: Timestamp,
     // part: files
-    /// The path of the public download of their avatar, or null when they have none
-    /// (WORKSPACES-010).
+    /// The path of the public download of their avatar, absent while they have none
+    /// (WORKSPACES-010, ADR-0281).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
     pub(crate) avatar_url: Option<String>,
     // end part: files
 }
