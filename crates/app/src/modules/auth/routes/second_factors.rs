@@ -156,7 +156,7 @@ impl TryFrom<CompletionRequest> for (Option<Secret<String>>, FactorProof) {
 pub(crate) struct ChallengeResponse {
     /// The challenge, which completing the sign-in sends back, unless it went in a cookie.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
+    #[schema(nullable = false, max_length = 64)]
     challenge: Option<String>,
     /// When the challenge expires: the sign-in completes before then, or starts again.
     expires_at: Timestamp,

@@ -72,16 +72,16 @@ pub(crate) struct SessionResponse {
     /// browser's does, gets the tokens as cookies, which no script reads, in place of these
     /// three fields (AUTH-015).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
+    #[schema(nullable = false, max_length = 64)]
     access_token: Option<String>,
     /// The refresh token, where the request carried no `Origin` (AUTH-015).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
+    #[schema(nullable = false, max_length = 64)]
     refresh_token: Option<String>,
     /// The device token of a registration or a sign-in, where the request carried no `Origin`
     /// (AUTH-015), which the client sends with its next sign-in (AUTH-019).
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
+    #[schema(nullable = false, max_length = 64)]
     device_token: Option<String>,
 }
 

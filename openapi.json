@@ -543,6 +543,7 @@
         "properties": {
           "challenge": {
             "description": "The challenge, which completing the sign-in sends back, unless it went in a cookie.",
+            "maxLength": 64,
             "type": "string"
           },
           "expires_at": {
@@ -5708,6 +5709,7 @@
         "properties": {
           "access_token": {
             "description": "The access token, where the request carried no `Origin`. A request that carries one, as a\nbrowser's does, gets the tokens as cookies, which no script reads, in place of these\nthree fields (AUTH-015).",
+            "maxLength": 64,
             "type": "string"
           },
           "access_token_expires_at": {
@@ -5746,6 +5748,7 @@
           },
           "device_token": {
             "description": "The device token of a registration or a sign-in, where the request carried no `Origin`\n(AUTH-015), which the client sends with its next sign-in (AUTH-019).",
+            "maxLength": 64,
             "type": "string"
           },
           "email_verification_required": {
@@ -5769,6 +5772,7 @@
           },
           "refresh_token": {
             "description": "The refresh token, where the request carried no `Origin` (AUTH-015).",
+            "maxLength": 64,
             "type": "string"
           },
           "refresh_token_expires_at": {
