@@ -142,28 +142,33 @@ async fn platform_041_a_valid_traceparent_continues_its_trace() {
         .send()
         .await;
 
-    let (trace, span, _) = trace_context(&response);
+    let (trace, span, flags) = trace_context(&response);
     assert_eq!(trace, "0af7651916cd43dd8448eb211c80319c");
     assert_ne!(
         span, "b7ad6b7169203331",
         "the server's span is a child of the caller's"
     );
+    assert_eq!(flags, "01");
 }
 
 #[tokio::test]
 async fn platform_041_an_unsampled_traceparent_is_still_sampled() {
     let api = Api::new().await;
-    let unsampled = TRACEPARENT.replace("-01", "-00");
 
-    let response = api
-        .get("/v1/capabilities")
-        .header("traceparent", &unsampled)
-        .send()
-        .await;
+    // No flag set, and every flag but `sampled`.
+    for flags in ["00", "fe"] {
+        let unsampled = TRACEPARENT.replace("-01", &format!("-{flags}"));
 
-    let (trace, _, flags) = trace_context(&response);
-    assert_eq!(trace, "0af7651916cd43dd8448eb211c80319c");
-    assert_eq!(flags, "01");
+        let response = api
+            .get("/v1/capabilities")
+            .header("traceparent", &unsampled)
+            .send()
+            .await;
+
+        let (trace, _, answered) = trace_context(&response);
+        assert_eq!(trace, "0af7651916cd43dd8448eb211c80319c", "{flags}");
+        assert_eq!(answered, "01", "{flags}");
+    }
 }
 
 #[tokio::test]

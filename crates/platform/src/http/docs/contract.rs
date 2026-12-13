@@ -134,8 +134,10 @@ pub(super) fn operation(operation: &mut Operation, access: Access) {
             .description(Some(
                 "A W3C Trace Context `traceparent`. A valid one makes the request's trace \
                      continue its trace, so the trace ID of the answer's `server-timing` is its \
-                     own; the request of one that isn't valid starts a trace of its own \
-                     (PLATFORM-041).",
+                     own, and its flags change nothing of what the API records: the API samples \
+                     the request's trace whatever they say, and the flags of the answer's \
+                     `server-timing` are `01`. The request of one that isn't valid starts a trace \
+                     of its own (PLATFORM-041).",
             ))
             .build()
             .into(),
