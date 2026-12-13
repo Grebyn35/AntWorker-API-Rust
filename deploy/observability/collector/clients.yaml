@@ -37,11 +37,11 @@ processors:
   filter/clients:
     error_mode: propagate
     trace_conditions:
-      - resource.attributes["service.name"] != "app-desktop"
+      - resource.attributes["service.name"] != "com.antworker.client"
     log_conditions:
-      - resource.attributes["service.name"] != "app-desktop"
+      - resource.attributes["service.name"] != "com.antworker.client"
     metric_conditions:
-      - resource.attributes["service.name"] != "app-desktop"
+      - resource.attributes["service.name"] != "com.antworker.client"
       - >-
         not (metric.name == "http.client.request.duration"
         and metric.type == METRIC_DATA_TYPE_HISTOGRAM

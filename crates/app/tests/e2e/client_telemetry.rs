@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// The service that the collector's configuration of clients' telemetry lists.
-const CLIENT: &str = "app-desktop";
+const CLIENT: &str = "com.antworker.client";
 
 /// Sends `method` to `path` on `address`, with `headers` and the JSON `body`, and returns the
 /// response's status and its body.
