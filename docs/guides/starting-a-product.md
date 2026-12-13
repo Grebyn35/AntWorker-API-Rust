@@ -20,6 +20,8 @@ A name is words of ASCII letters and digits, with one space between two, the fir
 
 It leaves the text of `README.md` and `SECURITY.md` as the template wrote it, beside the new name: [the files the template speaks in](#the-files-the-template-speaks-in) replaces them. A server's settings are outside the repository, and belong to its operator, who sets the server up and runs it: there, the sender of its emails, `EMAIL_FROM`, keeps the name it was given ([deploy.md](../operations/deploy.md#email)).
 
+The client that the collector's [configuration of clients' telemetry](../../deploy/observability/collector/clients.yaml) lists takes the new slug too, such as `com.acme-notes.client`, and the collector keeps a client's telemetry only where the client sends the `service.name` that the file lists. List there the `service.name` that each of the product's clients sends, such as a desktop app's identifier, which its own rename may set to another name ([observability.md](../operations/observability.md#how-telemetry-flows)). <!-- part: client_telemetry -->
+
 Run `just checks`, then commit.
 
 <!-- part: removal -->
