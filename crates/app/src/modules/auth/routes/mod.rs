@@ -151,8 +151,9 @@ pub(crate) struct SignInRequest {
     #[schema(value_type = Option<DeviceName>)]
     device_name: Option<String>,
     /// The device token that the account's last registration or sign-in on this device returned
-    /// (AUTH-019). A browser leaves it out, and its cookie carries it. One of this length that
-    /// isn't valid for the email counts as none.
+    /// (AUTH-019), whose description in `SessionResponse` says what a valid one changes. A
+    /// browser leaves it out, and its cookie carries it. One of this length that isn't valid for
+    /// the email counts as none.
     #[serde(default)]
     #[schema(min_length = 1, max_length = 64)]
     device_token: Option<String>,

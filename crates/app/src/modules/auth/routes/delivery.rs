@@ -79,7 +79,14 @@ pub(crate) struct SessionResponse {
     #[schema(nullable = false, max_length = 64)]
     refresh_token: Option<String>,
     /// The device token of a registration or a sign-in, where the request carried no `Origin`
-    /// (AUTH-015), which the client sends with its next sign-in (AUTH-019).
+    /// (AUTH-015), which the client sends with its next sign-in (AUTH-019). What a valid one
+    /// changes of that sign-in is which limits count it: a sign-in with a password counts in the
+    /// token's own limit rather than in its email's (AUTH-006), and the completion of a challenge
+    /// whose sign-in brought a valid one counts in that token's own bucket rather than in its
+    /// user's (AUTH-061), so that attempts from elsewhere refuse neither. The sign-in, or the
+    /// completion of its challenge, that starts a session with it ends it, as it gives the next.
+    /// It spares the sign-in none of its proofs: the password or the provider's code, and the
+    /// second factor of an account with an authenticator app.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, max_length = 64)]
     device_token: Option<String>,

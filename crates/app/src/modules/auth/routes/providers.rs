@@ -124,7 +124,8 @@ pub(crate) struct ProviderSignInRequest {
     device_name: Option<String>,
     /// Each device token that the device holds, up to 20, since the client learns which account
     /// signs in only from the answer: the sign-in uses the first, in their order, that is valid
-    /// for the account's email, and counts the others as none (AUTH-111). A browser leaves it
+    /// for the account's email, and counts the others as none (AUTH-111). The description of
+    /// `device_token` in `SessionResponse` says what a valid one changes. A browser leaves it
     /// out, and its cookies carry them.
     #[serde(default)]
     #[schema(min_length = 1, max_length = 64, max_items = 20)]

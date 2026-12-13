@@ -4600,7 +4600,7 @@
             ]
           },
           "device_tokens": {
-            "description": "Each device token that the device holds, up to 20, since the client learns which account\nsigns in only from the answer: the sign-in uses the first, in their order, that is valid\nfor the account's email, and counts the others as none (AUTH-111). A browser leaves it\nout, and its cookies carry them.",
+            "description": "Each device token that the device holds, up to 20, since the client learns which account\nsigns in only from the answer: the sign-in uses the first, in their order, that is valid\nfor the account's email, and counts the others as none (AUTH-111). The description of\n`device_token` in `SessionResponse` says what a valid one changes. A browser leaves it\nout, and its cookies carry them.",
             "items": {
               "maxLength": 64,
               "minLength": 1,
@@ -5747,7 +5747,7 @@
             ]
           },
           "device_token": {
-            "description": "The device token of a registration or a sign-in, where the request carried no `Origin`\n(AUTH-015), which the client sends with its next sign-in (AUTH-019).",
+            "description": "The device token of a registration or a sign-in, where the request carried no `Origin`\n(AUTH-015), which the client sends with its next sign-in (AUTH-019). What a valid one\nchanges of that sign-in is which limits count it: a sign-in with a password counts in the\ntoken's own limit rather than in its email's (AUTH-006), and the completion of a challenge\nwhose sign-in brought a valid one counts in that token's own bucket rather than in its\nuser's (AUTH-061), so that attempts from elsewhere refuse neither. The sign-in, or the\ncompletion of its challenge, that starts a session with it ends it, as it gives the next.\nIt spares the sign-in none of its proofs: the password or the provider's code, and the\nsecond factor of an account with an authenticator app.",
             "maxLength": 64,
             "type": "string"
           },
@@ -6020,7 +6020,7 @@
             ]
           },
           "device_token": {
-            "description": "The device token that the account's last registration or sign-in on this device returned\n(AUTH-019). A browser leaves it out, and its cookie carries it. One of this length that\nisn't valid for the email counts as none.",
+            "description": "The device token that the account's last registration or sign-in on this device returned\n(AUTH-019), whose description in `SessionResponse` says what a valid one changes. A\nbrowser leaves it out, and its cookie carries it. One of this length that isn't valid for\nthe email counts as none.",
             "maxLength": 64,
             "minLength": 1,
             "type": [
