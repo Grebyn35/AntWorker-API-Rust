@@ -71,7 +71,7 @@ services:
   # each test has read its own.
   mailpit:
     logging: *logging
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     environment:
       MP_MAX_MESSAGES: "10000"
     ports:
@@ -96,7 +96,7 @@ services:
   # each test that runs the API creates a bucket of its own, which the tests delete once it ends.
   storage:
     logging: *logging
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     command: ["server", "-dir=/data", "-volume.max=1000", "-s3", "-s3.port=8333"]
     environment:
       WEED_MASTER_VOLUME_GROWTH_COPY_1: "1"
@@ -203,7 +203,7 @@ services:
   registry:
     logging: *logging
     profiles: [tools]
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
     ports:
       - "127.0.0.1:5001:5000"
     healthcheck: &registry-health
@@ -222,7 +222,7 @@ services:
   mirror:
     logging: *logging
     profiles: [tools]
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
     volumes:
       - ${MIRROR_STORE:-mirror}:/var/lib/registry
     healthcheck: *registry-health
@@ -233,7 +233,7 @@ services:
   # fetched it ends, and goes on answering the other's requests for it with a 200 and no bytes.
   mirror-fill:
     profiles: [tools]
-    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c
+    image: registry:3.1.3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
     environment:
       REGISTRY_PROXY_REMOTEURL: https://registry-1.docker.io
       REGISTRY_PROXY_TTL: 0
@@ -277,7 +277,7 @@ services:
   # their server: SeaweedFS, which serves the S3 protocol (OPS-15).
   bucket:
     profiles: [tools]
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
 
   # k6, which `just load-test` runs to measure one replica's capacity (OPS-16). It reaches the
   # collector, on the same network, to count the spans the collector accepted.
@@ -289,7 +289,7 @@ services:
   # scripts (CODE-07).
   shellcheck:
     profiles: [tools]
-    image: koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+    image: koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 
   # Installs QEMU, through which a Linux machine runs another platform's binaries, such as the
   # arm64 image's end-to-end tests on an amd64 machine.
@@ -302,11 +302,11 @@ services:
   # The image tasks pass their names to Docker's builder.
   buildkit:
     profiles: [tools]
-    image: moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
+    image: moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
 
   sbom-generator:
     profiles: [tools]
-    image: docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315
+    image: docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
 
 volumes:
   postgres:
