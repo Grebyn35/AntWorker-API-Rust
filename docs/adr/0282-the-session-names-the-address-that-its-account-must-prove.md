@@ -2,7 +2,7 @@
 
 ## Context
 
-With email on, an account that hasn't proved its address is refused everything but what verifying needs (ADR-0067, AUTH-025), and each answer that holds a session says whether it must prove it (AUTH-026). A client then shows the code's screen, which names the address that the code goes to. The answer to a request for a code, `POST /v1/users/me/email/verification`, was the one place where a client read that address: the auth spec's Design chose it so that a client shows where to look without reading the account's record, which is refused until then. But that request sends a new code in place of the one before it, so a client that asked for the address undid the code that the person might be about to type, such as the one that their registration sent, read after the app was opened again. The desktop client found it as it built that screen, and the owner chose that the API change first (#108).
+With email on, an account that hasn't proved its address is refused everything but what verifying needs (ADR-0067, AUTH-025), and each answer that holds a session says whether it must prove it (AUTH-026). A client then shows the code's screen, which names the address that the code goes to. The answer to a request for a code, `POST /v1/users/me/email/verification`, was the one place where a client read that address: the auth spec's Design chose it so that a client shows where to look without reading the account's record, which is refused until then. But that request sends a new code in place of the one before it, so a client that asked for the address undid the code that the person might be about to type, such as the one that their registration sent, read after the app was opened again. A client found it as it built that screen, and the owner chose that the API change first (#108).
 
 The alternatives were:
 
@@ -13,8 +13,6 @@ The alternatives were:
 ## Decision
 
 Each answer that holds a session, as AUTH-026 lists them, carries `email_to_verify`: the account's address while `email_verification_required` is true, and `null` while it is false (AUTH-016, AUTH-026). Its value comes from the read of the account that the answer makes to say whether the proof is owed, or, for a registration, from the address that it registers, so it takes no read of its own, and with email off nothing is read. The account's record stays refused until the proof (AUTH-025).
-
-The descriptions of the operations in the OpenAPI document say which of them send a code by themselves, a registration, with a password or through a provider that doesn't prove the address (AUTH-027, AUTH-075), and that a code works for 10 minutes (AUTH-030), so a client tells a code that is on its way from one that it has to ask for.
 
 ## Consequences
 

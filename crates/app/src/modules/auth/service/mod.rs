@@ -379,7 +379,7 @@ impl Auth {
     /// What `user_id`'s account must still do before the API serves it anything else, as `uow`
     /// reads it: prove its email address (AUTH-025), or set up a second factor, while the
     /// deployment requires one (AUTH-070); or `None` once the account is gone, which it finds
-    /// only with email on, as `email_verification_required` says.
+    /// only with email on, as `email_to_verify` says.
     async fn required(
         &self,
         uow: &mut UnitOfWork,

@@ -300,8 +300,9 @@ fn body_tokens(
 /// account there and none holds its address. A sign-in that registers names the version of the
 /// terms of service, while the deployment names its terms. When a sign-in that registers answers
 /// a session whose `email_verification_required` is true, since the provider doesn't prove the
-/// address, it sends a code there as `POST /v1/users` does. A sign-in to an account that exists
-/// sends none.
+/// address, an email to `email_to_verify` is on its way with a code that proves it, which works
+/// for 10 minutes, as a registration's through `POST /v1/users` is. A sign-in to an account that
+/// exists sends none.
 #[utoipa::path(
     post,
     path = "/v1/sessions/provider",

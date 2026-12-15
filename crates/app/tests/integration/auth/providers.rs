@@ -2011,6 +2011,12 @@ async fn auth_026_a_sign_in_and_a_re_authentication_through_a_provider_say_wheth
     let (upstream, api) = providers::standing().await;
     gives(&upstream, identity("subject-1", "ada@example.com", false));
     let registered = signed_in(&api).await;
+    // The provider now gives another address, which the sign-in doesn't take (AUTH-073): the
+    // answers name the account's, which it must prove.
+    gives(
+        &upstream,
+        identity("subject-1", "ada@elsewhere.example", false),
+    );
 
     let signed_in_unproved = sign_in(&api, &grant()).await;
     let reauthenticated_unproved = reauthenticate(&api, &registered, json!({})).await;

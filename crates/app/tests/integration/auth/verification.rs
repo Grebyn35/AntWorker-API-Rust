@@ -187,6 +187,10 @@ async fn auth_026_the_session_says_whether_its_account_must_still_verify() {
         .await;
     owes(&registered, Some(&address), "a registration");
     let ada = SignedIn::from(&registered);
+    // Another account that must prove its address, registered after Ada's, whose address no
+    // answer of Ada's names.
+    let grace = mailbox::address("grace");
+    let other = users::register_unverified(&api, &grace).await;
     let signed_in = users::sign_in(&api, &address, users::PASSWORD).await;
     owes(&signed_in, Some(&address), "a sign-in");
     let refreshed = users::refresh(&api, &ada.refresh).await;
@@ -203,6 +207,8 @@ async fn auth_026_the_session_says_whether_its_account_must_still_verify() {
     owes(&current, None, "a read, proved");
     let signed_in = users::sign_in(&api, &address, users::PASSWORD).await;
     owes(&signed_in, None, "a sign-in, proved");
+    let others = users::current(&api, &other.access).await;
+    owes(&others, Some(&grace), "the other account's read");
 }
 
 #[tokio::test]

@@ -58,8 +58,7 @@ pub(crate) struct SessionResponse {
     email_verification_required: bool,
     /// The account's address while `email_verification_required` is true, which a code that
     /// proves it goes to, and null while it is false (AUTH-026).
-    #[schema(value_type = Option<EmailAddress>)]
-    email_to_verify: Option<String>,
+    email_to_verify: Option<EmailAddress>,
     /// Whether its account must set up an authenticator app before the API serves it anything
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).

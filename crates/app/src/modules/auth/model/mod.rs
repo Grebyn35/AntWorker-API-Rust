@@ -334,9 +334,7 @@ impl StoredSession {
             expires_at: self.expires_at,
             authenticated_at: self.authenticated_at,
             email_verification_required: required.email_to_verify.is_some(),
-            email_to_verify: required
-                .email_to_verify
-                .map(|email| email.as_str().to_owned()),
+            email_to_verify: required.email_to_verify,
             second_factor_setup_required: required.second_factor_setup,
             terms_acceptance_due,
         }
@@ -375,8 +373,7 @@ pub(crate) struct Session {
     pub(crate) email_verification_required: bool,
     /// The account's address while `email_verification_required` is true, which a code that
     /// proves it goes to, and null while it is false (AUTH-026).
-    #[schema(value_type = Option<EmailAddress>)]
-    pub(crate) email_to_verify: Option<String>,
+    pub(crate) email_to_verify: Option<EmailAddress>,
     /// Whether its account must set up an authenticator app before the API serves it anything
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).
