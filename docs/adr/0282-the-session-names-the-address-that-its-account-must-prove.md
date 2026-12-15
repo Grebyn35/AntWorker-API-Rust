@@ -23,4 +23,4 @@ Each answer that holds a session, as AUTH-026 lists them, carries `email_to_veri
 
 ## Status
 
-Proposed.
+Accepted.
