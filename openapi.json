@@ -5349,6 +5349,17 @@
               }
             ]
           },
+          "email_to_verify": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmailAddress",
+                "description": "The account's address while `email_verification_required` is true, which a code that\nproves it goes to, and null while it is false (AUTH-026)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email_verification_required": {
             "description": "Whether its account must prove its email address before the API serves it anything but\nproving it: true while the deployment sends email and the address isn't proven (AUTH-025,\nAUTH-026).",
             "type": "boolean"
@@ -5398,6 +5409,7 @@
           "terms_acceptance_due",
           "device_id",
           "device_name",
+          "email_to_verify",
           "provider"
         ],
         "type": "object"
@@ -5751,6 +5763,17 @@
             "maxLength": 64,
             "type": "string"
           },
+          "email_to_verify": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmailAddress",
+                "description": "The account's address while `email_verification_required` is true, which a code that\nproves it goes to, and null while it is false (AUTH-026)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "email_verification_required": {
             "description": "Whether its account must prove its email address before the API serves it anything but\nproving it (AUTH-025, AUTH-026).",
             "type": "boolean"
@@ -5805,6 +5828,7 @@
           "terms_acceptance_due",
           "device_id",
           "device_name",
+          "email_to_verify",
           "provider"
         ],
         "type": "object"
@@ -12341,7 +12365,7 @@
             }
           }
         },
-        "summary": "Signs in through a provider, or registers through it when no account is linked to the user's\naccount there and none holds its address. A sign-in that registers names the version of the\nterms of service, while the deployment names its terms.",
+        "summary": "Signs in through a provider, or registers through it when no account is linked to the user's\naccount there and none holds its address. A sign-in that registers names the version of the\nterms of service, while the deployment names its terms. When a sign-in that registers answers\na session whose `email_verification_required` is true, since the provider doesn't prove the\naddress, it sends a code there as `POST /v1/users` does. A sign-in to an account that exists\nsends none.",
         "tags": [
           "auth"
         ],
@@ -15627,7 +15651,7 @@
             }
           }
         },
-        "summary": "Registers a user, and signs them in.",
+        "summary": "Registers a user, and signs them in. When the answer's `email_verification_required` is true,\nan email to `email_to_verify` is on its way with a code that proves the address, which works\nfor 10 minutes, as one that `POST /v1/users/me/email/verification` asks for does.",
         "tags": [
           "auth"
         ],
@@ -19055,7 +19079,7 @@
             "access_cookie": []
           }
         ],
-        "summary": "Asks to change the account's email address to another, which an email to it with a code\nproves, in place of any change asked for before. The session must have proved who its user is\nwithin the last 5 minutes.",
+        "summary": "Asks to change the account's email address to another, which an email to it with a code\nproves, a code that works for 10 minutes, in place of any change asked for before. The session\nmust have proved who its user is within the last 5 minutes.",
         "tags": [
           "auth"
         ],
@@ -20053,7 +20077,7 @@
             "access_cookie": []
           }
         ],
-        "summary": "Asks for a code that proves the account's email address, which an email to the address\ncarries, in place of any code before it.",
+        "summary": "Asks for a code that proves the account's email address, which an email to the address\ncarries, and which works for 10 minutes, in place of any code before it. A registration sends\nthe first code by itself, as `POST /v1/users` and `POST /v1/sessions/provider` say, and a\nsign-in to an account that exists sends none. While the account must prove its address, each\nanswer that holds a session names it in its `email_to_verify`, so a client reads it there\nwithout asking for a code.",
         "tags": [
           "auth"
         ],

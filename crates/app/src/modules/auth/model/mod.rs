@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::LazyLock, time::Duration};
 
 use platform::{
     errors::Internal,
-    types::{Invalid, Secret, SessionId, Timestamp, UserId},
+    types::{EmailAddress, Invalid, Secret, SessionId, Timestamp, UserId},
 };
 use serde::Serialize;
 use utoipa::{
@@ -293,10 +293,10 @@ pub(crate) struct DeviceToken {
 
 /// What a session's account must still do before the API serves it anything else: prove its email
 /// address (AUTH-025, AUTH-026), or set up a second factor (AUTH-070).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Required {
-    /// While email is on, the account hasn't proved its address.
-    pub(crate) email_verification: bool,
+    /// The account's address, while email is on and the account hasn't proved it.
+    pub(crate) email_to_verify: Option<EmailAddress>,
     /// While the deployment requires a second factor, the account has none.
     pub(crate) second_factor_setup: bool,
 }
@@ -333,7 +333,10 @@ impl StoredSession {
             refresh_token_expires_at: self.refresh_token_expires_at,
             expires_at: self.expires_at,
             authenticated_at: self.authenticated_at,
-            email_verification_required: required.email_verification,
+            email_verification_required: required.email_to_verify.is_some(),
+            email_to_verify: required
+                .email_to_verify
+                .map(|email| email.as_str().to_owned()),
             second_factor_setup_required: required.second_factor_setup,
             terms_acceptance_due,
         }
@@ -370,6 +373,10 @@ pub(crate) struct Session {
     /// proving it: true while the deployment sends email and the address isn't proven (AUTH-025,
     /// AUTH-026).
     pub(crate) email_verification_required: bool,
+    /// The account's address while `email_verification_required` is true, which a code that
+    /// proves it goes to, and null while it is false (AUTH-026).
+    #[schema(value_type = Option<EmailAddress>)]
+    pub(crate) email_to_verify: Option<String>,
     /// Whether its account must set up an authenticator app before the API serves it anything
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).

@@ -9,7 +9,7 @@ use axum::{
 use platform::{
     authn::ACCESS_COOKIE,
     http::{Cookies, expired_cookie, session_cookie},
-    types::{Secret, SessionId, Timestamp, UserId},
+    types::{EmailAddress, Secret, SessionId, Timestamp, UserId},
 };
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -56,6 +56,10 @@ pub(crate) struct SessionResponse {
     /// Whether its account must prove its email address before the API serves it anything but
     /// proving it (AUTH-025, AUTH-026).
     email_verification_required: bool,
+    /// The account's address while `email_verification_required` is true, which a code that
+    /// proves it goes to, and null while it is false (AUTH-026).
+    #[schema(value_type = Option<EmailAddress>)]
+    email_to_verify: Option<String>,
     /// Whether its account must set up an authenticator app before the API serves it anything
     /// but that and proving its address: true while the deployment requires a second factor and
     /// the account has none (AUTH-070).
@@ -108,6 +112,7 @@ impl SessionResponse {
             expires_at: session.expires_at,
             authenticated_at: session.authenticated_at,
             email_verification_required: session.email_verification_required,
+            email_to_verify: session.email_to_verify,
             second_factor_setup_required: session.second_factor_setup_required,
             terms_acceptance_due: session.terms_acceptance_due,
             access_token: tokens.map(|tokens| tokens.access.expose().clone()),

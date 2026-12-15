@@ -36,21 +36,21 @@ pub(super) const CODE_MINUTES: i32 = 10;
 pub(super) const CODE_KIND: &str = "verification_code";
 
 impl Auth {
-    /// Whether `user_id`'s account must still prove its email address before the API serves it
-    /// anything but proving it: while email is on and it hasn't (AUTH-025, AUTH-026). With email
-    /// on, it reads the account, and answers `None` once the account is gone; with email off, it
-    /// reads nothing, and answers `Some(false)`.
-    pub(super) async fn email_verification_required(
+    /// The address that `user_id`'s account must still prove before the API serves it anything
+    /// but proving it, if any: its own, while email is on and it hasn't (AUTH-025, AUTH-026).
+    /// With email on, it reads the account, and answers `None` once the account is gone; with
+    /// email off, it reads nothing, and answers `Some(None)`.
+    pub(super) async fn email_to_verify(
         &self,
         uow: &mut UnitOfWork,
         user_id: UserId,
-    ) -> Result<Option<bool>, Internal> {
+    ) -> Result<Option<Option<EmailAddress>>, Internal> {
         if !self.mail.is_on() {
-            return Ok(Some(false));
+            return Ok(Some(None));
         }
         Ok(address(uow, user_id)
             .await?
-            .map(|address| !address.verified))
+            .map(|address| (!address.verified).then_some(address.email)))
     }
 
     /// Asks for a code that proves the caller's address: enqueues the job that issues one and

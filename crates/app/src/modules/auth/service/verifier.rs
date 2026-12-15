@@ -114,7 +114,7 @@ impl Auth {
             .ok_or(Unverified::Unknown)?;
         Ok(Verified {
             principal,
-            email_verification_required: required.email_verification,
+            email_verification_required: required.email_to_verify.is_some(),
             second_factor_setup_required: required.second_factor_setup,
         })
     }

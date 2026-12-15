@@ -8,7 +8,7 @@ use crate::support::{
     api::OTHER_HMAC_KEY,
     closed_port, execute_on, limited_while_holding, mailbox, queries_wait_on_locks, second_factors,
     users::{self, SignedIn},
-    verification::{ask, code_hash, code_sent, confirm},
+    verification::{ask, code_hash, code_sent, confirm, owes},
     workspaces,
 };
 
@@ -185,24 +185,24 @@ async fn auth_026_the_session_says_whether_its_account_must_still_verify() {
         .post("/v1/users", &users::registration(&address))
         .send()
         .await;
-    assert_eq!(registered.json()["email_verification_required"], true);
+    owes(&registered, Some(&address), "a registration");
     let ada = SignedIn::from(&registered);
     let signed_in = users::sign_in(&api, &address, users::PASSWORD).await;
-    assert_eq!(signed_in.json()["email_verification_required"], true);
+    owes(&signed_in, Some(&address), "a sign-in");
     let refreshed = users::refresh(&api, &ada.refresh).await;
-    assert_eq!(refreshed.json()["email_verification_required"], true);
+    owes(&refreshed, Some(&address), "a refresh");
     let ada = SignedIn::from(&refreshed);
     let current = users::current(&api, &ada.access).await;
-    assert_eq!(current.json()["email_verification_required"], true);
+    owes(&current, Some(&address), "a read");
 
     let code = code_sent(&api, &address).await;
     let confirmed = confirm(&api, &ada, &code).await;
 
-    assert_eq!(confirmed.json()["email_verification_required"], false);
+    owes(&confirmed, None, "the confirmation");
     let current = users::current(&api, &ada.access).await;
-    assert_eq!(current.json()["email_verification_required"], false);
+    owes(&current, None, "a read, proved");
     let signed_in = users::sign_in(&api, &address, users::PASSWORD).await;
-    assert_eq!(signed_in.json()["email_verification_required"], false);
+    owes(&signed_in, None, "a sign-in, proved");
 }
 
 #[tokio::test]
@@ -215,7 +215,7 @@ async fn auth_026_with_email_off_no_session_must_verify() {
         .await;
 
     assert_eq!(registered.status, 201);
-    assert_eq!(registered.json()["email_verification_required"], false);
+    owes(&registered, None, "a registration");
 }
 
 #[tokio::test]
@@ -243,17 +243,13 @@ async fn auth_026_a_completion_of_a_sign_in_says_whether_the_account_must_prove_
     users::verified(&on, &ada.user_id).await;
     let proved = complete(&on).await;
 
-    for (response, required, what) in [
-        (&email_off, false, "with email off"),
-        (&unproved, true, "with email on, unproved"),
-        (&proved, false, "with email on, proved"),
+    for (response, owed, what) in [
+        (&email_off, None, "with email off"),
+        (&unproved, Some(address.as_str()), "with email on, unproved"),
+        (&proved, None, "with email on, proved"),
     ] {
         assert_eq!(response.status, 201, "{what}: {}", response.json());
-        assert_eq!(
-            response.json()["email_verification_required"],
-            required,
-            "{what}"
-        );
+        owes(response, owed, what);
     }
 }
 
@@ -274,11 +270,7 @@ async fn auth_026_a_change_of_the_password_says_whether_the_account_must_prove_i
         (&email_off, "with email off"),
     ] {
         assert_eq!(response.status, 200, "{what}: {}", response.json());
-        assert_eq!(
-            response.json()["email_verification_required"],
-            false,
-            "{what}"
-        );
+        owes(response, None, what);
     }
     assert_eq!(
         off.database()

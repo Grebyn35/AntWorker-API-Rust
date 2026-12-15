@@ -75,7 +75,11 @@ pub(crate) struct EmailVerification {
 }
 
 /// Asks for a code that proves the account's email address, which an email to the address
-/// carries, in place of any code before it.
+/// carries, and which works for 10 minutes, in place of any code before it. A registration sends
+/// the first code by itself, as `POST /v1/users` and `POST /v1/sessions/provider` say, and a
+/// sign-in to an account that exists sends none. While the account must prove its address, each
+/// answer that holds a session names it in its `email_to_verify`, so a client reads it there
+/// without asking for a code.
 #[utoipa::path(
     post,
     path = "/v1/users/me/email/verification",

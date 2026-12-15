@@ -15,6 +15,7 @@ use crate::support::{
     second_factors, streams,
     upstream::Upstream,
     users::{self, PASSWORD, SignedIn, at_once, one_session_on_the_laptop},
+    verification::owes,
     with_fields,
 };
 
@@ -2026,32 +2027,46 @@ async fn auth_026_a_sign_in_and_a_re_authentication_through_a_provider_say_wheth
     let reauthenticated_off =
         reauthenticate(&off, &SignedIn::from(&signed_in_off), json!({})).await;
 
-    for (response, required, what) in [
-        (&signed_in_unproved, true, "a sign-in, unproved"),
+    let ada = Some("ada@example.com");
+    for (response, owed, what) in [
+        (&signed_in_unproved, ada, "a sign-in, unproved"),
         (
             &reauthenticated_unproved,
-            true,
+            ada,
             "a re-authentication, unproved",
         ),
-        (&signed_in_proved, false, "a sign-in, proved"),
-        (
-            &reauthenticated_proved,
-            false,
-            "a re-authentication, proved",
-        ),
-        (&signed_in_off, false, "a sign-in, email off"),
-        (
-            &reauthenticated_off,
-            false,
-            "a re-authentication, email off",
-        ),
+        (&signed_in_proved, None, "a sign-in, proved"),
+        (&reauthenticated_proved, None, "a re-authentication, proved"),
+        (&signed_in_off, None, "a sign-in, email off"),
+        (&reauthenticated_off, None, "a re-authentication, email off"),
     ] {
         assert!(response.status.is_success(), "{what}: {}", response.json());
-        assert_eq!(
-            response.json()["email_verification_required"],
-            required,
-            "{what}"
-        );
+        owes(response, owed, what);
+    }
+}
+
+#[tokio::test]
+async fn auth_026_a_registration_through_a_provider_names_the_address_that_the_account_must_prove()
+{
+    let (upstream, api) = providers::standing().await;
+    gives(&upstream, identity("subject-1", "Ada@Example.com", false));
+    let unproved = sign_in(&api, &grant()).await;
+    gives(&upstream, identity("subject-2", "grace@example.com", true));
+    let proved = sign_in(&api, &grant()).await;
+    gives(&upstream, identity("subject-3", "alan@example.com", false));
+    let off = api
+        .instance(providers::stand_in(&upstream).set("EMAIL", "off"))
+        .await;
+    let email_off = sign_in(&off, &grant()).await;
+
+    for (response, owed, what) in [
+        // The address as the account holds it, normalized (ACCOUNTS-002).
+        (&unproved, Some("ada@example.com"), "unproved"),
+        (&proved, None, "proved by the provider"),
+        (&email_off, None, "email off"),
+    ] {
+        assert_eq!(response.status, 201, "{what}: {}", response.json());
+        owes(response, owed, what);
     }
 }
 

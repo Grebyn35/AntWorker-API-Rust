@@ -272,7 +272,9 @@ impl TryFrom<RefreshRequest> for Option<Secret<String>> {
     }
 }
 
-/// Registers a user, and signs them in.
+/// Registers a user, and signs them in. When the answer's `email_verification_required` is true,
+/// an email to `email_to_verify` is on its way with a code that proves the address, which works
+/// for 10 minutes, as one that `POST /v1/users/me/email/verification` asks for does.
 #[utoipa::path(
     post,
     path = "/v1/users",

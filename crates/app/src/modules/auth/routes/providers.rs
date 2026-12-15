@@ -298,7 +298,10 @@ fn body_tokens(
 
 /// Signs in through a provider, or registers through it when no account is linked to the user's
 /// account there and none holds its address. A sign-in that registers names the version of the
-/// terms of service, while the deployment names its terms.
+/// terms of service, while the deployment names its terms. When a sign-in that registers answers
+/// a session whose `email_verification_required` is true, since the provider doesn't prove the
+/// address, it sends a code there as `POST /v1/users` does. A sign-in to an account that exists
+/// sends none.
 #[utoipa::path(
     post,
     path = "/v1/sessions/provider",

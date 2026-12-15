@@ -1,6 +1,7 @@
-//! The requests of a verification of an account's email address, and the code that its job
-//! sends (AUTH-028, AUTH-030, AUTH-031), which the tests of several files send and read, and the
-//! keyed hash that the job stores of a code that it sends, which they compare (TEST-09).
+//! The requests of a verification of an account's email address, what an answer that holds a
+//! session says of it, and the code that its job sends (AUTH-026, AUTH-028, AUTH-030, AUTH-031),
+//! which the tests of several files send and read, and the keyed hash that the job stores of a
+//! code that it sends, which they compare (TEST-09).
 
 use serde_json::json;
 
@@ -23,6 +24,24 @@ pub async fn confirm(api: &Api, user: &SignedIn, code: &str) -> Response {
     .bearer(&user.access)
     .send()
     .await
+}
+
+/// Asserts that `session`, an answer that holds a session, says that its account must prove
+/// `address`, or, with `None`, that it needn't prove one: its `email_verification_required`, and
+/// its `email_to_verify`, which holds null then, rather than being left out (AUTH-026). `what`
+/// names the answer.
+pub fn owes(session: &Response, address: Option<&str>, what: &str) {
+    let body = session.json();
+    assert_eq!(
+        body["email_verification_required"],
+        address.is_some(),
+        "{what}: {body}"
+    );
+    assert_eq!(
+        body.get("email_to_verify"),
+        Some(&json!(address)),
+        "{what}: {body}"
+    );
 }
 
 /// The code in the newest email that `address` received, once the API's jobs have run.

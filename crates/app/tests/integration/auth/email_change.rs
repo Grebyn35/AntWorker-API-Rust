@@ -980,12 +980,13 @@ async fn auth_052_a_code_that_a_newer_one_replaces_while_the_check_runs_answers_
 #[tokio::test]
 async fn auth_026_re_authentication_s_answer_says_whether_the_account_must_prove_its_address() {
     let api = Api::new().await;
-    let ada = users::register_unverified(&api, &mailbox::address("ada")).await;
+    let address = mailbox::address("ada");
+    let ada = users::register_unverified(&api, &address).await;
 
     let reauthenticated = users::reauthenticate(&api, &ada, PASSWORD).await;
 
     assert_eq!(reauthenticated.status, 200);
-    assert_eq!(reauthenticated.json()["email_verification_required"], true);
+    verification::owes(&reauthenticated, Some(&address), "a re-authentication");
 }
 
 #[tokio::test]
@@ -999,9 +1000,9 @@ async fn auth_026_a_change_s_confirmation_says_the_account_needn_t_prove_its_add
     let confirmed = confirm(&api, &ada, &new, &code).await;
 
     assert_eq!(confirmed.status, 200);
-    assert_eq!(confirmed.json()["email_verification_required"], false);
+    verification::owes(&confirmed, None, "the confirmation");
     let session = users::current(&api, &ada.access).await;
-    assert_eq!(session.json()["email_verification_required"], false);
+    verification::owes(&session, None, "a read");
 }
 
 #[tokio::test]

@@ -229,7 +229,7 @@ impl Auth {
         // end part: files
         uow.commit().await?;
         let required = Required {
-            email_verification: self.mail.is_on() && !identity.proved,
+            email_to_verify: (self.mail.is_on() && !identity.proved).then_some(email),
             second_factor_setup: self.settings.second_factor_required,
         };
         Ok(SignedIn::Session(Box::new((

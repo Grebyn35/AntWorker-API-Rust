@@ -286,7 +286,7 @@ impl Auth {
         uow.commit().await?;
         // A new account has proved no address and has no app.
         let required = Required {
-            email_verification: self.mail.is_on(),
+            email_to_verify: self.mail.is_on().then_some(input.email),
             second_factor_setup: self.settings.second_factor_required,
         };
         Ok((session.answer(required, false), tokens, device))
@@ -385,13 +385,13 @@ impl Auth {
         uow: &mut UnitOfWork,
         user_id: UserId,
     ) -> Result<Option<Required>, Internal> {
-        let Some(email_verification) = self.email_verification_required(uow, user_id).await? else {
+        let Some(email_to_verify) = self.email_to_verify(uow, user_id).await? else {
             return Ok(None);
         };
         let second_factor_setup = self.settings.second_factor_required
             && !repo::second_factors::has_app(uow, user_id).await?;
         Ok(Some(Required {
-            email_verification,
+            email_to_verify,
             second_factor_setup,
         }))
     }
