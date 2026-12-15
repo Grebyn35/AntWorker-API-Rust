@@ -12,7 +12,7 @@ The alternatives were:
 
 ## Decision
 
-Each answer that holds a session, as AUTH-026 lists them, carries `email_to_verify`: the account's address while `email_verification_required` is true, and `null` while it is false (AUTH-016, AUTH-026). Its value comes from the read of the account that the answer makes to say whether the proof is owed, or, for a registration, from the address that it registers, so it takes no read of its own, and with email off nothing is read. The account's record stays refused until the proof (AUTH-025).
+Each answer that holds a session, as AUTH-026 lists them, carries `email_to_verify`: the account's address while `email_verification_required` is true, and `null` while it is false (AUTH-016, AUTH-026). Its value comes from the read of the account that the answer makes to say whether the proof is owed, or, for a registration, from the address that it registers, so it takes no read of its own, and with email off the address isn't read. The account's record stays refused until the proof (AUTH-025).
 
 ## Consequences
 
