@@ -62,8 +62,14 @@ async fn forwarding(database: &TestDatabase) -> (Container, String) {
         &["CLIENT_TELEMETRY_ENDPOINT=http://collector:4319"],
     )
     .await;
-    let address = server.address(PORT);
-    let registration = users::registration("ada@example.com");
+    let bearer = consenting_user(server.address(PORT), "ada@example.com").await;
+    (server, bearer)
+}
+
+/// The `Authorization` of a user whom `email` names, registered on the replica at `address`, who
+/// consents to their clients' telemetry.
+async fn consenting_user(address: SocketAddr, email: &str) -> String {
+    let registration = users::registration(email);
     let (registered, session) = send(address, "POST", "/v1/users", &[], &registration).await;
     assert_eq!(registered, 201, "{session}");
     let session: Value = serde_json::from_str(&session).expect("a session");
@@ -80,7 +86,37 @@ async fn forwarding(database: &TestDatabase) -> (Container, String) {
     )
     .await;
     assert_eq!(consented, 200, "{body}");
-    (server, bearer)
+    bearer
+}
+
+/// Sends `server` a batch of one log record of a trace of its own, with the `Authorization`
+/// `bearer`, and waits until Loki holds it. The collector sends its pushes to Loki one at a time,
+/// in the order that it took them (CLIENT_TELEMETRY-021), so it has then counted how each push of
+/// a batch that `server` answered before this one ended.
+async fn after_the_batch(server: &Container, bearer: &str) {
+    let (trace, span) = ids();
+    let batch = json!({ "resourceLogs": [{
+        "resource": { "attributes": [attribute("service.name", CLIENT)] },
+        "scopeLogs": [{ "logRecords": [{
+            "body": { "stringValue": "a line after the batch" }, "traceId": trace, "spanId": span,
+        }] }],
+    }] });
+    let sent = send(
+        server.address(PORT),
+        "POST",
+        "/v1/users/me/telemetry/logs",
+        &[("Authorization", bearer)],
+        &batch,
+    )
+    .await;
+    let after = fetch_once_it_holds(&lines_of(&trace, CLIENT), "a line after the batch");
+    assert_eq!(sent, (200, "{}".to_owned()));
+    assert!(
+        after.status.success(),
+        "{}\n{}",
+        lossy(&after),
+        why_nothing_arrived(server)
+    );
 }
 
 /// What a shell of the stack printed: its standard output, without what Compose reports of the
@@ -497,10 +533,11 @@ fn failed_to_loki() -> f64 {
         .sum()
 }
 
-/// Sends the batch of log records `batch` to `server` with the `Authorization` `bearer`, and waits
-/// until Loki holds the line `last` of `trace`, which the batch holds, and so every record of the
-/// batch that Loki keeps: the collector sends a batch to Loki as a push of its own. Returns what
-/// Loki holds of the trace, from `from` to `to`, in nanoseconds since the epoch.
+/// Sends the batch of log records `batch` to `server` with the `Authorization` `bearer`, then a
+/// batch after it, as [`after_the_batch`] does, and once Loki holds the line `last` of `trace`,
+/// which the batch holds, returns what Loki holds of the trace, from `from` to `to`, in
+/// nanoseconds since the epoch: every record of the batch that Loki keeps, since the collector
+/// sends a batch to Loki as a push of its own.
 async fn stored_of(
     (server, bearer): (&Container, &str),
     batch: &Value,
@@ -515,6 +552,8 @@ async fn stored_of(
         batch,
     )
     .await;
+    assert_eq!(sent, (200, "{}".to_owned()));
+    after_the_batch(server, bearer).await;
     let lines = fetch_once_it_holds(
         &format!(
             "{}&start={from}&end={to}&limit=1000",
@@ -522,7 +561,6 @@ async fn stored_of(
         ),
         last,
     );
-    assert_eq!(sent, (200, "{}".to_owned()));
     assert!(
         lines.status.success(),
         "{}\n{}",
@@ -743,6 +781,13 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
         // 100 attributes, which it keeps, 101, and 130, past the 128 entries that Loki takes of a
         // record, and one array of 101 items, which it counts once flattened.
         line_of(at, own, "a line of 100 attributes", many(100)),
+        // 100 attributes beside one whose name is longer than 64 characters, which it drops
+        // before it counts them.
+        line_of(at, own, "a line of 100 attributes and a long name", {
+            let mut attributes = many(100);
+            attributes.push(attribute(&"l".repeat(60), "a name of 70 characters"));
+            attributes
+        }),
         line_of(at, own, "a line of 101 attributes", many(101)),
         line_of(at, own, "a line of 130 attributes", many(130)),
         line_of(
@@ -763,6 +808,18 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
             vec![
                 attribute("a", &"x".repeat(32_768)),
                 attribute("b", &"y".repeat(28_647)),
+            ],
+        ),
+        // Those 61,440 bytes beside an attribute whose name is longer than 64 characters, which it
+        // drops before it measures them.
+        line_of(
+            at,
+            own,
+            "a line of 61,440 bytes of attributes and a long name",
+            vec![
+                attribute("a", &"x".repeat(32_768)),
+                attribute("b", &"y".repeat(28_647)),
+                attribute(&"l".repeat(60), &"z".repeat(1_000)),
             ],
         ),
         line_of(
@@ -858,10 +915,12 @@ async fn client_telemetry_018_a_log_record_keeps_its_attributes_flattened_within
     };
     for (line, kept) in [
         ("a line of 100 attributes", 100),
+        ("a line of 100 attributes and a long name", 100),
         ("a line of 101 attributes", 0),
         ("a line of 130 attributes", 0),
         ("a line of an array of 101 items", 0),
         ("a line of 61,440 bytes of attributes", 2),
+        ("a line of 61,440 bytes of attributes and a long name", 2),
         ("a line of 61,441 bytes of attributes", 0),
         ("a line of 66,000 bytes of attributes", 0),
     ] {
@@ -1002,6 +1061,12 @@ fn timed_records(at: i128, own: (&str, &str)) -> Vec<Value> {
     let seconds = |count: i128| (at + count * 1_000_000_000).to_string();
     let timed = |offset: i128, line: &str| line_of(&seconds(offset), own, line, Vec::new());
     let line = |text: &str| json!({ "stringValue": text });
+    let observed = |offset: i128, text: &str| {
+        json!({
+            "observedTimeUnixNano": seconds(offset), "traceId": own.0, "spanId": own.1,
+            "body": line(text),
+        })
+    };
     vec![
         timed(0, "a line of now"),
         timed(-7_200, "a line of two hours ago"),
@@ -1010,23 +1075,52 @@ fn timed_records(at: i128, own: (&str, &str)) -> Vec<Value> {
         timed(290, "a line of 4 minutes and 50 seconds ahead"),
         timed(310, "a line of 5 minutes and 10 seconds ahead"),
         timed(900, "a line of 15 minutes ahead"),
-        json!({
-            "observedTimeUnixNano": seconds(-7_200), "traceId": own.0, "spanId": own.1,
-            "body": line("a line of an observed time alone, two hours ago"),
-        }),
-        json!({
-            "observedTimeUnixNano": seconds(-600), "traceId": own.0, "spanId": own.1,
-            "body": line("a line of an observed time alone, 10 minutes ago"),
-        }),
+        observed(-7_200, "a line of an observed time alone, two hours ago"),
+        observed(-1_810, "a line observed 30 minutes and 10 seconds ago"),
+        observed(-1_790, "a line observed 29 minutes and 50 seconds ago"),
+        observed(-600, "a line of an observed time alone, 10 minutes ago"),
+        observed(290, "a line observed 4 minutes and 50 seconds ahead"),
+        observed(310, "a line observed 5 minutes and 10 seconds ahead"),
         json!({
             "timeUnixNano": seconds(0), "observedTimeUnixNano": seconds(-7_200),
             "traceId": own.0, "spanId": own.1,
             "body": line("a line of now, observed two hours ago"),
         }),
+        // Its time and its observed time both outside the window: it keeps the first.
+        json!({
+            "timeUnixNano": seconds(-7_200), "observedTimeUnixNano": seconds(900),
+            "traceId": own.0, "spanId": own.1,
+            "body": line("a line of two hours ago, observed 15 minutes ahead"),
+        }),
         json!({ "traceId": own.0, "spanId": own.1, "body": line("a line of no time") }),
         timed(0, "the last line"),
     ]
 }
+
+/// The lines of [`timed_records`] that keep their time, or whose observed time Loki takes, each
+/// with the seconds from the moment of the test that its time, or its observed time, is.
+const KEPT_THEIR_TIME: [(i128, &str); 7] = [
+    (0, "a line of now"),
+    (-1_790, "a line of 29 minutes and 50 seconds ago"),
+    (290, "a line of 4 minutes and 50 seconds ahead"),
+    (-600, "a line of an observed time alone, 10 minutes ago"),
+    (-1_790, "a line observed 29 minutes and 50 seconds ago"),
+    (290, "a line observed 4 minutes and 50 seconds ahead"),
+    (0, "a line of now, observed two hours ago"),
+];
+
+/// The lines of [`timed_records`] that take the moment that the collector takes them, each with
+/// the seconds from the moment of the test of the time that its `client_time` keeps.
+const TOOK_THE_MOMENT: [(i128, &str); 8] = [
+    (-7_200, "a line of two hours ago"),
+    (-1_810, "a line of 30 minutes and 10 seconds ago"),
+    (310, "a line of 5 minutes and 10 seconds ahead"),
+    (900, "a line of 15 minutes ahead"),
+    (-7_200, "a line of an observed time alone, two hours ago"),
+    (-1_810, "a line observed 30 minutes and 10 seconds ago"),
+    (310, "a line observed 5 minutes and 10 seconds ahead"),
+    (-7_200, "a line of two hours ago, observed 15 minutes ahead"),
+];
 
 #[tokio::test]
 async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_moment_it_arrives() {
@@ -1062,13 +1156,7 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
     };
     // Those within the window keep their time, or Loki takes their observed time, and no
     // client_time.
-    for (offset, line) in [
-        (0, "a line of now"),
-        (-1_790, "a line of 29 minutes and 50 seconds ago"),
-        (290, "a line of 4 minutes and 50 seconds ahead"),
-        (-600, "a line of an observed time alone, 10 minutes ago"),
-        (0, "a line of now, observed two hours ago"),
-    ] {
+    for (offset, line) in KEPT_THEIR_TIME {
         assert_eq!(moment_of(line), seconds(offset), "{line}");
         assert!(
             stored_with(&lines, line).get("client_time").is_none(),
@@ -1076,16 +1164,7 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
         );
     }
     // Those outside it take the moment that the collector took them, and keep their own time.
-    for (time, line) in [
-        (seconds(-7_200), "a line of two hours ago"),
-        (seconds(-1_810), "a line of 30 minutes and 10 seconds ago"),
-        (seconds(310), "a line of 5 minutes and 10 seconds ahead"),
-        (seconds(900), "a line of 15 minutes ahead"),
-        (
-            seconds(-7_200),
-            "a line of an observed time alone, two hours ago",
-        ),
-    ] {
+    for (offset, line) in TOOK_THE_MOMENT {
         let moment = moment_of(line);
         assert!(
             at <= moment && moment <= after,
@@ -1093,7 +1172,7 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
         );
         assert_eq!(
             stored_with(&lines, line)["client_time"],
-            time.to_string(),
+            seconds(offset).to_string(),
             "{line}"
         );
     }
@@ -1202,7 +1281,7 @@ async fn client_telemetry_021_a_batch_of_the_most_records_that_repeat_the_most_r
     )
     .await
     .expect("an answer");
-    // Loki stamps each record as it takes it, as it holds no time.
+    // The collector gives each record the moment that it takes it, as it holds neither time.
     let query = format!(
         "sum(count_over_time({{service_name=\"{CLIENT}\"}} | service_version=\"{version}\" [10m]))"
     );
@@ -1213,6 +1292,10 @@ async fn client_telemetry_021_a_batch_of_the_most_records_that_repeat_the_most_r
         ),
         &format!("\"{count}\""),
     );
+
+    // The batch takes the user's budget of a minute, so the batch after it is another user's.
+    let another = consenting_user(server.address(PORT), "grace@example.com").await;
+    after_the_batch(&server, &another).await;
 
     assert!(response.starts_with("HTTP/1.1 200 "), "{response}");
     assert!(

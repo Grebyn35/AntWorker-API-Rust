@@ -80,9 +80,9 @@ processors:
   # The statements after that keep each record within what Loki takes of a record alone, and
   # within a bound of what Loki counts of it, as CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-020 say
   # and docs/operations/observability.md works out. The attributes are flattened first, so that
-  # the bounds read them as Loki writes them, and their strings are cut before their bytes are
-  # measured. The statements that write a body that isn't a string are a group of their own, whose
-  # errors it ignores, as no other group here does: String fails on a double that is NaN, which
+  # the bounds read a map's values under the names that Loki writes them under, and their strings
+  # are cut before their bytes are measured. The statements that write a body that isn't a string are a group of their own, whose
+  # errors it ignores, as no other group here does: String fails on a map that holds a double that is NaN, which
   # leaves the record an empty line. A group's cache is its own.
   transform/clients:
     error_mode: propagate

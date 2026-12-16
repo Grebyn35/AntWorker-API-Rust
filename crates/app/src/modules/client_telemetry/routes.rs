@@ -151,11 +151,11 @@ async fn send_traces(
 /// Takes a batch of the log records of one of the caller's clients, and forwards it to the
 /// collector.
 ///
-/// The deployment's collector keeps the log records of a resource whose first `service.name` is
-/// one that its configuration of clients' telemetry lists, and keeps of that resource only its
-/// `service.name` and its `service.version`, which it cuts. It keeps nothing of a resource with
-/// another name, or none, and the batch still answers 200 (CLIENT_TELEMETRY-011,
-/// CLIENT_TELEMETRY-012). It keeps each attribute of a record under `attribute.` and its name, so
+/// The deployment's collector keeps the log records that hold a body or an attribute, of a
+/// resource whose first `service.name` is one that its configuration of clients' telemetry
+/// lists, and keeps of that resource only its `service.name` and its `service.version`, which it
+/// cuts. It keeps nothing of a resource with another name, or none, and the batch still answers
+/// 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012). It keeps each attribute of a record under `attribute.` and its name, so
 /// none takes the name of a field that the reference deployment's Loki writes of the record
 /// (CLIENT_TELEMETRY-017), and nothing of its scope. It bounds what it keeps of each record, at a
 /// time that Loki takes, and sends the batch to Loki as a push of its own
