@@ -454,7 +454,8 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
     ] {
         assert_eq!(named[name], value.as_str(), "{name} in {named}");
     }
-    // The record whose attribute Loki couldn't name is kept, with each other record of its batch.
+    // The record whose attribute Loki couldn't name is kept, and keeps neither other record of its
+    // batch from Loki.
     let nameless = stored_with(&lines, "a line with a nameless attribute");
     assert!(!nameless.is_null(), "{lines}");
     assert_eq!(nameless["attribute_"], "nameless", "{nameless}");
