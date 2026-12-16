@@ -3,9 +3,10 @@
 # service_name, service_instance_id and deployment_environment_name. The fields of a record and
 # of its scope, which Loki names itself, such as trace_id, span_id and scope_name, and the
 # record's attributes, its scope's, and the other attributes of its resource, which it names by
-# writing each run of characters other than ASCII letters and digits as one `_`, become
-# structured metadata, and of a name that two take, Loki keeps one value.
-# The collector writes the attributes of a client's log record under names that no field takes (../collector/clients.yaml, CLIENT_TELEMETRY-017). # part: client_telemetry
+# writing each run of characters other than ASCII letters and digits as one `_`, and a map's
+# values under the map's name and their key, become structured metadata, and of a name that two
+# take, Loki keeps one value.
+# The collector writes the attributes of a client's log record and of its scope under names that no field takes (../collector/clients.yaml, CLIENT_TELEMETRY-017). # part: client_telemetry
 
 auth_enabled: false
 

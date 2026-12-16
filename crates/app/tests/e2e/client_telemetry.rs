@@ -4,11 +4,11 @@
 //! Prometheus through the collector's pipelines of clients' telemetry, which keep the listed
 //! services' alone, of a span's or a log record's resource only what names the client, its version
 //! and, on spans, its installation, a log record's attributes and its scope's under names that no
-//! field of the record, of its scope or of its resource takes in Loki, and of the metrics what the
-//! configuration lists, added up over every installation. And through a deployment whose telemetry
-//! goes to a managed backend (CLIENT_TELEMETRY-016). A body that isn't the protocol's request,
-//! which the stack's collector refuses, answers 400 `client_telemetry.batch_refused`
-//! (CLIENT_TELEMETRY-009).
+//! field of the record or of its scope, and no attribute of its resource, takes in Loki, and of the
+//! metrics what the configuration lists, added up over every installation. And through a deployment
+//! whose telemetry goes to a managed backend (CLIENT_TELEMETRY-016). A body that isn't the
+//! protocol's request, which the stack's collector refuses, answers 400
+//! `client_telemetry.batch_refused` (CLIENT_TELEMETRY-009).
 
 use std::{net::SocketAddr, process::Output, time::Duration};
 
@@ -386,7 +386,8 @@ fn stored_with(answer: &str, line: &str) -> Value {
 
 /// A batch of three records of the trace and the span `own`, sent at `at`, as
 /// `client_telemetry_017_` sends it: one whose attributes take the names of fields that Loki
-/// keeps of the record, of its scope and of its resource, naming the trace and the span `named`,
+/// writes of the record and of its scope, and of the attributes of its resource that it keeps,
+/// naming the trace and the span `named`,
 /// one whose attribute's name is empty, which Loki can't write, and one of no attribute, under a
 /// scope with attributes that take the same names, naming the trace and the span `scope`, and one
 /// whose name is empty.
@@ -405,6 +406,7 @@ fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str
                 attribute("trace_id", scope.0),
                 attribute("span_id", scope.1),
                 attribute("scope.name", "the scope's other scope"),
+                attribute("service.name", "the scope's other service"),
                 attribute("service.version", "the scope's other version"),
                 attribute("", "a nameless attribute of the scope"),
             ] },
@@ -413,6 +415,7 @@ fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str
                     attribute("trace_id", named.0),
                     attribute("span_id", named.1),
                     attribute("scope.name", "another scope"),
+                    attribute("service.name", "another service"),
                     attribute("service.version", "another version"),
                 ]),
                 record("a line with a nameless attribute", vec![attribute("", "nameless")]),
@@ -467,14 +470,17 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
         ("trace_id", trace.as_str()),
         ("span_id", span.as_str()),
         ("scope_name", "client"),
+        ("service_name", CLIENT),
         ("service_version", "1.2.3"),
         ("attribute_trace_id", named_trace.as_str()),
         ("attribute_span_id", named_span.as_str()),
         ("attribute_scope_name", "another scope"),
+        ("attribute_service_name", "another service"),
         ("attribute_service_version", "another version"),
         ("scope_attribute_trace_id", scope_trace.as_str()),
         ("scope_attribute_span_id", scope_span.as_str()),
         ("scope_attribute_scope_name", "the scope's other scope"),
+        ("scope_attribute_service_name", "the scope's other service"),
         (
             "scope_attribute_service_version",
             "the scope's other version",
