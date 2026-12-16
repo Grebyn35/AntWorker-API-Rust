@@ -25,6 +25,9 @@ processors:
   # Caddy's own, and the names that Loki labels its streams by, and Prometheus the clients'
   # series, are these alone.
   #
+  # Of the log records, it drops one that holds neither a body nor an attribute, which Loki would
+  # write as an empty line, beside what repeats on each record (CLIENT_TELEMETRY-018).
+  #
   # Of the metrics, it keeps the points that are what this file lists: a fork lists each metric
   # of its clients here, and the metric's attributes in transform/clients. The template lists the
   # one that OpenTelemetry's conventions define for a client's HTTP requests,
@@ -40,6 +43,7 @@ processors:
       - resource.attributes["service.name"] != "com.antworker.client"
     log_conditions:
       - resource.attributes["service.name"] != "com.antworker.client"
+      - log.body == nil and Len(log.attributes) == 0
     metric_conditions:
       - resource.attributes["service.name"] != "com.antworker.client"
       - >-
@@ -61,13 +65,31 @@ processors:
   # record keeps no service.instance.id, which Loki would label a stream by, one for each
   # installation. A metric's resource keeps the client's name alone, as the comment below says.
   #
-  # A log record keeps each attribute of its own under `attribute.` and its name, and each of its
-  # scope's under `scope.attribute.` and its name. Loki writes fields of the record and of its
-  # scope, such as trace_id and scope_name, beside their attributes, keeps one value of a name
-  # that two take, and refuses the whole push that holds a name that it can't write, such as an
-  # empty one, with the records of other users that the push holds (CLIENT_TELEMETRY-017,
-  # ADR-0283). Loki keeps them under names that start with `attribute_` and `scope_attribute_`,
-  # as no field's name that the pinned Loki writes does, and none of which is empty.
+  # Loki writes a log record's resource and scope on each record, where a batch holds them once,
+  # and counts each against its limits of ingestion. So a log record keeps of its resource the
+  # first 32 bytes of a service.version that is a string, and nothing of its scope, as a metric
+  # keeps nothing of its library (CLIENT_TELEMETRY-018, ADR-0284).
+  #
+  # A log record keeps each attribute of its own under `attribute.` and its name. Loki writes
+  # fields of the record, such as trace_id, beside its attributes, keeps one value of a name that
+  # two take, and refuses the whole push that holds a name that it can't write, such as an empty
+  # one (CLIENT_TELEMETRY-017, ADR-0283). Loki keeps them under names that start with
+  # `attribute_`, as no field's name that the pinned Loki writes does, and none of which is
+  # empty.
+  #
+  # The attributes are then flattened, as Loki writes them: a map's values under the map's name
+  # and their key, an array's items under its name and their index, and a name given twice once,
+  # with its last value. An attribute whose name is then longer than 64 characters is dropped,
+  # and each string is cut to 32,768 bytes. A record whose attributes are then more than 100, or
+  # take more than 61,440 bytes as `name=value` pairs, keeps none of them. A severity's text is cut
+  # to 64 bytes. A record keeps its time from 30 minutes before the moment that the collector
+  # takes it to 5 minutes after it: a record outside that window, by its time, or by its observed
+  # time where it has no time, takes that moment, with its own time as client_time. A record of
+  # neither time is one that Loki stamps itself. A body that isn't a string becomes the string
+  # that OTTL's String writes of it, or an empty one where String fails, as it does on a double
+  # that is NaN, which is why those statements alone ignore their errors; and a line is cut to
+  # 262,144 bytes. docs/operations/observability.md says what these keep Loki's count within
+  # (CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-020).
   transform/clients:
     error_mode: propagate
     trace_statements:
@@ -84,16 +106,45 @@ processors:
       - context: resource
         statements:
           - set(resource.cache["name"], resource.attributes["service.name"])
-          - set(resource.cache["version"], resource.attributes["service.version"])
+          - set(resource.cache["version"], resource.attributes["service.version"]) where IsString(resource.attributes["service.version"])
           - keep_keys(resource.attributes, [])
           - set(resource.attributes["service.name"], resource.cache["name"])
+          - keep_keys(resource.cache, ["version"])
+          - truncate_all(resource.cache, 32)
           - set(resource.attributes["service.version"], resource.cache["version"]) where resource.cache["version"] != nil
       - context: scope
         statements:
-          - replace_all_patterns(scope.attributes, "key", "^", "scope.attribute.")
+          - set(scope.name, "")
+          - set(scope.version, "")
+          - keep_keys(scope.attributes, [])
+          - set(scope.dropped_attributes_count, 0)
       - context: log
         statements:
           - replace_all_patterns(log.attributes, "key", "^", "attribute.")
+          - flatten(log.attributes)
+          - delete_matching_keys(log.attributes, "(?s)^.{65,}")
+          - truncate_all(log.attributes, 32768)
+          - keep_keys(log.attributes, []) where Len(log.attributes) > 100 or Len(ToKeyValueString(log.attributes)) > 61440
+          - set(log.severity_text, Substring(log.severity_text, 0, 64, true)) where Len(log.severity_text) > 64
+          - set(log.cache["now"], UnixNano(Now()))
+          - >-
+            set(log.attributes["client_time"], log.time_unix_nano)
+            where log.time_unix_nano != 0
+            and (log.time_unix_nano < log.cache["now"] - 1800000000000
+            or log.time_unix_nano > log.cache["now"] + 300000000000)
+          - >-
+            set(log.attributes["client_time"], log.observed_time_unix_nano)
+            where log.time_unix_nano == 0 and log.observed_time_unix_nano != 0
+            and (log.observed_time_unix_nano < log.cache["now"] - 1800000000000
+            or log.observed_time_unix_nano > log.cache["now"] + 300000000000)
+          - set(log.time_unix_nano, log.cache["now"]) where log.attributes["client_time"] != nil
+      - context: log
+        error_mode: silent
+        statements:
+          - set(log.cache["line"], String(log.body)) where log.body != nil and not IsString(log.body)
+          - set(log.body, log.cache["line"]) where log.cache["line"] != nil
+          - set(log.body, "") where log.body != nil and not IsString(log.body)
+          - set(log.body, Substring(log.body, 0, 262144, true)) where IsString(log.body) and Len(log.body) > 262144
     # A metric keeps the client's name alone, and nothing of the library that measured it, since
     # a client writes its version and its library's name itself, and the collector adds up a
     # series for each value that stays. It keeps no description either, which a client writes
@@ -145,7 +196,7 @@ processors:
             and datapoint.cache["error"] != nil
             and datapoint.attributes["error.type"] == nil
   # Sets the time of each point of a metric to the moment the collector takes it. A client's own
-  # clock sets the times that it sends, and deltatocumulative/clients takes the points of a
+  # clock sets the times that it sends, and delta_to_cumulative/clients takes the points of a
   # series in the order of their times: it drops one that starts before the series did, or that
   # ends before the last one it took. This processor comes after batch, which passes the batches
   # on one at a time, so the times of a series' points only grow.
@@ -162,15 +213,19 @@ processors:
   # each of the 48 statuses and of the 3 values of error.type, and one of the points that keep
   # neither. Past max_streams, the collector takes no new series. Once a series has had no point
   # for an hour, the collector ends it, and a later point starts it anew.
-  deltatocumulative/clients:
+  delta_to_cumulative/clients:
     max_stale: 1h
     max_streams: 1000
 
 exporters:
   otlp_http/tempo_clients:
     endpoint: http://tempo:4318
+  # Sends one push to Loki at a time, of one batch that the API forwarded, which Loki holds in its
+  # memory while it takes it (CLIENT_TELEMETRY-021, ADR-0284).
   otlp_http/loki_clients:
     endpoint: http://loki:3100/otlp
+    sending_queue:
+      num_consumers: 1
   # Serves the clients' series for Prometheus to scrape, each with its client's name as its job,
   # until an hour after its last point. A scrape reads every series that is served, so a count
   # that seldom grows still has the two samples that a query of its increase needs. The port is
@@ -188,9 +243,11 @@ service:
       receivers: [otlp/clients]
       processors: [memory_limiter/clients, filter/clients, transform/clients, batch]
       exporters: [otlp_http/tempo_clients]
+    # No batch processor joins the log records of several batches, so each push holds one user's
+    # batch alone (CLIENT_TELEMETRY-021).
     logs/clients:
       receivers: [otlp/clients]
-      processors: [memory_limiter/clients, filter/clients, transform/clients, batch]
+      processors: [memory_limiter/clients, filter/clients, transform/clients]
       exporters: [otlp_http/loki_clients]
     metrics/clients:
       receivers: [otlp/clients]
@@ -200,5 +257,5 @@ service:
         - transform/clients
         - batch
         - transform/clients_arrival
-        - deltatocumulative/clients
+        - delta_to_cumulative/clients
       exporters: [prometheus/clients]

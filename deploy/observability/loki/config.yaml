@@ -6,12 +6,19 @@
 # writing each run of characters other than ASCII letters and digits as one `_`, and a map's
 # values under the map's name and their key, become structured metadata, and of a name that two
 # take, Loki keeps one value.
-# The collector writes the attributes of a client's log record and of its scope under names that no field takes (../collector/clients.yaml, CLIENT_TELEMETRY-017). # part: client_telemetry
+# The collector writes the attributes of a client's log record under names that no field takes, and keeps nothing of its scope (../collector/clients.yaml, CLIENT_TELEMETRY-017, CLIENT_TELEMETRY-018). # part: client_telemetry
 
 auth_enabled: false
 
 server:
   http_listen_port: 3100
+  # part: client_telemetry
+  # The largest message from the distributor to the ingester, which holds what Loki writes of a
+  # push's records: a push of one of the clients' batches makes one of up to about 30 MiB, past
+  # the default of 4 MiB, at which Loki answers 503.
+  grpc_server_max_recv_msg_size: 67108864
+  grpc_server_max_send_msg_size: 67108864
+  # end part: client_telemetry
 
 common:
   instance_addr: 127.0.0.1
@@ -38,6 +45,30 @@ schema_config:
 limits_config:
   allow_structured_metadata: true
   retention_period: 336h
+  # part: client_telemetry
+  # What Loki counts of the pushes in a second, and at once: each record's line, and the names
+  # and values of its structured metadata. docs/operations/observability.md works out what the
+  # clients' records can make it count.
+  ingestion_rate_mb: 16
+  ingestion_burst_size_mb: 512
+  per_stream_rate_limit: 16MB
+  per_stream_rate_limit_burst: 512MB
+  # What Loki refuses of a record alone, which the collector keeps a client's log records within
+  # (../collector/clients.yaml, CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-020), with the ingester's
+  # max_chunk_age below: an entry more than half of it behind the newest of its stream is refused.
+  # Each is Loki's default, written here so that a change of Loki's leaves them as they are.
+  max_line_size: 256KB
+  max_structured_metadata_size: 64KB
+  max_structured_metadata_entries_count: 128
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  creation_grace_period: 10m
+  # end part: client_telemetry
+
+# part: client_telemetry
+ingester:
+  max_chunk_age: 2h
+# end part: client_telemetry
 
 compactor:
   working_directory: /loki/compactor

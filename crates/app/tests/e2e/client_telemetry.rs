@@ -1,11 +1,12 @@
 //! Clients' telemetry through the image and the observability stack that Compose runs
 //! (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012, CLIENT_TELEMETRY-014, CLIENT_TELEMETRY-015,
-//! CLIENT_TELEMETRY-017): what a consenting user's client sends the API reaches Tempo, Loki and
-//! Prometheus through the collector's pipelines of clients' telemetry, which keep the listed
-//! services' alone, of a span's or a log record's resource only what names the client, its version
-//! and, on spans, its installation, a log record's attributes and its scope's under names that no
-//! field of the record or of its scope, and no attribute of its resource, takes in Loki, and of the
-//! metrics what the configuration lists, added up over every installation. And through a deployment
+//! CLIENT_TELEMETRY-017 to CLIENT_TELEMETRY-021): what a consenting user's client sends the API
+//! reaches Tempo, Loki and Prometheus through the collector's pipelines of clients' telemetry,
+//! which keep the listed services' alone, of a span's or a log record's resource only what names
+//! the client, its version and, on spans, its installation, a log record's attributes under names
+//! that no field of the record, and no attribute of its resource, takes in Loki, of a log record
+//! what Loki takes of it alone, at a time that Loki takes, in a push of its own, and of the metrics
+//! what the configuration lists, added up over every installation. And through a deployment
 //! whose telemetry goes to a managed backend (CLIENT_TELEMETRY-016). A body that isn't the
 //! protocol's request, which the stack's collector refuses, answers 400
 //! `client_telemetry.batch_refused` (CLIENT_TELEMETRY-009).
@@ -384,16 +385,13 @@ fn stored_with(answer: &str, line: &str) -> Value {
         .unwrap_or_default()
 }
 
-/// The batch that `client_telemetry_017_` sends, at `at`, of one scope and three records, each of
-/// the trace and the span `own`:
-/// - the first record's attributes take the names of fields that Loki writes of the record and of
-///   its scope, and of the attributes of its resource that it keeps, and name the trace and the
-///   span `named`;
+/// The batch that `client_telemetry_017_` sends, at `at`, of three records, each of the trace and
+/// the span `own`:
+/// - the first record's attributes take the names of fields that Loki writes of the record, and
+///   of the attributes of its resource that it keeps, and name the trace and the span `named`;
 /// - the second record has one attribute, whose name is empty, which Loki can't write;
-/// - the third record has none;
-/// - the scope's attributes take the same names as the first record's, and name the trace and the
-///   span `scope`, beside one whose name is empty.
-fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str, &str)) -> Value {
+/// - the third record has none.
+fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str)) -> Value {
     let record = |line: &str, attributes: Vec<Value>| {
         json!({
             "timeUnixNano": at, "severityNumber": 9, "severityText": "INFO",
@@ -404,19 +402,11 @@ fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str
     json!({ "resourceLogs": [{
         "resource": resource(Some(CLIENT)),
         "scopeLogs": [{
-            "scope": { "name": "client", "attributes": [
-                attribute("trace_id", scope.0),
-                attribute("span_id", scope.1),
-                attribute("scope.name", "the scope's other scope"),
-                attribute("service.name", "the scope's other service"),
-                attribute("service.version", "the scope's other version"),
-                attribute("", "a nameless attribute of the scope"),
-            ] },
             "logRecords": [
                 record("a line that names another trace", vec![
                     attribute("trace_id", named.0),
                     attribute("span_id", named.1),
-                    attribute("scope.name", "another scope"),
+                    attribute("severity_text", "another severity"),
                     attribute("service.name", "another service"),
                     attribute("service.version", "another version"),
                 ]),
@@ -428,23 +418,16 @@ fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str
 }
 
 #[tokio::test]
-async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_beside_its_own_fields()
-{
+async fn client_telemetry_017_a_record_s_attributes_are_kept_beside_its_own_fields() {
     let database = TestDatabase::empty().await;
     let (server, bearer) = forwarding(&database).await;
     let (address, authorization) = (server.address(PORT), [("Authorization", bearer.as_str())]);
     let (trace, span) = ids();
     // Another trace and span, which a record's attributes name, as a client's line names the
-    // trace of an answer, and a third, which its scope's name.
+    // trace of an answer.
     let (named_trace, named_span) = ids();
-    let (scope_trace, scope_span) = ids();
     let at = now(&database).await;
-    let batch = clashing_batch(
-        &at,
-        (&trace, &span),
-        (&named_trace, &named_span),
-        (&scope_trace, &scope_span),
-    );
+    let batch = clashing_batch(&at, (&trace, &span), (&named_trace, &named_span));
 
     let sent = send(
         address,
@@ -454,8 +437,7 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
         &batch,
     )
     .await;
-    // The query finds the lines by the trace that each record holds, which its scope's
-    // attributes leave as it is.
+    // The query finds the lines by the trace that each record holds.
     let lines = fetch_once_it_holds(&lines_of(&trace, CLIENT), "a line of no attribute");
 
     assert_eq!(sent, (200, "{}".to_owned()));
@@ -471,23 +453,14 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
     for (name, value) in [
         ("trace_id", trace.as_str()),
         ("span_id", span.as_str()),
-        ("scope_name", "client"),
+        ("severity_text", "INFO"),
         ("service_name", CLIENT),
         ("service_version", "1.2.3"),
         ("attribute_trace_id", named_trace.as_str()),
         ("attribute_span_id", named_span.as_str()),
-        ("attribute_scope_name", "another scope"),
+        ("attribute_severity_text", "another severity"),
         ("attribute_service_name", "another service"),
         ("attribute_service_version", "another version"),
-        ("scope_attribute_trace_id", scope_trace.as_str()),
-        ("scope_attribute_span_id", scope_span.as_str()),
-        ("scope_attribute_scope_name", "the scope's other scope"),
-        ("scope_attribute_service_name", "the scope's other service"),
-        (
-            "scope_attribute_service_version",
-            "the scope's other version",
-        ),
-        ("scope_attribute_", "a nameless attribute of the scope"),
     ] {
         assert_eq!(named[name], value, "{name} in {named}");
     }
@@ -501,6 +474,642 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
         !stored_with(&lines, "a line of no attribute").is_null(),
         "{lines}"
     );
+}
+
+/// How many of the clients' log records the collector counts as failed to send to Loki: the sum
+/// of `otelcol_exporter_send_failed_log_records_total` of `otlp_http/loki_clients`, which the
+/// collector creates at its first failure, so that one that never failed counts none.
+fn failed_to_loki() -> f64 {
+    let metrics = in_stack("wget -qO- http://collector:8888/metrics");
+    assert!(metrics.status.success(), "{}", lossy(&metrics));
+    printed(&metrics)
+        .lines()
+        .filter(|line| {
+            line.starts_with("otelcol_exporter_send_failed_log_records_total{")
+                && line.contains(r#"exporter="otlp_http/loki_clients""#)
+        })
+        .map(|line| {
+            line.rsplit(' ')
+                .next()
+                .and_then(|count| count.parse::<f64>().ok())
+                .expect("a count")
+        })
+        .sum()
+}
+
+/// Sends the batch of log records `batch` as `consenting`'s client, and waits until Loki holds the
+/// line `last` of `trace`, which the batch holds, and so every record of the batch that Loki
+/// keeps: the collector sends a batch to Loki as a push of its own. Returns what Loki holds of
+/// the trace, from `from` to `to`, in nanoseconds since the epoch.
+async fn stored_of(
+    (server, bearer): (&Container, &str),
+    batch: &Value,
+    (trace, last): (&str, &str),
+    (from, to): (i128, i128),
+) -> String {
+    let sent = send(
+        server.address(PORT),
+        "POST",
+        "/v1/users/me/telemetry/logs",
+        &[("Authorization", bearer)],
+        batch,
+    )
+    .await;
+    let lines = fetch_once_it_holds(
+        &format!(
+            "{}&start={from}&end={to}&limit=1000",
+            lines_of(trace, CLIENT)
+        ),
+        last,
+    );
+    assert_eq!(sent, (200, "{}".to_owned()));
+    assert!(
+        lines.status.success(),
+        "{}\n{}",
+        lossy(&lines),
+        why_nothing_arrived(server)
+    );
+    printed(&lines)
+}
+
+/// The lines that Loki's answer `answer` to a query holds, of every stream, with the moment of
+/// each, in nanoseconds since the epoch.
+fn lines_in(answer: &str) -> Vec<(i128, String)> {
+    let streams: Value = serde_json::from_str(answer).expect("Loki's answer");
+    streams["data"]["result"]
+        .as_array()
+        .expect("a result")
+        .iter()
+        .flat_map(|stream| stream["values"].as_array().expect("values").clone())
+        .map(|value| {
+            (
+                value[0]
+                    .as_str()
+                    .and_then(|at| at.parse().ok())
+                    .expect("a moment"),
+                value[1].as_str().expect("a line").to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// A moment in nanoseconds since the epoch, as `now` and Loki write it.
+fn nanoseconds(at: &str) -> i128 {
+    at.parse().expect("a moment")
+}
+
+/// A record of `trace` and `span`, at `at`, whose line is `line`, with `attributes`.
+fn line_of(at: &str, (trace, span): (&str, &str), line: &str, attributes: Vec<Value>) -> Value {
+    json!({
+        "timeUnixNano": at, "body": { "stringValue": line }, "traceId": trace, "spanId": span,
+        "attributes": attributes,
+    })
+}
+
+/// A batch of `records` of one resource, which names `CLIENT` and holds `versions`, of one scope.
+fn logs_of(versions: Vec<Value>, scope: &Value, records: Vec<Value>) -> Value {
+    let mut attributes = vec![attribute("service.name", CLIENT)];
+    attributes.extend(versions);
+    json!({ "resourceLogs": [{
+        "resource": { "attributes": attributes },
+        "scopeLogs": [{ "scope": scope, "logRecords": records }],
+    }] })
+}
+
+#[tokio::test]
+async fn client_telemetry_018_a_log_record_keeps_nothing_of_its_scope_and_32_bytes_of_its_version()
+{
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = now(&database).await;
+    let window = (
+        nanoseconds(&at) - 60_000_000_000,
+        nanoseconds(&at) + 60_000_000_000,
+    );
+    // A version of 20 characters of 3 bytes each, of which the collector keeps the 10 within its
+    // first 32 bytes; one that is a number; and a version named twice, of which it reads the first.
+    let mut resources = Vec::new();
+    for (versions, line) in [
+        (
+            vec![attribute("service.version", &"€".repeat(20))],
+            "a line of a long version",
+        ),
+        (
+            vec![json!({ "key": "service.version", "value": { "intValue": "7" } })],
+            "a line of a version that is a number",
+        ),
+        (
+            vec![
+                attribute("service.version", "1.0.0"),
+                attribute("service.version", "2.0.0"),
+            ],
+            "a line of two versions",
+        ),
+    ] {
+        let scope = json!({
+            "name": "a logger", "version": "4.5.6", "droppedAttributesCount": 3,
+            "attributes": [attribute("module", "settings")],
+        });
+        let mut records = vec![line_of(&at, (&trace, &span), line, Vec::new())];
+        // A record of neither a body nor an attribute, which the collector drops.
+        records.push(
+            json!({ "timeUnixNano": at, "traceId": trace, "spanId": span, "severityNumber": 9 }),
+        );
+        resources.push(logs_of(versions, &scope, records)["resourceLogs"][0].clone());
+    }
+    let batch = json!({ "resourceLogs": resources });
+
+    let failed = failed_to_loki();
+    let lines = stored_of(
+        (&server, &bearer),
+        &batch,
+        (&trace, "a line of two versions"),
+        window,
+    )
+    .await;
+
+    // The trace holds the three lines alone: no record of neither a body nor an attribute.
+    let mut held: Vec<String> = lines_in(&lines).into_iter().map(|(_, line)| line).collect();
+    held.sort();
+    assert_eq!(
+        held,
+        [
+            "a line of a long version",
+            "a line of a version that is a number",
+            "a line of two versions"
+        ],
+        "{lines}"
+    );
+    for (line, version) in [
+        ("a line of a long version", Some("€".repeat(10))),
+        ("a line of a version that is a number", None),
+        ("a line of two versions", Some("1.0.0".to_owned())),
+    ] {
+        let stored = stored_with(&lines, line);
+        assert_eq!(stored["service_name"], CLIENT, "{stored}");
+        assert_eq!(
+            stored.get("service_version").cloned(),
+            version.map(Value::from),
+            "{stored}"
+        );
+        // Nothing of the scope.
+        let names = stored.as_object().expect("a record's fields");
+        for (name, value) in names {
+            assert!(
+                !name.starts_with("scope") && !name.contains("module") && value != "a logger",
+                "{name} in {stored}"
+            );
+        }
+    }
+    assert_eq!(failed_to_loki(), failed);
+}
+
+/// The records that `client_telemetry_018_` sends of each shape of attributes, at `at`, of the
+/// trace and the span `own`, the last of which is `the last line`.
+fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
+    let many = |count: usize| {
+        (0..count)
+            .map(|index| attribute(&format!("k{index}"), "v"))
+            .collect::<Vec<_>>()
+    };
+    vec![
+        line_of(
+            at,
+            own,
+            "a line of shaped attributes",
+            vec![
+                json!({ "key": "map", "value": { "kvlistValue": { "values": [
+                attribute("b", "a map's value"),
+                { "key": "c", "value": { "kvlistValue": { "values": [
+                    { "key": "d", "value": { "boolValue": true } },
+                ] } } },
+            ] } } }),
+                json!({ "key": "list", "value": { "arrayValue": { "values": [
+                { "stringValue": "first" }, { "stringValue": "second" },
+            ] } } }),
+                attribute("twice", "the first value"),
+                attribute("twice", "the last value"),
+                // With `attribute.`, a name of 64 characters, and one of 65.
+                attribute(&"n".repeat(54), "a name of 64 characters"),
+                attribute(&"m".repeat(55), "a name of 65 characters"),
+            ],
+        ),
+        line_of(
+            at,
+            own,
+            "a line of a long string",
+            vec![attribute("long", &"x".repeat(40_000))],
+        ),
+        line_of(
+            at,
+            own,
+            "a line of a long string of wide characters",
+            vec![attribute("wide", &"€".repeat(11_000))],
+        ),
+        // 100 attributes, which it keeps, and 130, past the 128 entries that Loki takes of a
+        // record.
+        line_of(at, own, "a line of 100 attributes", many(100)),
+        line_of(at, own, "a line of 130 attributes", many(130)),
+        // Attributes that take 60,025 bytes as `name=value` pairs, which it keeps, and ones past
+        // the 65,536 bytes that Loki takes of a record.
+        line_of(
+            at,
+            own,
+            "a line of 60,025 bytes of attributes",
+            vec![
+                attribute("a", &"x".repeat(30_000)),
+                attribute("b", &"y".repeat(30_000)),
+            ],
+        ),
+        line_of(
+            at,
+            own,
+            "a line of 66,000 bytes of attributes",
+            vec![
+                attribute("a", &"x".repeat(32_000)),
+                attribute("b", &"y".repeat(32_000)),
+                attribute("c", &"z".repeat(2_000)),
+            ],
+        ),
+        line_of(at, own, "the last line", Vec::new()),
+    ]
+}
+
+#[tokio::test]
+async fn client_telemetry_018_a_log_record_keeps_its_attributes_flattened_within_loki_s_limits() {
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = now(&database).await;
+    let window = (
+        nanoseconds(&at) - 60_000_000_000,
+        nanoseconds(&at) + 60_000_000_000,
+    );
+    let records = attributes_of_each_shape(&at, (&trace, &span));
+    let batch = logs_of(
+        vec![attribute("service.version", "1.2.3")],
+        &json!({}),
+        records,
+    );
+
+    let failed = failed_to_loki();
+    let lines = stored_of(
+        (&server, &bearer),
+        &batch,
+        (&trace, "the last line"),
+        window,
+    )
+    .await;
+
+    let shaped = stored_with(&lines, "a line of shaped attributes");
+    for (name, value) in [
+        ("attribute_map_b", "a map's value"),
+        ("attribute_map_c_d", "true"),
+        ("attribute_list_0", "first"),
+        ("attribute_list_1", "second"),
+        ("attribute_twice", "the last value"),
+    ] {
+        assert_eq!(shaped[name], value, "{name} in {shaped}");
+    }
+    assert_eq!(
+        shaped[format!("attribute_{}", "n".repeat(54))],
+        "a name of 64 characters",
+        "{shaped}"
+    );
+    assert!(
+        shaped
+            .get(format!("attribute_{}", "m".repeat(55)))
+            .is_none(),
+        "{shaped}"
+    );
+    let long = stored_with(&lines, "a line of a long string");
+    assert_eq!(long["attribute_long"], "x".repeat(32_768));
+    // 10,922 characters of 3 bytes are the most that 32,768 bytes hold.
+    let wide = stored_with(&lines, "a line of a long string of wide characters");
+    assert_eq!(wide["attribute_wide"], "€".repeat(10_922));
+    let attributes_of = |line: &str| {
+        let stored = stored_with(&lines, line);
+        assert!(!stored.is_null(), "no {line} in {lines}");
+        stored
+            .as_object()
+            .expect("a record's fields")
+            .keys()
+            .filter(|name| name.starts_with("attribute_"))
+            .count()
+    };
+    assert_eq!(attributes_of("a line of 100 attributes"), 100);
+    assert_eq!(attributes_of("a line of 130 attributes"), 0);
+    assert_eq!(attributes_of("a line of 60,025 bytes of attributes"), 2);
+    assert_eq!(attributes_of("a line of 66,000 bytes of attributes"), 0);
+    // A record that Loki would have refused alone failed no push.
+    assert_eq!(failed_to_loki(), failed);
+}
+
+#[tokio::test]
+async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_that_loki_takes() {
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = now(&database).await;
+    let window = (
+        nanoseconds(&at) - 60_000_000_000,
+        nanoseconds(&at) + 60_000_000_000,
+    );
+    let record = |body: Value, severity: &str| {
+        json!({
+            "timeUnixNano": at, "body": body, "severityText": severity, "traceId": trace,
+            "spanId": span,
+        })
+    };
+    let records = vec![
+        record(
+            json!({ "kvlistValue": { "values": [
+                attribute("b", "2"),
+                { "key": "a", "value": { "arrayValue": { "values": [
+                    { "intValue": "1" }, { "boolValue": true },
+                ] } } },
+            ] } }),
+            "INFO",
+        ),
+        record(json!({ "bytesValue": "AQID" }), "INFO"),
+        // A map that holds a double that is NaN, which `String` can't write.
+        record(
+            json!({ "kvlistValue": { "values": [
+                { "key": "nan", "value": { "doubleValue": "NaN" } },
+            ] } }),
+            "a severity of a body that is NaN",
+        ),
+        // Lines past the 262,144 bytes that Loki takes, of one byte and of three to a character.
+        record(json!({ "stringValue": "L".repeat(300_000) }), "INFO"),
+        record(json!({ "stringValue": "€".repeat(100_000) }), "INFO"),
+        // A severity of 30 characters of 3 bytes each, past 64 bytes.
+        record(
+            json!({ "stringValue": "a line of a long severity" }),
+            &"€".repeat(30),
+        ),
+        record(json!({ "stringValue": "the last line" }), "INFO"),
+    ];
+    let batch = logs_of(
+        vec![attribute("service.version", "1.2.3")],
+        &json!({}),
+        records,
+    );
+
+    let failed = failed_to_loki();
+    let lines = stored_of(
+        (&server, &bearer),
+        &batch,
+        (&trace, "the last line"),
+        window,
+    )
+    .await;
+
+    let held: Vec<String> = lines_in(&lines).into_iter().map(|(_, line)| line).collect();
+    for line in [
+        r#"{"a":[1,true],"b":"2"}"#.to_owned(),
+        "010203".to_owned(),
+        String::new(),
+        "L".repeat(262_144),
+        // 87,381 characters of 3 bytes are the most that 262,144 bytes hold.
+        "€".repeat(87_381),
+    ] {
+        assert!(
+            held.contains(&line),
+            "no line of {} bytes in {held:?}",
+            line.len()
+        );
+    }
+    assert_eq!(
+        stored_with(&lines, "")["severity_text"],
+        "a severity of a body that is NaN"
+    );
+    // 21 characters of 3 bytes are the most that 64 bytes hold.
+    assert_eq!(
+        stored_with(&lines, "a line of a long severity")["severity_text"],
+        "€".repeat(21)
+    );
+    assert_eq!(failed_to_loki(), failed);
+}
+
+/// The records that `client_telemetry_020_` sends, of the trace and the span `own`, each at the
+/// minutes from `at`, in nanoseconds since the epoch, that its line names, or of the times that it
+/// names. The record of now comes first, so that those behind it are more than an hour behind the
+/// newest that their stream holds, and the last is `the last line`.
+fn timed_records(at: i128, own: (&str, &str)) -> Vec<Value> {
+    let minutes = |count: i128| (at + count * 60_000_000_000).to_string();
+    let timed = |offset: i128, line: &str| line_of(&minutes(offset), own, line, Vec::new());
+    vec![
+        timed(0, "a line of now"),
+        timed(-120, "a line of two hours ago"),
+        timed(-31, "a line of 31 minutes ago"),
+        timed(-29, "a line of 29 minutes ago"),
+        timed(4, "a line of 4 minutes ahead"),
+        timed(6, "a line of 6 minutes ahead"),
+        timed(15, "a line of 15 minutes ahead"),
+        json!({
+            "observedTimeUnixNano": minutes(-120), "traceId": own.0, "spanId": own.1,
+            "body": { "stringValue": "a line of an observed time alone, two hours ago" },
+        }),
+        json!({
+            "traceId": own.0, "spanId": own.1,
+            "body": { "stringValue": "a line of no time" },
+        }),
+        timed(0, "the last line"),
+    ]
+}
+
+#[tokio::test]
+async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_moment_it_arrives() {
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = nanoseconds(&now(&database).await);
+    let minutes = |count: i128| at + count * 60_000_000_000;
+    let batch = logs_of(
+        vec![attribute("service.version", "1.2.3")],
+        &json!({}),
+        timed_records(at, (&trace, &span)),
+    );
+
+    let failed = failed_to_loki();
+    let lines = stored_of(
+        (&server, &bearer),
+        &batch,
+        (&trace, "the last line"),
+        (minutes(-150), minutes(30)),
+    )
+    .await;
+    let after = nanoseconds(&now(&database).await);
+
+    let held = lines_in(&lines);
+    let moment_of = |line: &str| {
+        let found = held
+            .iter()
+            .find(|(_, held)| held == line)
+            .map(|(at, _)| *at);
+        assert!(found.is_some(), "no {line} in {lines}");
+        found.expect("a line of the batch")
+    };
+    // Those within the window keep their time, and no client_time.
+    for (offset, line) in [
+        (0, "a line of now"),
+        (-29, "a line of 29 minutes ago"),
+        (4, "a line of 4 minutes ahead"),
+    ] {
+        assert_eq!(moment_of(line), minutes(offset), "{line}");
+        assert!(
+            stored_with(&lines, line).get("client_time").is_none(),
+            "{line}"
+        );
+    }
+    // Those outside it take the moment that the collector took them, and keep their own time.
+    for (time, line) in [
+        (minutes(-120), "a line of two hours ago"),
+        (minutes(-31), "a line of 31 minutes ago"),
+        (minutes(6), "a line of 6 minutes ahead"),
+        (minutes(15), "a line of 15 minutes ahead"),
+        (
+            minutes(-120),
+            "a line of an observed time alone, two hours ago",
+        ),
+    ] {
+        let moment = moment_of(line);
+        assert!(
+            at <= moment && moment <= after,
+            "{line} at {moment}, sent from {at} to {after}"
+        );
+        assert_eq!(
+            stored_with(&lines, line)["client_time"],
+            time.to_string(),
+            "{line}"
+        );
+    }
+    // A record of neither time is one that Loki stamps.
+    let stamped = moment_of("a line of no time");
+    assert!(at <= stamped && stamped <= after, "{stamped}");
+    assert!(
+        stored_with(&lines, "a line of no time")
+            .get("client_time")
+            .is_none()
+    );
+    assert_eq!(failed_to_loki(), failed);
+}
+
+/// `text` with each byte but an ASCII letter or digit written as `%` and its two hexadecimal
+/// digits, as a URL's query holds it.
+fn percent_encoded(text: &str) -> String {
+    text.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
+
+/// Appends `value` to `bytes` as the protocol's binary encoding writes a number: in groups of 7
+/// bits, the lowest first, each but the last with its highest bit set.
+fn varint(mut value: usize, bytes: &mut Vec<u8>) {
+    while value >= 0x80 {
+        bytes.push(u8::try_from(value % 0x80).expect("7 bits") | 0x80);
+        value /= 0x80;
+    }
+    bytes.push(u8::try_from(value).expect("7 bits"));
+}
+
+/// The field `number` of the protocol's binary encoding, which holds `content`.
+fn field(number: u8, content: &[u8]) -> Vec<u8> {
+    let mut bytes = vec![(number << 3) | 2];
+    varint(content.len(), &mut bytes);
+    bytes.extend_from_slice(content);
+    bytes
+}
+
+/// A batch of log records, in the protocol's binary encoding, of a resource that names `CLIENT`
+/// and `version`, which holds as many as 1,048,576 bytes hold of the smallest records that the
+/// collector keeps, and how many: each holds one attribute, of no name and no value, which takes 4
+/// bytes of the batch.
+fn smallest_records(version: &str) -> (Vec<u8>, usize) {
+    // A string attribute: its key, field 1, and its value, field 2, whose string is field 1.
+    let named = |key: &str, value: &str| {
+        field(
+            1,
+            &[
+                field(1, key.as_bytes()),
+                field(2, &field(1, value.as_bytes())),
+            ]
+            .concat(),
+        )
+    };
+    // The resource, field 1 of a resource's logs, holds its attributes in field 1.
+    let resource = field(
+        1,
+        &[
+            named("service.name", CLIENT),
+            named("service.version", version),
+        ]
+        .concat(),
+    );
+    // A record holds an attribute in field 6, and a scope's logs a record in field 2.
+    let record = field(2, &field(6, &[]));
+    let mut count = (1_048_576 - resource.len()) / record.len();
+    let batch = |count: usize| {
+        let scope = field(2, &record.repeat(count));
+        field(1, &[resource.clone(), scope].concat())
+    };
+    while batch(count).len() > 1_048_576 {
+        count -= 1;
+    }
+    (batch(count), count)
+}
+
+#[tokio::test]
+async fn client_telemetry_021_a_batch_of_the_most_records_that_repeat_the_most_reaches_loki_whole()
+{
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    // A version of the 32 bytes that the collector keeps, of this test alone.
+    let (version, _) = ids();
+    let (batch, count) = smallest_records(&version);
+    let length = batch.len().to_string();
+
+    let failed = failed_to_loki();
+    let response = http_exchange(
+        server.address(PORT),
+        "POST",
+        "/v1/users/me/telemetry/logs",
+        &[
+            ("Authorization", bearer.as_str()),
+            ("Content-Type", "application/x-protobuf"),
+            ("Content-Length", &length),
+        ],
+        &batch,
+    )
+    .await
+    .expect("an answer");
+    // Loki stamps each record as it takes it, as it holds no time.
+    let query = format!(
+        "sum(count_over_time({{service_name=\"{CLIENT}\"}} | service_version=\"{version}\" [10m]))"
+    );
+    let counted = fetch_once_it_holds(
+        &format!(
+            "http://loki:3100/loki/api/v1/query?query={}",
+            percent_encoded(&query)
+        ),
+        &format!("\"{count}\""),
+    );
+
+    assert!(response.starts_with("HTTP/1.1 200 "), "{response}");
+    assert!(
+        counted.status.success(),
+        "{}\n{}",
+        lossy(&counted),
+        why_nothing_arrived(&server)
+    );
+    assert_eq!(failed_to_loki(), failed);
 }
 
 /// Where the stack's collector serves the series that it adds up from the clients' metrics.
