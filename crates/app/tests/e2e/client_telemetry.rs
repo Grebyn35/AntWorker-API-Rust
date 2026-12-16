@@ -748,6 +748,8 @@ fn shaped_attributes() -> Vec<Value> {
         attribute(&"n".repeat(54), "a name of 64 characters"),
         attribute(&"m".repeat(55), "a name of 65 characters"),
         attribute(&"o".repeat(60), "a name of 70 characters"),
+        // A name of 64 characters that takes 118 bytes, which the bound, of characters, keeps.
+        attribute(&"é".repeat(54), "a name of 64 characters in 118 bytes"),
         nested(
             "p",
             vec![attribute(&"q".repeat(60), "a name of 72 characters")],
@@ -755,16 +757,23 @@ fn shaped_attributes() -> Vec<Value> {
     ]
 }
 
-/// The records that `client_telemetry_018_` sends of each shape of attributes, at `at`, of the
-/// trace and the span `own`, the last of which is `the last line`.
-fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
-    let many = |count: usize| {
-        (0..count)
-            .map(|index| attribute(&format!("k{index}"), "v"))
-            .collect::<Vec<_>>()
-    };
+/// The records of a string of each length that `client_telemetry_018_` sends, at `at`, of the
+/// trace and the span `own`.
+fn strings_of_each_length(at: &str, own: (&str, &str)) -> Vec<Value> {
     vec![
-        line_of(at, own, "a line of shaped attributes", shaped_attributes()),
+        // Strings of 32,768 bytes, which the collector keeps whole, and of 32,769.
+        line_of(
+            at,
+            own,
+            "a line of a string of 32,768 bytes",
+            vec![attribute("s", &"x".repeat(32_768))],
+        ),
+        line_of(
+            at,
+            own,
+            "a line of a string of 32,769 bytes",
+            vec![attribute("s", &"y".repeat(32_769))],
+        ),
         // A string that the collector cuts to 32,768 bytes before it measures them.
         line_of(
             at,
@@ -778,6 +787,25 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
             "a line of a long string of wide characters",
             vec![attribute("wide", &"€".repeat(11_000))],
         ),
+    ]
+}
+
+/// The records that `client_telemetry_018_` sends of each shape of attributes, at `at`, of the
+/// trace and the span `own`, the last of which is `the last line`.
+fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
+    let many = |count: usize| {
+        (0..count)
+            .map(|index| attribute(&format!("k{index}"), "v"))
+            .collect::<Vec<_>>()
+    };
+    let mut records = vec![line_of(
+        at,
+        own,
+        "a line of shaped attributes",
+        shaped_attributes(),
+    )];
+    records.extend(strings_of_each_length(at, own));
+    records.extend([
         // 100 attributes, which it keeps, 101, and 130, past the 128 entries that Loki takes of a
         // record, and one array of 101 items, which it counts once flattened.
         line_of(at, own, "a line of 100 attributes", many(100)),
@@ -847,7 +875,29 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
             "attributes": [attribute("only", "an attribute")],
         }),
         line_of(at, own, "the last line", Vec::new()),
-    ]
+    ]);
+    records
+}
+
+/// Asserts what Loki's answer `lines` holds of the records of [`strings_of_each_length`], and of
+/// the name of 64 characters in 118 bytes of `shaped`, the record of shaped attributes.
+fn strings_were_cut(lines: &str, shaped: &Value) {
+    for (line, kept) in [
+        ("a line of a string of 32,768 bytes", "x".repeat(32_768)),
+        ("a line of a string of 32,769 bytes", "y".repeat(32_768)),
+    ] {
+        assert_eq!(stored_with(lines, line)["attribute_s"], kept, "{line}");
+    }
+    // Loki writes the run of `.` and `é` as one `_`.
+    assert_eq!(
+        shaped["attribute_"], "a name of 64 characters in 118 bytes",
+        "{shaped}"
+    );
+    let long = stored_with(lines, "a line of a long string");
+    assert_eq!(long["attribute_long"], "x".repeat(32_768));
+    // 10,922 characters of 3 bytes are the most that 32,768 bytes hold.
+    let wide = stored_with(lines, "a line of a long string of wide characters");
+    assert_eq!(wide["attribute_wide"], "€".repeat(10_922));
 }
 
 #[tokio::test]
@@ -898,11 +948,7 @@ async fn client_telemetry_018_a_log_record_keeps_its_attributes_flattened_within
     ] {
         assert!(shaped.get(&dropped).is_none(), "{dropped} in {shaped}");
     }
-    let long = stored_with(&lines, "a line of a long string");
-    assert_eq!(long["attribute_long"], "x".repeat(32_768));
-    // 10,922 characters of 3 bytes are the most that 32,768 bytes hold.
-    let wide = stored_with(&lines, "a line of a long string of wide characters");
-    assert_eq!(wide["attribute_wide"], "€".repeat(10_922));
+    strings_were_cut(&lines, &shaped);
     let attributes_of = |line: &str| {
         let stored = stored_with(&lines, line);
         assert!(!stored.is_null(), "no {line} in {lines}");
