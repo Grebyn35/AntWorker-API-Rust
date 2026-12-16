@@ -1407,7 +1407,8 @@ fn client_telemetry_021_the_collector_sends_each_batch_of_log_records_alone_one_
     )
     .expect("YAML");
     let pipeline = &clients["service"]["pipelines"]["logs/clients"];
-    // No processor joins batches: a batch processor's name is `batch`, or starts with `batch/`.
+    // No batch processor joins batches: such a processor's name is `batch`, or starts with
+    // `batch/`.
     let processors = pipeline["processors"].as_array().expect("processors");
     assert!(
         processors.iter().all(|name| {

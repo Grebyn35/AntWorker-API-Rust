@@ -14,8 +14,8 @@ server:
   http_listen_port: 3100
   # part: client_telemetry
   # The largest message from the distributor to the ingester, which holds what Loki writes of a
-  # push's records: a push of one of the clients' batches makes one of up to about 30 MiB, past
-  # the default of 4 MiB, at which Loki answers 503.
+  # push's records: a push of one of the clients' batches of the smallest records made one of
+  # 25,161,079 bytes (ADR-0284), past the default of 4 MiB, at which Loki answers 503.
   grpc_server_max_recv_msg_size: 67108864
   grpc_server_max_send_msg_size: 67108864
   # end part: client_telemetry

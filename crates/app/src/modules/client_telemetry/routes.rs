@@ -158,8 +158,9 @@ async fn send_traces(
 /// 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012). It writes `attribute.` before the name of
 /// each attribute of a record, so none takes the name of a field that the reference deployment's
 /// Loki writes of the record (CLIENT_TELEMETRY-017), and keeps nothing of its scope. It bounds
-/// what it keeps of each record, its attributes among it, at a time that Loki takes, and sends
-/// the batch to Loki as a push of its own (CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-021).
+/// what it keeps of each record and of its attributes, gives a record a time that Loki takes, and
+/// sends the batch to the deployment's store of log records, Loki or a managed backend, as a push
+/// of its own (CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-021).
 /// `client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one
 /// that isn't the protocol's request (CLIENT_TELEMETRY-009).
 #[utoipa::path(
