@@ -119,7 +119,7 @@
     {
       "type": "timeseries",
       "title": "How many bytes of each signal does the collector take from the replicas a minute?",
-      "description": "The bytes a minute, inflated, of the batches that the collector took from every replica together, by signal, over the last 5 minutes (CLIENT_TELEMETRY-013). Tempo and Loki take in no more of the clients' spans and log records than those batches hold, since the collector drops what its configuration doesn't list. Of the clients' metrics, Prometheus stores the series that the collector adds up, at each scrape, whatever bytes their batches held.",
+      "description": "The bytes a minute, inflated, of the batches that the collector took from every replica together, by signal, over the last 5 minutes (CLIENT_TELEMETRY-013). Tempo and Loki take in no spans and log records of the clients but those that these batches hold, since the collector drops what its configuration doesn't list, each in an encoding of its own, which isn't byte for byte a batch's. Of the clients' metrics, Prometheus stores the series that the collector adds up, at each scrape, whatever bytes their batches held.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

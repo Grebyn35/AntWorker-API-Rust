@@ -402,19 +402,24 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
             "attributes": attributes,
         })
     };
-    // One batch: a record whose attributes name the other trace and span, one whose attribute's
-    // name is empty, which Loki can't write, and one of no attribute.
+    // One batch: a record whose attributes take the names of fields that Loki keeps of the
+    // record, of its scope and of its resource, one whose attribute's name is empty, which Loki
+    // can't write, and one of no attribute, under a scope with attributes that take the names of
+    // the record's fields, and one whose name is empty.
     let batch = json!({ "resourceLogs": [{
         "resource": resource(Some(CLIENT)),
         "scopeLogs": [{
             "scope": { "name": "client", "attributes": [
                 attribute("trace_id", &scope_trace),
                 attribute("span_id", &scope_span),
+                attribute("", "a nameless attribute of the scope"),
             ] },
             "logRecords": [
                 record("a line that names another trace", vec![
                     attribute("trace_id", &named_trace),
                     attribute("span_id", &named_span),
+                    attribute("scope.name", "another scope"),
+                    attribute("service.version", "another version"),
                 ]),
                 record("a line with a nameless attribute", vec![attribute("", "nameless")]),
                 record("a line of no attribute", Vec::new()),
@@ -445,14 +450,19 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
     let named = stored_with(&lines, "a line that names another trace");
     assert!(!named.is_null(), "{lines}");
     for (name, value) in [
-        ("trace_id", &trace),
-        ("span_id", &span),
-        ("attribute_trace_id", &named_trace),
-        ("attribute_span_id", &named_span),
-        ("scope_attribute_trace_id", &scope_trace),
-        ("scope_attribute_span_id", &scope_span),
+        ("trace_id", trace.as_str()),
+        ("span_id", span.as_str()),
+        ("scope_name", "client"),
+        ("service_version", "1.2.3"),
+        ("attribute_trace_id", named_trace.as_str()),
+        ("attribute_span_id", named_span.as_str()),
+        ("attribute_scope_name", "another scope"),
+        ("attribute_service_version", "another version"),
+        ("scope_attribute_trace_id", scope_trace.as_str()),
+        ("scope_attribute_span_id", scope_span.as_str()),
+        ("scope_attribute_", "a nameless attribute of the scope"),
     ] {
-        assert_eq!(named[name], value.as_str(), "{name} in {named}");
+        assert_eq!(named[name], value, "{name} in {named}");
     }
     // The record whose attribute Loki couldn't name is kept, and keeps neither other record of its
     // batch from Loki.
