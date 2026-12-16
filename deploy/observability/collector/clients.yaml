@@ -70,7 +70,7 @@ processors:
   # client's name and version alone, and nothing of its scope, as a metric keeps nothing of its
   # library (CLIENT_TELEMETRY-018, ADR-0284).
   #
-  # A log record keeps each attribute of its own under `attribute.` and its name. Loki writes
+  # The collector writes `attribute.` before the name of each attribute of a log record. Loki writes
   # fields of the record, such as trace_id, beside its attributes, keeps one value of a name that
   # two take, and refuses the whole push that holds a name that it can't write, such as an empty
   # one (CLIENT_TELEMETRY-017, ADR-0283). Loki keeps them under names that start with

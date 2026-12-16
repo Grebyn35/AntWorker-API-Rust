@@ -963,9 +963,6 @@ fn bodies_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
             ] } }),
             "a severity of a body that is NaN",
         ),
-        // Lines past the 262,144 bytes that Loki takes, of one byte and of three to a character.
-        record(json!({ "stringValue": "L".repeat(300_000) }), "INFO"),
-        record(json!({ "stringValue": "€".repeat(100_000) }), "INFO"),
         // A map whose JSON passes 262,144 bytes, which the collector cuts once it is a string.
         record(
             json!({ "kvlistValue": { "values": [attribute("a", &"x".repeat(300_000))] } }),
@@ -1020,9 +1017,6 @@ async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_tha
         r#"{"a":[1,true],"b":"2"}"#.to_owned(),
         "010203".to_owned(),
         String::new(),
-        "L".repeat(262_144),
-        // 87,381 characters of 3 bytes are the most that 262,144 bytes hold.
-        "€".repeat(87_381),
         // The map's JSON, `{"a":"` and as many `x` as make 262,144 bytes.
         format!(r#"{{"a":"{}"#, "x".repeat(262_138)),
     ] {
@@ -1047,6 +1041,52 @@ async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_tha
             stored_with(&lines, line)["severity_text"],
             severity,
             "{line}"
+        );
+    }
+    assert_eq!(failed_to_loki(), failed);
+}
+
+#[tokio::test]
+async fn client_telemetry_019_a_line_past_262_144_bytes_is_cut_at_a_character_s_end() {
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = now(&database).await;
+    let window = (
+        nanoseconds(&at) - 60_000_000_000,
+        nanoseconds(&at) + 60_000_000_000,
+    );
+    let line = |text: String| line_of(&at, (&trace, &span), &text, Vec::new());
+    // A line of 262,144 bytes, which the collector keeps whole, one of 262,145, and one of 87,382
+    // characters of 3 bytes each, 262,146 bytes, past the 262,144 that Loki takes.
+    let batch = logs_of(
+        vec![attribute("service.version", "1.2.3")],
+        &json!({}),
+        vec![
+            line("K".repeat(262_144)),
+            line("L".repeat(262_145)),
+            line("€".repeat(87_382)),
+            line("the last line".to_owned()),
+        ],
+    );
+
+    let failed = failed_to_loki();
+    let lines = stored_of(
+        (&server, &bearer),
+        &batch,
+        (&trace, "the last line"),
+        window,
+    )
+    .await;
+
+    let held: Vec<String> = lines_in(&lines).into_iter().map(|(_, line)| line).collect();
+    // 87,381 characters of 3 bytes are the most that 262,144 bytes hold.
+    for line in ["K".repeat(262_144), "L".repeat(262_144), "€".repeat(87_381)] {
+        assert!(
+            held.contains(&line),
+            "no line of {} bytes among lines of {:?} bytes",
+            line.len(),
+            held.iter().map(String::len).collect::<Vec<_>>()
         );
     }
     assert_eq!(failed_to_loki(), failed);
@@ -1267,6 +1307,9 @@ async fn client_telemetry_021_a_batch_of_the_most_records_that_repeat_the_most_r
     let (batch, count) = smallest_records(&version);
     let length = batch.len().to_string();
 
+    // The batch takes the user's budget of a minute, so the batch after it is another user's.
+    let another = consenting_user(server.address(PORT), "grace@example.com").await;
+
     let failed = failed_to_loki();
     let response = http_exchange(
         server.address(PORT),
@@ -1293,8 +1336,6 @@ async fn client_telemetry_021_a_batch_of_the_most_records_that_repeat_the_most_r
         &format!("\"{count}\""),
     );
 
-    // The batch takes the user's budget of a minute, so the batch after it is another user's.
-    let another = consenting_user(server.address(PORT), "grace@example.com").await;
     after_the_batch(&server, &another).await;
 
     assert!(response.starts_with("HTTP/1.1 200 "), "{response}");
@@ -1333,6 +1374,7 @@ fn client_telemetry_021_the_collector_sends_each_batch_of_log_records_alone_one_
     for exporter in pipeline["exporters"].as_array().expect("exporters") {
         let queue =
             &clients["exporters"][exporter.as_str().expect("an exporter's name")]["sending_queue"];
+        assert_ne!(queue["enabled"], false, "{exporter}");
         assert_eq!(queue["num_consumers"], 1, "{exporter}");
         assert!(queue.get("batch").is_none(), "{exporter}");
     }
