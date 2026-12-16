@@ -34,8 +34,11 @@ ADD --checksum=sha256:372996c5080b9f7f74c6c4b888af414fd3eb392264b4e8a96bd519d953
 # packages, whose library the server and psql load, come from Debian's security updates at
 # 3.5.10-1~deb13u1, which fixes CVE-2026-84786, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692,
 # CVE-2026-107493, CVE-2026-107494, CVE-2026-107496, CVE-2026-121482 and CVE-2026-124709, rated
-# high, in the 3.5.7-1~deb13u3 that the build holds. The build fails once the official image holds
-# one of the four fixes, so each leaves the install with the update of the digest that brings it.
+# high, in the 3.5.7-1~deb13u3 that the build holds. The two packages of shadow, passwd and
+# login.defs, come from Debian's security updates at 1:4.17.5-0+deb13u1, which fixes
+# CVE-2026-150246, rated high, in the 1:4.17.4-2 that the build holds. The build fails once the
+# official image holds one of the five fixes, so each leaves the install with the update of the
+# digest that brings it.
 RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zlib1g)" ge 1:1.3.dfsg+really1.3.1-1+deb13u1; then \
         echo "postgres:18.6 holds zlib1g 1.3.1-1+deb13u1 or later: remove it from this install" >&2; exit 1; \
     fi \
@@ -48,11 +51,15 @@ RUN if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' zl
     && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' libssl3t64)" ge 3.5.10-1~deb13u1; then \
         echo "postgres:18.6 holds libssl3t64 3.5.10-1~deb13u1 or later: remove OpenSSL's packages from this install" >&2; exit 1; \
     fi \
+    && if dpkg --compare-versions "$(dpkg-query --show --showformat='${Version}' passwd)" ge 1:4.17.5-0+deb13u1; then \
+        echo "postgres:18.6 holds passwd 1:4.17.5-0+deb13u1 or later: remove shadow's packages from this install" >&2; exit 1; \
+    fi \
     && apt-get update \
     && apt-get install --yes --no-install-recommends pgbackrest=2.59.3-1.pgdg13+1 ca-certificates=20250419+deb13u1 jq=1.7.1-6+deb13u4 zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
         libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 libc-l10n=2.41-12+deb13u6 locales=2.41-12+deb13u6 \
         libkrb5-3=1.21.3-5+deb13u2 libgssapi-krb5-2=1.21.3-5+deb13u2 libk5crypto3=1.21.3-5+deb13u2 libkrb5support0=1.21.3-5+deb13u2 \
         libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 openssl-provider-legacy=3.5.10-1~deb13u1 \
+        passwd=1:4.17.5-0+deb13u1 login.defs=1:4.17.5-0+deb13u1 \
     && rm -rf /var/lib/apt/lists/* /var/log/apt /var/log/dpkg.log /var/cache/apt/*.bin
 
 COPY pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
