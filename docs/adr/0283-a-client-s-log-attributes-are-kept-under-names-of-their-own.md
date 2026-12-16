@@ -34,4 +34,4 @@ The collector's pipeline of clients' log records writes `attribute.` before the 
 
 ## Status
 
-Proposed.
+Accepted.
