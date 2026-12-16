@@ -10,6 +10,8 @@ The telemetry proxy's budgets count the bytes of the clients' batches (ADR-0176)
 
 The collector merges the clients' log records of several users into one push, so one user's batch could fail the push of others, and open a ticket at will.
 
+ADR-0283 keeps the attributes of a client's log record's scope under names that start with `scope.attribute.`, so that Loki keeps them apart from its fields. This record changes that point: Loki writes them on each record of the scope.
+
 The owner decided, asked in the session that builds this change, that a client's log record keeps nothing of its scope, and that a record whose time Loki would refuse is kept at the moment that the collector takes it, with its own time beside it.
 
 The alternatives were:
@@ -23,15 +25,15 @@ The alternatives were:
 
 ## Decision
 
-The collector's pipeline of clients' log records bounds what Loki counts of each record, and sends each batch to Loki as a push of its own, one at a time (CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-021). It keeps, of a record's resource, its `service.name` and the first 32 bytes of a `service.version` that is a string, and nothing of its scope. It drops a record that holds neither a body nor an attribute. It flattens a record's attributes, as Loki would, drops each whose name, with the prefix of ADR-0283, is longer than 64 characters, cuts each string to 32,768 bytes, and keeps none of a record's attributes that are more than 100, or that take more than 61,440 bytes as `name=value` pairs. It cuts a severity's text to 64 bytes, and a line to 262,144 bytes, once it has written a body that isn't a string as one. It keeps a record's time from 30 minutes before the moment it takes the record to 5 minutes after it, and gives a record outside that window the moment, with the record's own time as `client_time`.
+The collector's pipeline of clients' log records bounds what Loki counts of each record, and sends each batch to Loki as a push of its own, one at a time (CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-021). It keeps, of a record's resource, its `service.name` and a `service.version` that is a string, cut to its first 32 bytes at a character's end, and nothing of its scope. It drops a record that holds neither a body nor an attribute. It flattens a record's attributes, as Loki would, drops each whose name, with the prefix of ADR-0283, is longer than 64 characters, cuts each string to 32,768 bytes, and keeps none of a record's attributes that are more than 100, or that take more than 61,440 bytes as `name=value` pairs. It cuts a severity's text to 64 bytes, and a line to 262,144 bytes, once it has written a body that isn't a string as one. It keeps a record's time from 30 minutes before the moment it takes the record to 5 minutes after it, and gives a record outside that window the moment, with the record's own time as `client_time`, and a record of no time the moment too.
 
 So Loki counts a record at most 15 times the bytes that it takes in its batch, and refuses no record alone. Loki's configuration sets the limits that the collector's bounds stay within, a message of 64 MiB between its distributor and its ingester, and a rate and a burst that take the clients' bound at the default budgets beside the API's own records.
 
-This changes one point of ADR-0283: a scope's attributes, which it kept under `scope.attribute.`, are no longer kept. The rest of ADR-0283 holds.
+This changes the point of ADR-0283 that its Context names: a scope's attributes are no longer kept. The rest of ADR-0283 holds.
 
 ## Consequences
 
-- A batch that the budgets take makes Loki refuse neither one of its records nor its push, and a push holds the records of one user's batch alone. The collector counts a record as failed where Loki took none of its push: Loki is down, its disk is full, its limits are lower than the collector's bounds, as a managed backend's may be, or more than the bound arrives.
+- A batch that the budgets take makes Loki refuse neither one of its records nor its push, and a push holds the records of one user's batch alone. The collector counts a record as failed where Loki refused its push, or didn't answer it, each time the collector sent it: Loki is down, its disk is full, more than the bound arrives, or its limits are lower than the collector's bounds, as a managed backend's may be, where Loki may refuse a record alone and keep the push's others.
 - The bound depends on the budgets and on how many replicas forward: a deployment that raises either raises Loki's rate and burst with it, as observability.md works out.
 - What a client's log record keeps in Loki changes: no scope; a version of 33 bytes or more cut, one that isn't a string dropped; an array's items each under its index, as `attribute_tags_0`, where Loki kept the array as one entry of JSON, so an array of more than 100 items leaves its record no attribute; of two attributes of one name, the last; a body that isn't a string kept as its JSON, or bytes as hexadecimal, and one that can't be written as JSON as an empty line.
 - A line that a client held for more than 30 minutes is shown at the moment that the collector took it, and `client_time` says when the client wrote it.

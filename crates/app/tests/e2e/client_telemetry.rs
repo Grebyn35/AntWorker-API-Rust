@@ -11,7 +11,7 @@
 //! protocol's request, which the stack's collector refuses, answers 400
 //! `client_telemetry.batch_refused` (CLIENT_TELEMETRY-009).
 
-use std::{net::SocketAddr, process::Output, time::Duration};
+use std::{net::SocketAddr, path::Path, process::Output, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -497,10 +497,10 @@ fn failed_to_loki() -> f64 {
         .sum()
 }
 
-/// Sends the batch of log records `batch` as `consenting`'s client, and waits until Loki holds the
-/// line `last` of `trace`, which the batch holds, and so every record of the batch that Loki
-/// keeps: the collector sends a batch to Loki as a push of its own. Returns what Loki holds of
-/// the trace, from `from` to `to`, in nanoseconds since the epoch.
+/// Sends the batch of log records `batch` to `server` with the `Authorization` `bearer`, and waits
+/// until Loki holds the line `last` of `trace`, which the batch holds, and so every record of the
+/// batch that Loki keeps: the collector sends a batch to Loki as a push of its own. Returns what
+/// Loki holds of the trace, from `from` to `to`, in nanoseconds since the epoch.
 async fn stored_of(
     (server, bearer): (&Container, &str),
     batch: &Value,
@@ -576,21 +576,23 @@ fn logs_of(versions: Vec<Value>, scope: &Value, records: Vec<Value>) -> Value {
     }] })
 }
 
-#[tokio::test]
-async fn client_telemetry_018_a_log_record_keeps_nothing_of_its_scope_and_32_bytes_of_its_version()
-{
-    let database = TestDatabase::empty().await;
-    let (server, bearer) = forwarding(&database).await;
-    let (trace, span) = ids();
-    let at = now(&database).await;
-    let window = (
-        nanoseconds(&at) - 60_000_000_000,
-        nanoseconds(&at) + 60_000_000_000,
-    );
-    // A version of 20 characters of 3 bytes each, of which the collector keeps the 10 within its
-    // first 32 bytes; one that is a number; and a version named twice, of which it reads the first.
+/// The batch that `client_telemetry_018_` sends of each version, at `at`, of the trace and the span
+/// `own`: a resource of each, with a scope, a record whose line names the version, and one of
+/// neither a body nor an attribute.
+fn versioned_batch(at: &str, own: (&str, &str)) -> Value {
+    // A version of 32 bytes, which the collector keeps whole, one of 33, of which it keeps 32, one
+    // of 20 characters of 3 bytes each, of which it keeps the 10 within its first 32 bytes, one
+    // that is a number, and a version named twice, of which it reads the first.
     let mut resources = Vec::new();
     for (versions, line) in [
+        (
+            vec![attribute("service.version", &"v".repeat(32))],
+            "a line of a version of 32 bytes",
+        ),
+        (
+            vec![attribute("service.version", &"w".repeat(33))],
+            "a line of a version of 33 bytes",
+        ),
         (
             vec![attribute("service.version", &"€".repeat(20))],
             "a line of a long version",
@@ -611,14 +613,28 @@ async fn client_telemetry_018_a_log_record_keeps_nothing_of_its_scope_and_32_byt
             "name": "a logger", "version": "4.5.6", "droppedAttributesCount": 3,
             "attributes": [attribute("module", "settings")],
         });
-        let mut records = vec![line_of(&at, (&trace, &span), line, Vec::new())];
+        let mut records = vec![line_of(at, own, line, Vec::new())];
         // A record of neither a body nor an attribute, which the collector drops.
         records.push(
-            json!({ "timeUnixNano": at, "traceId": trace, "spanId": span, "severityNumber": 9 }),
+            json!({ "timeUnixNano": at, "traceId": own.0, "spanId": own.1, "severityNumber": 9 }),
         );
         resources.push(logs_of(versions, &scope, records)["resourceLogs"][0].clone());
     }
-    let batch = json!({ "resourceLogs": resources });
+    json!({ "resourceLogs": resources })
+}
+
+#[tokio::test]
+async fn client_telemetry_018_a_log_record_keeps_nothing_of_its_scope_and_32_bytes_of_its_version()
+{
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = now(&database).await;
+    let window = (
+        nanoseconds(&at) - 60_000_000_000,
+        nanoseconds(&at) + 60_000_000_000,
+    );
+    let batch = versioned_batch(&at, (&trace, &span));
 
     let failed = failed_to_loki();
     let lines = stored_of(
@@ -629,19 +645,23 @@ async fn client_telemetry_018_a_log_record_keeps_nothing_of_its_scope_and_32_byt
     )
     .await;
 
-    // The trace holds the three lines alone: no record of neither a body nor an attribute.
+    // The trace holds the five lines alone: no record of neither a body nor an attribute.
     let mut held: Vec<String> = lines_in(&lines).into_iter().map(|(_, line)| line).collect();
     held.sort();
     assert_eq!(
         held,
         [
             "a line of a long version",
+            "a line of a version of 32 bytes",
+            "a line of a version of 33 bytes",
             "a line of a version that is a number",
             "a line of two versions"
         ],
         "{lines}"
     );
     for (line, version) in [
+        ("a line of a version of 32 bytes", Some("v".repeat(32))),
+        ("a line of a version of 33 bytes", Some("w".repeat(32))),
         ("a line of a long version", Some("€".repeat(10))),
         ("a line of a version that is a number", None),
         ("a line of two versions", Some("1.0.0".to_owned())),
@@ -665,6 +685,38 @@ async fn client_telemetry_018_a_log_record_keeps_nothing_of_its_scope_and_32_byt
     assert_eq!(failed_to_loki(), failed);
 }
 
+/// The attributes of the record of shaped attributes that `client_telemetry_018_` sends: a map,
+/// an array, a name given twice, and names of 64 characters and longer, with `attribute.`.
+fn shaped_attributes() -> Vec<Value> {
+    let nested = |key: &str, values: Vec<Value>| json!({ "key": key, "value": { "kvlistValue": { "values": values } } });
+    vec![
+        nested(
+            "map",
+            vec![
+                attribute("b", "a map's value"),
+                nested(
+                    "c",
+                    vec![json!({ "key": "d", "value": { "boolValue": true } })],
+                ),
+            ],
+        ),
+        json!({ "key": "list", "value": { "arrayValue": { "values": [
+            { "stringValue": "first" }, { "stringValue": "second" },
+        ] } } }),
+        attribute("twice", "the first value"),
+        attribute("twice", "the last value"),
+        // With `attribute.`, a name of 64 characters, two longer, and one that only its
+        // map's name makes longer, once flattened.
+        attribute(&"n".repeat(54), "a name of 64 characters"),
+        attribute(&"m".repeat(55), "a name of 65 characters"),
+        attribute(&"o".repeat(60), "a name of 70 characters"),
+        nested(
+            "p",
+            vec![attribute(&"q".repeat(60), "a name of 72 characters")],
+        ),
+    ]
+}
+
 /// The records that `client_telemetry_018_` sends of each shape of attributes, at `at`, of the
 /// trace and the span `own`, the last of which is `the last line`.
 fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
@@ -674,32 +726,13 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
             .collect::<Vec<_>>()
     };
     vec![
-        line_of(
-            at,
-            own,
-            "a line of shaped attributes",
-            vec![
-                json!({ "key": "map", "value": { "kvlistValue": { "values": [
-                attribute("b", "a map's value"),
-                { "key": "c", "value": { "kvlistValue": { "values": [
-                    { "key": "d", "value": { "boolValue": true } },
-                ] } } },
-            ] } } }),
-                json!({ "key": "list", "value": { "arrayValue": { "values": [
-                { "stringValue": "first" }, { "stringValue": "second" },
-            ] } } }),
-                attribute("twice", "the first value"),
-                attribute("twice", "the last value"),
-                // With `attribute.`, a name of 64 characters, and one of 65.
-                attribute(&"n".repeat(54), "a name of 64 characters"),
-                attribute(&"m".repeat(55), "a name of 65 characters"),
-            ],
-        ),
+        line_of(at, own, "a line of shaped attributes", shaped_attributes()),
+        // A string that the collector cuts to 32,768 bytes before it measures them.
         line_of(
             at,
             own,
             "a line of a long string",
-            vec![attribute("long", &"x".repeat(40_000))],
+            vec![attribute("long", &"x".repeat(70_000))],
         ),
         line_of(
             at,
@@ -707,19 +740,38 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
             "a line of a long string of wide characters",
             vec![attribute("wide", &"€".repeat(11_000))],
         ),
-        // 100 attributes, which it keeps, and 130, past the 128 entries that Loki takes of a
-        // record.
+        // 100 attributes, which it keeps, 101, and 130, past the 128 entries that Loki takes of a
+        // record, and one array of 101 items, which it counts once flattened.
         line_of(at, own, "a line of 100 attributes", many(100)),
+        line_of(at, own, "a line of 101 attributes", many(101)),
         line_of(at, own, "a line of 130 attributes", many(130)),
-        // Attributes that take 60,025 bytes as `name=value` pairs, which it keeps, and ones past
-        // the 65,536 bytes that Loki takes of a record.
         line_of(
             at,
             own,
-            "a line of 60,025 bytes of attributes",
+            "a line of an array of 101 items",
+            vec![json!({ "key": "items", "value": { "arrayValue": {
+                "values": vec![json!({ "stringValue": "an item" }); 101],
+            } } })],
+        ),
+        // Attributes that take 61,440 bytes as `name=value` pairs, `attribute.a=`, 32,768 bytes,
+        // a space, `attribute.b=` and 28,647 bytes, which it keeps, a byte more, and ones past the
+        // 65,536 bytes that Loki takes of a record.
+        line_of(
+            at,
+            own,
+            "a line of 61,440 bytes of attributes",
             vec![
-                attribute("a", &"x".repeat(30_000)),
-                attribute("b", &"y".repeat(30_000)),
+                attribute("a", &"x".repeat(32_768)),
+                attribute("b", &"y".repeat(28_647)),
+            ],
+        ),
+        line_of(
+            at,
+            own,
+            "a line of 61,441 bytes of attributes",
+            vec![
+                attribute("a", &"x".repeat(32_768)),
+                attribute("b", &"y".repeat(28_648)),
             ],
         ),
         line_of(
@@ -732,6 +784,11 @@ fn attributes_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
                 attribute("c", &"z".repeat(2_000)),
             ],
         ),
+        // A record of an attribute and no body, which it keeps, as an empty line.
+        json!({
+            "timeUnixNano": at, "traceId": own.0, "spanId": own.1,
+            "attributes": [attribute("only", "an attribute")],
+        }),
         line_of(at, own, "the last line", Vec::new()),
     ]
 }
@@ -777,12 +834,13 @@ async fn client_telemetry_018_a_log_record_keeps_its_attributes_flattened_within
         "a name of 64 characters",
         "{shaped}"
     );
-    assert!(
-        shaped
-            .get(format!("attribute_{}", "m".repeat(55)))
-            .is_none(),
-        "{shaped}"
-    );
+    for dropped in [
+        format!("attribute_{}", "m".repeat(55)),
+        format!("attribute_{}", "o".repeat(60)),
+        format!("attribute_p_{}", "q".repeat(60)),
+    ] {
+        assert!(shaped.get(&dropped).is_none(), "{dropped} in {shaped}");
+    }
     let long = stored_with(&lines, "a line of a long string");
     assert_eq!(long["attribute_long"], "x".repeat(32_768));
     // 10,922 characters of 3 bytes are the most that 32,768 bytes hold.
@@ -798,31 +856,37 @@ async fn client_telemetry_018_a_log_record_keeps_its_attributes_flattened_within
             .filter(|name| name.starts_with("attribute_"))
             .count()
     };
-    assert_eq!(attributes_of("a line of 100 attributes"), 100);
-    assert_eq!(attributes_of("a line of 130 attributes"), 0);
-    assert_eq!(attributes_of("a line of 60,025 bytes of attributes"), 2);
-    assert_eq!(attributes_of("a line of 66,000 bytes of attributes"), 0);
+    for (line, kept) in [
+        ("a line of 100 attributes", 100),
+        ("a line of 101 attributes", 0),
+        ("a line of 130 attributes", 0),
+        ("a line of an array of 101 items", 0),
+        ("a line of 61,440 bytes of attributes", 2),
+        ("a line of 61,441 bytes of attributes", 0),
+        ("a line of 66,000 bytes of attributes", 0),
+    ] {
+        assert_eq!(attributes_of(line), kept, "{line}");
+    }
+    // The record of an attribute and no body, kept as an empty line.
+    assert_eq!(
+        stored_with(&lines, "")["attribute_only"],
+        "an attribute",
+        "{lines}"
+    );
     // A record that Loki would have refused alone failed no push.
     assert_eq!(failed_to_loki(), failed);
 }
 
-#[tokio::test]
-async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_that_loki_takes() {
-    let database = TestDatabase::empty().await;
-    let (server, bearer) = forwarding(&database).await;
-    let (trace, span) = ids();
-    let at = now(&database).await;
-    let window = (
-        nanoseconds(&at) - 60_000_000_000,
-        nanoseconds(&at) + 60_000_000_000,
-    );
+/// The records that `client_telemetry_019_` sends of each shape of a body and a severity, at
+/// `at`, of the trace and the span `own`, the last of which is `the last line`.
+fn bodies_of_each_shape(at: &str, own: (&str, &str)) -> Vec<Value> {
     let record = |body: Value, severity: &str| {
         json!({
-            "timeUnixNano": at, "body": body, "severityText": severity, "traceId": trace,
-            "spanId": span,
+            "timeUnixNano": at, "body": body, "severityText": severity, "traceId": own.0,
+            "spanId": own.1,
         })
     };
-    let records = vec![
+    vec![
         record(
             json!({ "kvlistValue": { "values": [
                 attribute("b", "2"),
@@ -843,13 +907,40 @@ async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_tha
         // Lines past the 262,144 bytes that Loki takes, of one byte and of three to a character.
         record(json!({ "stringValue": "L".repeat(300_000) }), "INFO"),
         record(json!({ "stringValue": "€".repeat(100_000) }), "INFO"),
-        // A severity of 30 characters of 3 bytes each, past 64 bytes.
+        // A map whose JSON passes 262,144 bytes, which the collector cuts once it is a string.
+        record(
+            json!({ "kvlistValue": { "values": [attribute("a", &"x".repeat(300_000))] } }),
+            "INFO",
+        ),
+        // Severities of 64 bytes, which it keeps whole, of 65, and of 30 characters of 3 bytes
+        // each.
+        record(
+            json!({ "stringValue": "a line of a severity of 64 bytes" }),
+            &"S".repeat(64),
+        ),
+        record(
+            json!({ "stringValue": "a line of a severity of 65 bytes" }),
+            &"T".repeat(65),
+        ),
         record(
             json!({ "stringValue": "a line of a long severity" }),
             &"€".repeat(30),
         ),
         record(json!({ "stringValue": "the last line" }), "INFO"),
-    ];
+    ]
+}
+
+#[tokio::test]
+async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_that_loki_takes() {
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (trace, span) = ids();
+    let at = now(&database).await;
+    let window = (
+        nanoseconds(&at) - 60_000_000_000,
+        nanoseconds(&at) + 60_000_000_000,
+    );
+    let records = bodies_of_each_shape(&at, (&trace, &span));
     let batch = logs_of(
         vec![attribute("service.version", "1.2.3")],
         &json!({}),
@@ -873,11 +964,14 @@ async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_tha
         "L".repeat(262_144),
         // 87,381 characters of 3 bytes are the most that 262,144 bytes hold.
         "€".repeat(87_381),
+        // The map's JSON, `{"a":"` and as many `x` as make 262,144 bytes.
+        format!(r#"{{"a":"{}"#, "x".repeat(262_138)),
     ] {
         assert!(
             held.contains(&line),
-            "no line of {} bytes in {held:?}",
-            line.len()
+            "no line of {} bytes among lines of {:?} bytes",
+            line.len(),
+            held.iter().map(String::len).collect::<Vec<_>>()
         );
     }
     assert_eq!(
@@ -885,36 +979,51 @@ async fn client_telemetry_019_a_log_record_s_body_and_severity_become_a_line_tha
         "a severity of a body that is NaN"
     );
     // 21 characters of 3 bytes are the most that 64 bytes hold.
-    assert_eq!(
-        stored_with(&lines, "a line of a long severity")["severity_text"],
-        "€".repeat(21)
-    );
+    for (line, severity) in [
+        ("a line of a severity of 64 bytes", "S".repeat(64)),
+        ("a line of a severity of 65 bytes", "T".repeat(64)),
+        ("a line of a long severity", "€".repeat(21)),
+    ] {
+        assert_eq!(
+            stored_with(&lines, line)["severity_text"],
+            severity,
+            "{line}"
+        );
+    }
     assert_eq!(failed_to_loki(), failed);
 }
 
 /// The records that `client_telemetry_020_` sends, of the trace and the span `own`, each at the
-/// minutes from `at`, in nanoseconds since the epoch, that its line names, or of the times that it
+/// seconds from `at`, in nanoseconds since the epoch, that its line names, or at the times that it
 /// names. The record of now comes first, so that those behind it are more than an hour behind the
-/// newest that their stream holds, and the last is `the last line`.
+/// newest that their stream holds, and the last is `the last line`. A window's edge is tried 10
+/// seconds on each side, the nearest that a test comes to the collector's clock.
 fn timed_records(at: i128, own: (&str, &str)) -> Vec<Value> {
-    let minutes = |count: i128| (at + count * 60_000_000_000).to_string();
-    let timed = |offset: i128, line: &str| line_of(&minutes(offset), own, line, Vec::new());
+    let seconds = |count: i128| (at + count * 1_000_000_000).to_string();
+    let timed = |offset: i128, line: &str| line_of(&seconds(offset), own, line, Vec::new());
+    let line = |text: &str| json!({ "stringValue": text });
     vec![
         timed(0, "a line of now"),
-        timed(-120, "a line of two hours ago"),
-        timed(-31, "a line of 31 minutes ago"),
-        timed(-29, "a line of 29 minutes ago"),
-        timed(4, "a line of 4 minutes ahead"),
-        timed(6, "a line of 6 minutes ahead"),
-        timed(15, "a line of 15 minutes ahead"),
+        timed(-7_200, "a line of two hours ago"),
+        timed(-1_810, "a line of 30 minutes and 10 seconds ago"),
+        timed(-1_790, "a line of 29 minutes and 50 seconds ago"),
+        timed(290, "a line of 4 minutes and 50 seconds ahead"),
+        timed(310, "a line of 5 minutes and 10 seconds ahead"),
+        timed(900, "a line of 15 minutes ahead"),
         json!({
-            "observedTimeUnixNano": minutes(-120), "traceId": own.0, "spanId": own.1,
-            "body": { "stringValue": "a line of an observed time alone, two hours ago" },
+            "observedTimeUnixNano": seconds(-7_200), "traceId": own.0, "spanId": own.1,
+            "body": line("a line of an observed time alone, two hours ago"),
         }),
         json!({
+            "observedTimeUnixNano": seconds(-600), "traceId": own.0, "spanId": own.1,
+            "body": line("a line of an observed time alone, 10 minutes ago"),
+        }),
+        json!({
+            "timeUnixNano": seconds(0), "observedTimeUnixNano": seconds(-7_200),
             "traceId": own.0, "spanId": own.1,
-            "body": { "stringValue": "a line of no time" },
+            "body": line("a line of now, observed two hours ago"),
         }),
+        json!({ "traceId": own.0, "spanId": own.1, "body": line("a line of no time") }),
         timed(0, "the last line"),
     ]
 }
@@ -925,7 +1034,7 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
     let (server, bearer) = forwarding(&database).await;
     let (trace, span) = ids();
     let at = nanoseconds(&now(&database).await);
-    let minutes = |count: i128| at + count * 60_000_000_000;
+    let seconds = |count: i128| at + count * 1_000_000_000;
     let batch = logs_of(
         vec![attribute("service.version", "1.2.3")],
         &json!({}),
@@ -937,7 +1046,7 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
         (&server, &bearer),
         &batch,
         (&trace, "the last line"),
-        (minutes(-150), minutes(30)),
+        (seconds(-9_000), seconds(1_800)),
     )
     .await;
     let after = nanoseconds(&now(&database).await);
@@ -951,13 +1060,16 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
         assert!(found.is_some(), "no {line} in {lines}");
         found.expect("a line of the batch")
     };
-    // Those within the window keep their time, and no client_time.
+    // Those within the window keep their time, or Loki takes their observed time, and no
+    // client_time.
     for (offset, line) in [
         (0, "a line of now"),
-        (-29, "a line of 29 minutes ago"),
-        (4, "a line of 4 minutes ahead"),
+        (-1_790, "a line of 29 minutes and 50 seconds ago"),
+        (290, "a line of 4 minutes and 50 seconds ahead"),
+        (-600, "a line of an observed time alone, 10 minutes ago"),
+        (0, "a line of now, observed two hours ago"),
     ] {
-        assert_eq!(moment_of(line), minutes(offset), "{line}");
+        assert_eq!(moment_of(line), seconds(offset), "{line}");
         assert!(
             stored_with(&lines, line).get("client_time").is_none(),
             "{line}"
@@ -965,12 +1077,12 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
     }
     // Those outside it take the moment that the collector took them, and keep their own time.
     for (time, line) in [
-        (minutes(-120), "a line of two hours ago"),
-        (minutes(-31), "a line of 31 minutes ago"),
-        (minutes(6), "a line of 6 minutes ahead"),
-        (minutes(15), "a line of 15 minutes ahead"),
+        (seconds(-7_200), "a line of two hours ago"),
+        (seconds(-1_810), "a line of 30 minutes and 10 seconds ago"),
+        (seconds(310), "a line of 5 minutes and 10 seconds ahead"),
+        (seconds(900), "a line of 15 minutes ahead"),
         (
-            minutes(-120),
+            seconds(-7_200),
             "a line of an observed time alone, two hours ago",
         ),
     ] {
@@ -985,7 +1097,7 @@ async fn client_telemetry_020_a_log_record_outside_loki_s_window_takes_the_momen
             "{line}"
         );
     }
-    // A record of neither time is one that Loki stamps.
+    // A record of neither time takes the moment too.
     let stamped = moment_of("a line of no time");
     assert!(at <= stamped && stamped <= after, "{stamped}");
     assert!(
@@ -1110,6 +1222,37 @@ async fn client_telemetry_021_a_batch_of_the_most_records_that_repeat_the_most_r
         why_nothing_arrived(&server)
     );
     assert_eq!(failed_to_loki(), failed);
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test may block (CODE-05), and reads the collector's configuration"
+)]
+fn client_telemetry_021_the_collector_sends_each_batch_of_log_records_alone_one_push_at_a_time() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../deploy/observability/collector/clients.yaml");
+    let clients: Value = serde_saphyr::from_str(
+        &std::fs::read_to_string(&path).expect("the configuration of clients' telemetry"),
+    )
+    .expect("YAML");
+    let pipeline = &clients["service"]["pipelines"]["logs/clients"];
+    // No processor joins batches: a batch processor's name is `batch`, or starts with `batch/`.
+    let processors = pipeline["processors"].as_array().expect("processors");
+    assert!(
+        processors.iter().all(|name| {
+            let name = name.as_str().expect("a processor's name");
+            name != "batch" && !name.starts_with("batch/")
+        }),
+        "{processors:?}"
+    );
+    // Nor does its exporter, which sends one push at a time.
+    for exporter in pipeline["exporters"].as_array().expect("exporters") {
+        let queue =
+            &clients["exporters"][exporter.as_str().expect("an exporter's name")]["sending_queue"];
+        assert_eq!(queue["num_consumers"], 1, "{exporter}");
+        assert!(queue.get("batch").is_none(), "{exporter}");
+    }
 }
 
 /// Where the stack's collector serves the series that it adds up from the clients' metrics.

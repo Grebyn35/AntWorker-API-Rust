@@ -66,9 +66,9 @@ processors:
   # installation. A metric's resource keeps the client's name alone, as the comment below says.
   #
   # Loki writes a log record's resource and scope on each record, where a batch holds them once,
-  # and counts each against its limits of ingestion. So a log record keeps of its resource the
-  # first 32 bytes of a service.version that is a string, and nothing of its scope, as a metric
-  # keeps nothing of its library (CLIENT_TELEMETRY-018, ADR-0284).
+  # and counts each against its limits of ingestion, so a log record keeps of its resource the
+  # client's name and version alone, and nothing of its scope, as a metric keeps nothing of its
+  # library (CLIENT_TELEMETRY-018, ADR-0284).
   #
   # A log record keeps each attribute of its own under `attribute.` and its name. Loki writes
   # fields of the record, such as trace_id, beside its attributes, keeps one value of a name that
@@ -77,19 +77,13 @@ processors:
   # `attribute_`, as no field's name that the pinned Loki writes does, and none of which is
   # empty.
   #
-  # The attributes are then flattened, as Loki writes them: a map's values under the map's name
-  # and their key, an array's items under its name and their index, and a name given twice once,
-  # with its last value. An attribute whose name is then longer than 64 characters is dropped,
-  # and each string is cut to 32,768 bytes. A record whose attributes are then more than 100, or
-  # take more than 61,440 bytes as `name=value` pairs, keeps none of them. A severity's text is cut
-  # to 64 bytes. A record keeps its time from 30 minutes before the moment that the collector
-  # takes it to 5 minutes after it: a record outside that window, by its time, or by its observed
-  # time where it has no time, takes that moment, with its own time as client_time. A record of
-  # neither time is one that Loki stamps itself. A body that isn't a string becomes the string
-  # that OTTL's String writes of it, or an empty one where String fails, as it does on a double
-  # that is NaN, which is why those statements alone ignore their errors; and a line is cut to
-  # 262,144 bytes. docs/operations/observability.md says what these keep Loki's count within
-  # (CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-020).
+  # The statements after that keep each record within what Loki takes of a record alone, and
+  # within a bound of what Loki counts of it, as CLIENT_TELEMETRY-018 to CLIENT_TELEMETRY-020 say
+  # and docs/operations/observability.md works out. The attributes are flattened first, so that
+  # the bounds read them as Loki writes them, and their strings are cut before their bytes are
+  # measured. The statements that write a body that isn't a string are a group of their own, whose
+  # errors it ignores, as no other group here does: String fails on a double that is NaN, which
+  # leaves the record an empty line. A group's cache is its own.
   transform/clients:
     error_mode: propagate
     trace_statements:
@@ -137,7 +131,10 @@ processors:
             where log.time_unix_nano == 0 and log.observed_time_unix_nano != 0
             and (log.observed_time_unix_nano < log.cache["now"] - 1800000000000
             or log.observed_time_unix_nano > log.cache["now"] + 300000000000)
-          - set(log.time_unix_nano, log.cache["now"]) where log.attributes["client_time"] != nil
+          - >-
+            set(log.time_unix_nano, log.cache["now"])
+            where log.attributes["client_time"] != nil
+            or (log.time_unix_nano == 0 and log.observed_time_unix_nano == 0)
       - context: log
         error_mode: silent
         statements:
