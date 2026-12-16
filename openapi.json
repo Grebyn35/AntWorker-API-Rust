@@ -36379,7 +36379,7 @@
     },
     "/v1/users/me/telemetry/logs": {
       "post": {
-        "description": "The deployment's collector keeps the log records of a resource whose first `service.name` is\none that its configuration of clients' telemetry lists, and keeps of that resource only its\n`service.name` and its `service.version`. It keeps nothing of a resource with another name, or\nnone, and the batch still answers 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012). It keeps\neach attribute of a record under `attribute.` and its name, and each of its scope's under\n`scope.attribute.` and its name, so none takes the name of a field that Loki writes of the\nrecord (CLIENT_TELEMETRY-017).\n`client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one\nthat isn't the protocol's request (CLIENT_TELEMETRY-009).",
+        "description": "The deployment's collector keeps the log records of a resource whose first `service.name` is\none that its configuration of clients' telemetry lists, and keeps of that resource only its\n`service.name` and its `service.version`. It keeps nothing of a resource with another name, or\nnone, and the batch still answers 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012). It keeps\neach attribute of a record under `attribute.` and its name, and each of its scope's under\n`scope.attribute.` and its name, so none takes the name of a field that the reference\ndeployment's Loki writes of the record (CLIENT_TELEMETRY-017).\n`client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one\nthat isn't the protocol's request (CLIENT_TELEMETRY-009).",
         "operationId": "send_logs",
         "parameters": [
           {

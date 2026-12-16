@@ -67,7 +67,7 @@ processors:
   # that two take, and refuses the whole push that holds a name that it can't write, such as an
   # empty one, with the records of other users that the push holds (CLIENT_TELEMETRY-017,
   # ADR-0283). Loki keeps them under names that start with `attribute_` and `scope_attribute_`,
-  # as no field's name does, and none of which is empty.
+  # as no field's name that the pinned Loki writes does, and none of which is empty.
   transform/clients:
     error_mode: propagate
     trace_statements:

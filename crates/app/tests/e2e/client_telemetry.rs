@@ -384,13 +384,15 @@ fn stored_with(answer: &str, line: &str) -> Value {
         .unwrap_or_default()
 }
 
-/// A batch of three records of the trace and the span `own`, sent at `at`, as
-/// `client_telemetry_017_` sends it: one whose attributes take the names of fields that Loki
-/// writes of the record and of its scope, and of the attributes of its resource that it keeps,
-/// naming the trace and the span `named`,
-/// one whose attribute's name is empty, which Loki can't write, and one of no attribute, under a
-/// scope with attributes that take the same names, naming the trace and the span `scope`, and one
-/// whose name is empty.
+/// The batch that `client_telemetry_017_` sends, at `at`, of one scope and three records, each of
+/// the trace and the span `own`:
+/// - the first record's attributes take the names of fields that Loki writes of the record and of
+///   its scope, and of the attributes of its resource that it keeps, and name the trace and the
+///   span `named`;
+/// - the second record has one attribute, whose name is empty, which Loki can't write;
+/// - the third record has none;
+/// - the scope's attributes take the same names as the first record's, and name the trace and the
+///   span `scope`, beside one whose name is empty.
 fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str, &str)) -> Value {
     let record = |line: &str, attributes: Vec<Value>| {
         json!({
