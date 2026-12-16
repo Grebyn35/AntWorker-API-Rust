@@ -1,4 +1,4 @@
-# Loki: it stores the API's log records, which the collector writes through Loki's OTLP endpoint.
+# Loki: it stores the log records that the collector writes through Loki's OTLP endpoint.
 # service.name, service.instance.id and deployment.environment.name become the labels
 # service_name, service_instance_id and deployment_environment_name. The fields of a record and
 # of its scope, which Loki names itself, such as trace_id, span_id and scope_name, and the

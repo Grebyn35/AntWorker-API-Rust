@@ -154,7 +154,10 @@ async fn send_traces(
 /// The deployment's collector keeps the log records of a resource whose first `service.name` is
 /// one that its configuration of clients' telemetry lists, and keeps of that resource only its
 /// `service.name` and its `service.version`. It keeps nothing of a resource with another name, or
-/// none, and the batch still answers 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012).
+/// none, and the batch still answers 200 (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012). It keeps
+/// each attribute of a record under `attribute.` and its name, and each of its scope's under
+/// `scope.attribute.` and its name, so none takes the name of a field that Loki writes of the
+/// record (CLIENT_TELEMETRY-017).
 /// `client_telemetry.batch_refused` answers a batch that the collector refused, as it refuses one
 /// that isn't the protocol's request (CLIENT_TELEMETRY-009).
 #[utoipa::path(

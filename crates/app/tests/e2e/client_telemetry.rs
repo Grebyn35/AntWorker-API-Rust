@@ -2,12 +2,13 @@
 //! (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012, CLIENT_TELEMETRY-014, CLIENT_TELEMETRY-015,
 //! CLIENT_TELEMETRY-017): what a consenting user's client sends the API reaches Tempo, Loki and
 //! Prometheus through the collector's pipelines of clients' telemetry, which keep the listed
-//! services' alone, of a span's or a log record's resource only what names the client, its
-//! version and, on spans, its installation, a log record's attributes and its scope's under names
-//! that no field of the record takes in Loki, and of the metrics what the configuration lists,
-//! added up over every installation. And through a deployment whose telemetry goes to a managed backend
-//! (CLIENT_TELEMETRY-016). A body that isn't the protocol's request, which the stack's collector
-//! refuses, answers 400 `client_telemetry.batch_refused` (CLIENT_TELEMETRY-009).
+//! services' alone, of a span's or a log record's resource only what names the client, its version
+//! and, on spans, its installation, a log record's attributes and its scope's under names that no
+//! field of the record, of its scope or of its resource takes in Loki, and of the metrics what the
+//! configuration lists, added up over every installation. And through a deployment whose telemetry
+//! goes to a managed backend (CLIENT_TELEMETRY-016). A body that isn't the protocol's request,
+//! which the stack's collector refuses, answers 400 `client_telemetry.batch_refused`
+//! (CLIENT_TELEMETRY-009).
 
 use std::{net::SocketAddr, process::Output, time::Duration};
 
@@ -383,6 +384,44 @@ fn stored_with(answer: &str, line: &str) -> Value {
         .unwrap_or_default()
 }
 
+/// A batch of three records of the trace and the span `own`, sent at `at`, as
+/// `client_telemetry_017_` sends it: one whose attributes take the names of fields that Loki
+/// keeps of the record, of its scope and of its resource, naming the trace and the span `named`,
+/// one whose attribute's name is empty, which Loki can't write, and one of no attribute, under a
+/// scope with attributes that take the same names, naming the trace and the span `scope`, and one
+/// whose name is empty.
+fn clashing_batch(at: &str, own: (&str, &str), named: (&str, &str), scope: (&str, &str)) -> Value {
+    let record = |line: &str, attributes: Vec<Value>| {
+        json!({
+            "timeUnixNano": at, "severityNumber": 9, "severityText": "INFO",
+            "body": { "stringValue": line }, "traceId": own.0, "spanId": own.1,
+            "attributes": attributes,
+        })
+    };
+    json!({ "resourceLogs": [{
+        "resource": resource(Some(CLIENT)),
+        "scopeLogs": [{
+            "scope": { "name": "client", "attributes": [
+                attribute("trace_id", scope.0),
+                attribute("span_id", scope.1),
+                attribute("scope.name", "the scope's other scope"),
+                attribute("service.version", "the scope's other version"),
+                attribute("", "a nameless attribute of the scope"),
+            ] },
+            "logRecords": [
+                record("a line that names another trace", vec![
+                    attribute("trace_id", named.0),
+                    attribute("span_id", named.1),
+                    attribute("scope.name", "another scope"),
+                    attribute("service.version", "another version"),
+                ]),
+                record("a line with a nameless attribute", vec![attribute("", "nameless")]),
+                record("a line of no attribute", Vec::new()),
+            ],
+        }],
+    }] })
+}
+
 #[tokio::test]
 async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_beside_its_own_fields()
 {
@@ -395,37 +434,12 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
     let (named_trace, named_span) = ids();
     let (scope_trace, scope_span) = ids();
     let at = now(&database).await;
-    let record = |line: &str, attributes: Vec<Value>| {
-        json!({
-            "timeUnixNano": at, "severityNumber": 9, "severityText": "INFO",
-            "body": { "stringValue": line }, "traceId": trace, "spanId": span,
-            "attributes": attributes,
-        })
-    };
-    // One batch: a record whose attributes take the names of fields that Loki keeps of the
-    // record, of its scope and of its resource, one whose attribute's name is empty, which Loki
-    // can't write, and one of no attribute, under a scope with attributes that take the names of
-    // the record's fields, and one whose name is empty.
-    let batch = json!({ "resourceLogs": [{
-        "resource": resource(Some(CLIENT)),
-        "scopeLogs": [{
-            "scope": { "name": "client", "attributes": [
-                attribute("trace_id", &scope_trace),
-                attribute("span_id", &scope_span),
-                attribute("", "a nameless attribute of the scope"),
-            ] },
-            "logRecords": [
-                record("a line that names another trace", vec![
-                    attribute("trace_id", &named_trace),
-                    attribute("span_id", &named_span),
-                    attribute("scope.name", "another scope"),
-                    attribute("service.version", "another version"),
-                ]),
-                record("a line with a nameless attribute", vec![attribute("", "nameless")]),
-                record("a line of no attribute", Vec::new()),
-            ],
-        }],
-    }] });
+    let batch = clashing_batch(
+        &at,
+        (&trace, &span),
+        (&named_trace, &named_span),
+        (&scope_trace, &scope_span),
+    );
 
     let sent = send(
         address,
@@ -460,6 +474,11 @@ async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_bes
         ("attribute_service_version", "another version"),
         ("scope_attribute_trace_id", scope_trace.as_str()),
         ("scope_attribute_span_id", scope_span.as_str()),
+        ("scope_attribute_scope_name", "the scope's other scope"),
+        (
+            "scope_attribute_service_version",
+            "the scope's other version",
+        ),
         ("scope_attribute_", "a nameless attribute of the scope"),
     ] {
         assert_eq!(named[name], value, "{name} in {named}");
