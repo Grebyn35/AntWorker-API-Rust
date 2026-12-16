@@ -43,4 +43,4 @@ This changes the point of ADR-0283 that its Context names: a scope's attributes 
 
 ## Status
 
-Proposed.
+Accepted.
