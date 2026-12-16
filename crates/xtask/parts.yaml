@@ -322,6 +322,7 @@ parts:
       - docs/adr/0180-replica-budget-defaults-to-four-users.md
       - docs/adr/0190-a-user-holds-one-turn-at-batches.md
       - docs/adr/0249-a-batch-with-content-encoding-on-several-lines-is-refused.md
+      - docs/adr/0283-a-client-s-log-attributes-are-kept-under-names-of-their-own.md
       - docs/spec/client_telemetry.md
     words:
       - client_telemetry

@@ -1,10 +1,11 @@
 //! Clients' telemetry through the image and the observability stack that Compose runs
-//! (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012, CLIENT_TELEMETRY-014, CLIENT_TELEMETRY-015): what
-//! a consenting user's client sends the API reaches Tempo, Loki and Prometheus through the
-//! collector's pipelines of clients' telemetry, which keep the listed services' alone, of a
-//! span's or a log record's resource only what names the client, its version and, on spans, its
-//! installation, and of the metrics what the configuration lists, added up over every
-//! installation. And through a deployment whose telemetry goes to a managed backend
+//! (CLIENT_TELEMETRY-011, CLIENT_TELEMETRY-012, CLIENT_TELEMETRY-014, CLIENT_TELEMETRY-015,
+//! CLIENT_TELEMETRY-017): what a consenting user's client sends the API reaches Tempo, Loki and
+//! Prometheus through the collector's pipelines of clients' telemetry, which keep the listed
+//! services' alone, of a span's or a log record's resource only what names the client, its
+//! version and, on spans, its installation, a log record's attributes and its scope's under names
+//! that no field of the record takes in Loki, and of the metrics what the configuration lists,
+//! added up over every installation. And through a deployment whose telemetry goes to a managed backend
 //! (CLIENT_TELEMETRY-016). A body that isn't the protocol's request, which the stack's collector
 //! refuses, answers 400 `client_telemetry.batch_refused` (CLIENT_TELEMETRY-009).
 
@@ -363,6 +364,105 @@ async fn client_telemetry_012_a_resource_that_names_its_service_twice_is_stored_
             assert!(!kept.contains(dropped), "{dropped} in {kept}");
         }
     }
+}
+
+/// What Loki's answer `answer` to a query holds of the line `line`: its labels and its structured
+/// metadata, which Loki answers together, as the stream of the line, or null, without the line.
+fn stored_with(answer: &str, line: &str) -> Value {
+    let streams: Value = serde_json::from_str(answer).expect("Loki's answer");
+    streams["data"]["result"]
+        .as_array()
+        .expect("a result")
+        .iter()
+        .find(|stream| {
+            stream["values"]
+                .as_array()
+                .is_some_and(|values| values.iter().any(|value| value[1] == line))
+        })
+        .map(|stream| stream["stream"].clone())
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn client_telemetry_017_a_record_s_attributes_and_its_scope_s_are_kept_beside_its_own_fields()
+{
+    let database = TestDatabase::empty().await;
+    let (server, bearer) = forwarding(&database).await;
+    let (address, authorization) = (server.address(PORT), [("Authorization", bearer.as_str())]);
+    let (trace, span) = ids();
+    // Another trace and span, which a record's attributes name, as a client's line names the
+    // trace of an answer, and a third, which its scope's name.
+    let (named_trace, named_span) = ids();
+    let (scope_trace, scope_span) = ids();
+    let at = now(&database).await;
+    let record = |line: &str, attributes: Vec<Value>| {
+        json!({
+            "timeUnixNano": at, "severityNumber": 9, "severityText": "INFO",
+            "body": { "stringValue": line }, "traceId": trace, "spanId": span,
+            "attributes": attributes,
+        })
+    };
+    // One batch: a record whose attributes name the other trace and span, one whose attribute's
+    // name is empty, which Loki can't write, and one of no attribute.
+    let batch = json!({ "resourceLogs": [{
+        "resource": resource(Some(CLIENT)),
+        "scopeLogs": [{
+            "scope": { "name": "client", "attributes": [
+                attribute("trace_id", &scope_trace),
+                attribute("span_id", &scope_span),
+            ] },
+            "logRecords": [
+                record("a line that names another trace", vec![
+                    attribute("trace_id", &named_trace),
+                    attribute("span_id", &named_span),
+                ]),
+                record("a line with a nameless attribute", vec![attribute("", "nameless")]),
+                record("a line of no attribute", Vec::new()),
+            ],
+        }],
+    }] });
+
+    let sent = send(
+        address,
+        "POST",
+        "/v1/users/me/telemetry/logs",
+        &authorization,
+        &batch,
+    )
+    .await;
+    // The query finds the lines by the trace that each record holds, which its scope's
+    // attributes leave as it is.
+    let lines = fetch_once_it_holds(&lines_of(&trace, CLIENT), "a line of no attribute");
+
+    assert_eq!(sent, (200, "{}".to_owned()));
+    assert!(
+        lines.status.success(),
+        "{}\n{}",
+        lossy(&lines),
+        why_nothing_arrived(&server)
+    );
+    let lines = printed(&lines);
+    let named = stored_with(&lines, "a line that names another trace");
+    assert!(!named.is_null(), "{lines}");
+    for (name, value) in [
+        ("trace_id", &trace),
+        ("span_id", &span),
+        ("attribute_trace_id", &named_trace),
+        ("attribute_span_id", &named_span),
+        ("scope_attribute_trace_id", &scope_trace),
+        ("scope_attribute_span_id", &scope_span),
+    ] {
+        assert_eq!(named[name], value.as_str(), "{name} in {named}");
+    }
+    // The record whose attribute Loki couldn't name is kept, with each other record of its batch.
+    let nameless = stored_with(&lines, "a line with a nameless attribute");
+    assert!(!nameless.is_null(), "{lines}");
+    assert_eq!(nameless["attribute_"], "nameless", "{nameless}");
+    assert_eq!(nameless["trace_id"], trace.as_str(), "{nameless}");
+    assert!(
+        !stored_with(&lines, "a line of no attribute").is_null(),
+        "{lines}"
+    );
 }
 
 /// Where the stack's collector serves the series that it adds up from the clients' metrics.

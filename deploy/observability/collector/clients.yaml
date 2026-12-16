@@ -60,6 +60,13 @@ processors:
   # forbids and the receiver takes, would pass a second service.name on to the stores. A log
   # record keeps no service.instance.id, which Loki would label a stream by, one for each
   # installation. A metric's resource keeps the client's name alone, as the comment below says.
+  #
+  # A log record keeps each attribute of its own under `attribute.` and its name, and each of its
+  # scope's under `scope.attribute.` and its name. Loki writes fields of the record and of its
+  # scope, such as trace_id and scope_name, beside their attributes, keeps one value of a name
+  # that two take, and refuses the whole push that holds a name that it can't write, such as an
+  # empty one, with the records of other users that the push holds (CLIENT_TELEMETRY-017,
+  # ADR-0283). No field's name in Loki starts with either, and neither leaves a name empty.
   transform/clients:
     error_mode: propagate
     trace_statements:
@@ -80,6 +87,12 @@ processors:
           - keep_keys(resource.attributes, [])
           - set(resource.attributes["service.name"], resource.cache["name"])
           - set(resource.attributes["service.version"], resource.cache["version"]) where resource.cache["version"] != nil
+      - context: scope
+        statements:
+          - replace_all_patterns(scope.attributes, "key", "^", "scope.attribute.")
+      - context: log
+        statements:
+          - replace_all_patterns(log.attributes, "key", "^", "attribute.")
     # A metric keeps the client's name alone, and nothing of the library that measured it, since
     # a client writes its version and its library's name itself, and the collector adds up a
     # series for each value that stays. It keeps no description either, which a client writes

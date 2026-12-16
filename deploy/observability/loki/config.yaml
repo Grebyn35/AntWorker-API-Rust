@@ -1,7 +1,11 @@
 # Loki: it stores the API's log records, which the collector writes through Loki's OTLP endpoint.
 # service.name, service.instance.id and deployment.environment.name become the labels
-# service_name, service_instance_id and deployment_environment_name. A record's other attributes,
-# and its trace_id and span_id, become structured metadata.
+# service_name, service_instance_id and deployment_environment_name. The fields of a record and
+# of its scope, such as trace_id, span_id and scope_name, the record's attributes, its scope's,
+# and the other attributes of its resource become structured metadata, each named with every run
+# of characters other than ASCII letters and digits written as one `_`, and of a name that two
+# take, Loki keeps one value.
+# The collector writes the attributes of a client's log record under names that no field takes (../collector/clients.yaml, CLIENT_TELEMETRY-017). # part: client_telemetry
 
 auth_enabled: false
 
