@@ -20,7 +20,7 @@ FROM zig-$BUILDARCH AS zig
 # the scans and the software bill of materials (SBOM), cargo-chef builds the dependencies in a
 # layer of their own, which a change to the API's own code leaves cached, and cargo-about writes
 # the crates' license texts (OPS-23).
-FROM --platform=$BUILDPLATFORM rust:1.100.0-slim-trixie@sha256:6f14b2b4b278ec0d50aa1d69541c304ce0f95e0f6268487aa9924af1c2e9aebe AS tools
+FROM --platform=$BUILDPLATFORM rust:1.100.0-slim-trixie@sha256:24516ae4487ab804e3db145c93f7240e58e225587ab9b7c62ea31a218727bf67 AS tools
 COPY --from=zig /zig /opt/zig
 ENV PATH=/opt/zig:$PATH
 WORKDIR /src
